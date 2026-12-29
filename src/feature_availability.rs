@@ -324,7 +324,6 @@ pub const fn openmp_clause_spelling_availability(
         Some(OmpClauseSourceAlias::DeclareTargetTo) => omp(V::V4_0),
         Some(OmpClauseSourceAlias::ProcBindMaster) => omp(V::V4_0),
         Some(OmpClauseSourceAlias::DoacrossSourceEmpty) => omp(V::V5_2),
-        Some(OmpClauseSourceAlias::ReductionOriginalPositional) => omp(V::V6_0),
         None => openmp_clause_availability(clause.kind()),
     }
 }

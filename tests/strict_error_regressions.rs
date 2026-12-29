@@ -120,9 +120,10 @@ fn reduction_modifier_lists_reject_empty_or_reconstructed_fields() {
         "#pragma omp parallel reduction(,+: x)",
         "#pragma omp parallel reduction(task,,+: x)",
         "#pragma omp parallel reduction(original():+: x)",
-        "#pragma omp parallel reduction(original(sharing=private,),+: x)",
-        "#pragma omp parallel reduction(original(,sharing=private),+: x)",
-        "#pragma omp parallel reduction(original(sharing=private) junk,+: x)",
+        "#pragma omp parallel reduction(original(private,),+: x)",
+        "#pragma omp parallel reduction(original(,private),+: x)",
+        "#pragma omp parallel reduction(original(private) junk,+: x)",
+        "#pragma omp parallel reduction(original(sharing=private),+: x)",
     ] {
         assert!(omp(source).is_err(), "accepted {source:?}");
     }

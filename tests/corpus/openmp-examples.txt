@@ -509,8 +509,6 @@
   ! ClauseNotAllowed
   + begin declare variant match(device={kind(nohost)})
 #pragma omp for reduction(original(private),+: sum_v)
-  ! InvalidClause
-  + for reduction(original(private), +: sum_v)
 #pragma omp parallel
 #pragma omp for
 #pragma omp single
@@ -667,8 +665,6 @@
 !$omp   do reduction(+: sum_v)
 !$omp   parallel private(s_v)
 !$omp   do reduction(original(private),+: sum_v)
-  ! InvalidClause
-  + do reduction(original(private), +: sum_v)
 !$omp   parallel reduction(+: x) num_threads(strict: 4)
 !$omp     do reduction(+: x)
 !$omp     end do

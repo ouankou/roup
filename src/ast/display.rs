@@ -14,7 +14,7 @@ use crate::ir::{
     OmpCount, OmpDependence, OmpDoacrossIteration, OmpDoacrossOffset, OmpDoacrossVectorItem,
     OmpForeignRuntimeIdentifier, OmpInductionModifier, OmpInteropInitModifiers,
     OmpParameterListItem, OmpParameterRange, OmpPreferenceSelector, OmpPreferenceSpecification,
-    ReductionModifier, RequireModifier, UsesAllocatorSourceSyntax, UsesAllocatorSpec,
+    RequireModifier, UsesAllocatorSourceSyntax, UsesAllocatorSpec,
 };
 
 /// Writes the elements with `separator` between them.
@@ -298,12 +298,7 @@ impl OmpClause {
             ) => OmpClauseKind::Depend.as_str(),
             Some(Alias::MetadirectiveDefault) => OmpClauseKind::Default.as_str(),
             Some(Alias::DeclareTargetTo) => OmpClauseKind::To.as_str(),
-            Some(
-                Alias::ProcBindMaster
-                | Alias::DoacrossSourceEmpty
-                | Alias::ReductionOriginalPositional,
-            )
-            | None => match self.kind() {
+            Some(Alias::ProcBindMaster | Alias::DoacrossSourceEmpty) | None => match self.kind() {
                 OmpClauseKind::DepobjUpdate => OmpClauseKind::Update.as_str(),
                 kind => kind.as_str(),
             },
@@ -537,15 +532,8 @@ impl OmpClause {
                 items,
                 ..
             } => {
-                let positional =
-                    self.source_alias() == Some(OmpClauseSourceAlias::ReductionOriginalPositional);
                 for modifier in modifiers {
-                    match modifier {
-                        ReductionModifier::Original(sharing) if positional => {
-                            out.modifier(Call("original", sharing))?;
-                        }
-                        modifier => out.modifier(modifier)?,
-                    }
+                    out.modifier(modifier)?;
                 }
                 out.modifier(operator)?;
                 out.value(list(items))

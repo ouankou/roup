@@ -2340,17 +2340,6 @@ fn convert_clause_to_omp(
                 if lang::split_once_top_level(content.as_ref(), ':')?
                     .is_some_and(|(_, iteration)| iteration.trim().is_empty())
         );
-    let reduction_original_is_positional = matches!(
-        &clause.kind,
-        ClauseKind::ReductionClause {
-            modifiers,
-            modifier_items,
-            ..
-        } if modifiers.iter().zip(modifier_items).any(|(modifier, arguments)| {
-            matches!(modifier, crate::parser::clause::ReductionModifier::Original)
-                && matches!(arguments.as_slice(), [argument] if !argument.contains('='))
-        })
-    );
     let (canonical_name, source_alias) = match (&clause_name, &payload) {
         (ClauseName::Depend, ClauseData::Doacross { kind, iteration }) => (
             ClauseName::Doacross,
@@ -2421,14 +2410,6 @@ fn convert_clause_to_omp(
             ClauseName::Doacross,
             Some(OmpClauseSourceAlias::DoacrossSourceEmpty),
         ),
-        (ClauseName::Reduction, ClauseData::Reduction { .. })
-            if reduction_original_is_positional =>
-        {
-            (
-                ClauseName::Reduction,
-                Some(OmpClauseSourceAlias::ReductionOriginalPositional),
-            )
-        }
         (
             ClauseName::Other(_),
             ClauseData::Requirement {
