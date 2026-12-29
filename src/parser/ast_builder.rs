@@ -2,10 +2,7 @@ use super::argument::parse_directive_argument;
 use super::clause::LocatedClause;
 use super::clause::{Clause, ClauseKind, ClauseName, lookup_clause_name};
 use super::directive::Directive;
-use super::semantic::{
-    parse_acc_identifier_list, parse_clause_data, parse_directive_name_modifier,
-    parse_identifier_list, parse_memory_order,
-};
+use super::semantic::{parse_acc_identifier_list, parse_omp_clause};
 use super::{Dialect, LocatedDirective};
 use crate::ast::{
     AccBindTarget, AccCacheDirective, AccCacheItem, AccClause, AccClauseKind, AccClausePayload,
@@ -14,17 +11,13 @@ use crate::ast::{
     AccDirective, AccDirectiveKind, AccDirectiveParameter, AccEndKind, AccGangArgument,
     AccGangClause, AccReductionClause, AccReductionOperator, AccRoutineDirective,
     AccSizeExpression, AccVectorClause, AccWaitClause, AccWaitDirective, AccWorkerClause,
-    OmpClause, OmpClauseKind, OmpClauseSourceAlias, OmpDirective, OmpDirectiveKind,
-    OmpDirectiveSourceAlias, RoupDirective,
+    OmpClause, OmpClauseKind, OmpDirective, OmpDirectiveKind, OmpDirectiveSourceAlias,
+    RoupDirective,
 };
 use crate::host::{ExprKind, Literal};
-use crate::ir::{
-    ClauseData, ClauseItem, Expression, FirstprivateModifier, Identifier, ParserConfig, ProcBind,
-    lang,
-};
+use crate::ir::{ClauseItem, Expression, Identifier, ParserConfig, lang};
 use crate::lexer::{LogicalSource, LogicalSourceError};
 use crate::version::{HostLanguage, OpenMpVersion, VersionPolicy};
-use std::borrow::Cow;
 
 /// Error raised during AST materialization from parser structures.
 #[derive(Debug)]
@@ -503,223 +496,6 @@ fn acc_keyword_eq(source: &str, keyword: &str, parser_config: &ParserConfig) -> 
     host_keyword_eq(source, keyword, parser_config)
 }
 
-fn omp_universal_modifier_syntax_is_enabled(
-    clause_name: &ClauseName,
-    parser_config: &ParserConfig,
-) -> bool {
-    matches!(clause_name, ClauseName::If | ClauseName::Firstprivate)
-        || matches!(
-            parser_config.openmp_version_policy(),
-            VersionPolicy::Any | VersionPolicy::Exact(OpenMpVersion::V6_0)
-        )
-}
-
-fn borrowed_clause_argument_view<'view>(
-    clause: &'view Clause<'_>,
-    argument: &'view str,
-) -> Clause<'view> {
-    Clause {
-        name: Cow::Borrowed(clause.name.as_ref()),
-        kind: if argument.trim().is_empty() {
-            ClauseKind::Bare
-        } else {
-            match clause.kind {
-                ClauseKind::FlushMemoryOrderArgument(_) => {
-                    ClauseKind::FlushMemoryOrderArgument(Cow::Borrowed(argument.trim()))
-                }
-                _ => ClauseKind::Parenthesized(Cow::Borrowed(argument.trim())),
-            }
-        },
-    }
-}
-
-/// Take the name of a construct out of the modifiers of a clause.
-///
-/// The modifiers stand in front of the arguments, separated by a colon, or
-/// behind them. The name is the first modifier in front or the last one behind.
-fn split_directive_name_modifier<'a>(
-    content: &'a str,
-    clause_name: &ClauseName,
-    directive_kind: OmpDirectiveKind,
-    parser_config: &ParserConfig,
-) -> Result<Option<(OmpDirectiveKind, &'a str)>, AstBuildError> {
-    let Some((before, after)) = lang::split_once_top_level(content, ':')? else {
-        return Ok(None);
-    };
-    let (candidate, rest) = if OmpClauseKind::try_from(clause_name.clone())
-        .is_ok_and(OmpClauseKind::has_modifiers_behind_arguments)
-    {
-        match super::semantic::split_top_level_items(after)?.as_slice() {
-            [_, .., last] => {
-                let list = content.trim_end();
-                let rest = list[..list.len() - last.len()].trim_end();
-                (*last, &rest[..rest.len() - ",".len()])
-            }
-            _ => (after, before),
-        }
-    } else {
-        lang::split_once_top_level(before, ',')?.map_or((before, after), |(first, _)| {
-            (first, &content[first.len() + ",".len()..])
-        })
-    };
-    let Ok(modifier) = parse_directive_name_modifier(candidate, parser_config) else {
-        return Ok(None);
-    };
-    // `simd` is also a modifier of the schedule, for example.
-    let names_construct = crate::openmp_rules::is_constituent(directive_kind, modifier)
-        && !(matches!(clause_name, ClauseName::Schedule) && modifier == OmpDirectiveKind::Simd);
-    Ok(names_construct.then_some((modifier, rest)))
-}
-
-fn parse_firstprivate_with_universal_modifier(
-    clause: &Clause<'_>,
-    directive_kind: OmpDirectiveKind,
-    parser_config: &ParserConfig,
-) -> Result<Option<(ClauseData, OmpDirectiveKind)>, AstBuildError> {
-    let ClauseKind::Parenthesized(content) = &clause.kind else {
-        return Ok(None);
-    };
-    let Some((prefix, items)) = lang::split_once_top_level(content.as_ref(), ':')? else {
-        return Ok(None);
-    };
-
-    let mut directive = None;
-    let mut saved = false;
-    for entry in super::semantic::split_top_level_items(prefix)? {
-        let entry = entry.trim();
-        if host_keyword_eq(entry, "saved", parser_config) {
-            if saved {
-                return Err(AstBuildError::ClauseConversion(
-                    "duplicate saved firstprivate modifier".to_string(),
-                ));
-            }
-            saved = true;
-            continue;
-        }
-        let Ok(parsed) = parse_directive_name_modifier(entry, parser_config) else {
-            return Ok(None);
-        };
-        if !crate::openmp_rules::is_constituent(directive_kind, parsed) {
-            return Ok(None);
-        }
-        if directive.replace(parsed).is_some() {
-            return Err(AstBuildError::ClauseConversion(
-                "duplicate firstprivate directive-name modifier".to_string(),
-            ));
-        }
-    }
-
-    let Some(directive) = directive else {
-        return Ok(None);
-    };
-    if lang::split_once_top_level(items, ':')?.is_some() {
-        return Err(AstBuildError::ClauseConversion(
-            "firstprivate modifiers require one comma-separated modifier list before one ':'"
-                .to_string(),
-        ));
-    }
-    let items = parse_identifier_list(items.trim(), parser_config)
-        .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?;
-    if items.is_empty() {
-        return Err(AstBuildError::ClauseConversion(
-            "firstprivate clause requires a non-empty variable list".to_string(),
-        ));
-    }
-    Ok(Some((
-        ClauseData::Firstprivate {
-            modifier: saved.then_some(FirstprivateModifier::Saved),
-            items,
-        },
-        directive,
-    )))
-}
-
-fn parse_omp_clause_semantics(
-    clause: &Clause<'_>,
-    clause_name: &ClauseName,
-    directive_kind: OmpDirectiveKind,
-    parser_config: &ParserConfig,
-    source: &LogicalSource<'_>,
-) -> Result<(ClauseData, Option<OmpDirectiveKind>), AstBuildError> {
-    if let ClauseKind::ReductionClause {
-        directive_name_modifier: Some(candidate),
-        ..
-    } = &clause.kind
-    {
-        let parsed = parse_directive_name_modifier(candidate, parser_config)
-            .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?;
-        if !crate::openmp_rules::is_constituent(directive_kind, parsed) {
-            return Err(AstBuildError::ClauseConversion(format!(
-                "directive-name modifier {} does not name {:?} or one of its constituents",
-                parsed.as_str(),
-                directive_kind
-            )));
-        }
-        let payload = parse_clause_data(clause, directive_kind, parser_config, source)
-            .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?;
-        return Ok((payload, Some(parsed)));
-    }
-    if omp_universal_modifier_syntax_is_enabled(clause_name, parser_config)
-        && matches!(clause_name, ClauseName::Firstprivate)
-        && let Some((payload, modifier)) =
-            parse_firstprivate_with_universal_modifier(clause, directive_kind, parser_config)?
-    {
-        return Ok((payload, Some(modifier)));
-    }
-
-    if omp_universal_modifier_syntax_is_enabled(clause_name, parser_config) {
-        let content = match &clause.kind {
-            ClauseKind::Parenthesized(content) | ClauseKind::FlushMemoryOrderArgument(content) => {
-                Some(content.as_ref())
-            }
-            _ => None,
-        };
-        if let Some(content) = content
-            && let Some((parsed, argument)) =
-                split_directive_name_modifier(content, clause_name, directive_kind, parser_config)?
-        {
-            let view = borrowed_clause_argument_view(clause, argument);
-            let payload = match &view.kind {
-                ClauseKind::FlushMemoryOrderArgument(content) => {
-                    let content = content.as_ref().trim();
-                    if content.is_empty() {
-                        return Err(AstBuildError::ClauseConversion(
-                            "use_semantics requires a non-empty expression".to_string(),
-                        ));
-                    }
-                    ClauseData::MemoryOrder {
-                        order: parse_memory_order(clause.name.as_ref(), parser_config)
-                            .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?,
-                        use_semantics: Some(Expression::new(content, parser_config)?),
-                    }
-                }
-                _ => parse_clause_data(&view, directive_kind, parser_config, source)
-                    .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?,
-            };
-            return Ok((payload, Some(parsed)));
-        }
-    }
-
-    let payload = match &clause.kind {
-        ClauseKind::FlushMemoryOrderArgument(content) => {
-            let content = content.as_ref().trim();
-            if content.is_empty() {
-                return Err(AstBuildError::ClauseConversion(
-                    "use_semantics requires a non-empty expression".to_string(),
-                ));
-            }
-            ClauseData::MemoryOrder {
-                order: parse_memory_order(clause.name.as_ref(), parser_config)
-                    .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?,
-                use_semantics: Some(Expression::new(content, parser_config)?),
-            }
-        }
-        _ => parse_clause_data(clause, directive_kind, parser_config, source)
-            .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?,
-    };
-    Ok((payload, None))
-}
-
 fn convert_clause_to_omp(
     clause: &LocatedClause<'_>,
     parser_config: &ParserConfig,
@@ -727,134 +503,30 @@ fn convert_clause_to_omp(
     source: &LogicalSource<'_>,
 ) -> Result<OmpClause, AstBuildError> {
     reject_case_variant_clause_keyword(clause, parser_config)?;
-    let clause_name = lookup_clause_name(clause.name.as_ref());
-    let (payload, directive_name_modifier) =
-        parse_omp_clause_semantics(clause, &clause_name, directive_kind, parser_config, source)?;
-    let historical_doacross_has_explicit_iteration = if matches!(clause_name, ClauseName::Depend)
-        && matches!(&payload, ClauseData::Doacross { .. })
-    {
-        match &clause.kind {
-            ClauseKind::Parenthesized(content) => {
-                lang::split_once_top_level(content.as_ref(), ':')?.is_some()
-            }
-            _ => false,
-        }
-    } else {
-        false
-    };
-    let canonical_doacross_source_is_empty = matches!(clause_name, ClauseName::Doacross)
-        && matches!(
-            &clause.kind,
-            ClauseKind::Parenthesized(content)
-                if lang::split_once_top_level(content.as_ref(), ':')?
-                    .is_some_and(|(_, iteration)| iteration.trim().is_empty())
-        );
-    let (canonical_name, source_alias) = match (&clause_name, &payload) {
-        (ClauseName::Depend, ClauseData::Doacross { kind, iteration }) => (
-            ClauseName::Doacross,
-            Some(
-                match (kind, iteration, historical_doacross_has_explicit_iteration) {
-                    (
-                        crate::ir::DoacrossType::Source,
-                        crate::ir::OmpDoacrossIteration::Current,
-                        false,
-                    ) => OmpClauseSourceAlias::DependSource,
-                    (
-                        crate::ir::DoacrossType::Source,
-                        crate::ir::OmpDoacrossIteration::Current,
-                        true,
-                    ) => OmpClauseSourceAlias::DependSourceCurrent,
-                    (
-                        crate::ir::DoacrossType::Sink,
-                        crate::ir::OmpDoacrossIteration::Vector(_),
-                        _,
-                    ) => OmpClauseSourceAlias::DependSink,
-                    (
-                        crate::ir::DoacrossType::Sink,
-                        crate::ir::OmpDoacrossIteration::PreviousCurrent,
-                        _,
-                    ) => OmpClauseSourceAlias::DependSinkPreviousCurrent,
-                    _ => {
-                        return Err(AstBuildError::ClauseConversion(
-                            "invalid historical doacross payload".to_string(),
-                        ));
-                    }
-                },
-            ),
-        ),
-        (ClauseName::Default, ClauseData::MetadirectiveSelector { .. }) => (
-            ClauseName::Otherwise,
-            Some(OmpClauseSourceAlias::MetadirectiveDefault),
-        ),
-        (ClauseName::To, ClauseData::Enter { .. })
-            if matches!(
-                directive_kind,
-                OmpDirectiveKind::DeclareTarget | OmpDirectiveKind::BeginDeclareTarget
-            ) =>
-        {
-            (
-                ClauseName::Enter,
-                Some(OmpClauseSourceAlias::DeclareTargetTo),
-            )
-        }
-        (ClauseName::ProcBind, ClauseData::ProcBind(ProcBind::Primary))
-            if matches!(
-                &clause.kind,
-                ClauseKind::Parenthesized(content)
-                    if host_keyword_eq(content.as_ref().trim(), "master", parser_config)
-            ) =>
-        {
-            (
-                ClauseName::ProcBind,
-                Some(OmpClauseSourceAlias::ProcBindMaster),
-            )
-        }
-        (
-            ClauseName::Doacross,
-            ClauseData::Doacross {
-                kind: crate::ir::DoacrossType::Source,
-                iteration: crate::ir::OmpDoacrossIteration::Current,
-            },
-        ) if canonical_doacross_source_is_empty => (
-            ClauseName::Doacross,
-            Some(OmpClauseSourceAlias::DoacrossSourceEmpty),
-        ),
-        (
-            ClauseName::Other(_),
-            ClauseData::Requirement {
-                requirement:
-                    crate::ir::RequireModifier::ExtImplementationDefinedRequirement(Some(_)),
-                ..
-            },
-        ) => (ClauseName::ExtImplementationDefinedRequirement, None),
-        _ => (clause_name, None),
-    };
-    let kind = OmpClauseKind::try_from(canonical_name)
-        .map_err(|_| AstBuildError::UnsupportedClause(clause.name.as_ref().to_string()))?;
-    if let Some(modifier) = directive_name_modifier
-        && !crate::openmp_rules::permits_clause(modifier, kind)
-    {
-        return Err(AstBuildError::ClauseConversion(format!(
-            "clause {} does not apply to named constituent {} of {}",
-            kind.as_str(),
-            modifier.as_str(),
-            directive_kind.as_str()
-        )));
-    }
-
-    let span = source.span_of(clause.name_source())?;
-    Ok(OmpClause::new(
-        kind,
-        payload,
-        directive_name_modifier,
-        source_alias,
+    let argument = parse_omp_clause(clause, directive_kind, parser_config, source)
+        .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?;
+    let clause = OmpClause::new(
+        argument.data,
+        argument.construct,
+        argument.alias,
         if clause.preceded_by_comma() {
             crate::ast::OmpClauseSourceSeparator::Comma
         } else {
             crate::ast::OmpClauseSourceSeparator::Space
         },
-        span,
-    )?)
+        source.span_of(clause.name_source())?,
+    )?;
+    if let Some(construct) = clause.directive_name_modifier()
+        && !crate::openmp_rules::permits_clause(construct, clause.kind())
+    {
+        return Err(AstBuildError::ClauseConversion(format!(
+            "clause {} does not apply to named constituent {} of {}",
+            clause.kind().as_str(),
+            construct.as_str(),
+            directive_kind.as_str()
+        )));
+    }
+    Ok(clause)
 }
 
 fn convert_clause_to_acc(

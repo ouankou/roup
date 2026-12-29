@@ -866,7 +866,7 @@ entry"
 #pragma omp parallel private(c/)
   error 3002: clause conversion failed: Invalid clause syntax: expected expression, found `)`
 #pragma omp parallel reduction(+: foo(x))
-  error 3002: clause conversion failed: Invalid clause syntax: variable or locator list contains a general expression: `foo(x)`
+  error 3002: clause conversion failed: Invalid clause syntax: expected variable, found identifier
 #pragma omp parallel firstprivate(foo(x))
   error 3002: clause conversion failed: Invalid clause syntax: expected variable, found identifier
 #pragma omp parallel private(value),

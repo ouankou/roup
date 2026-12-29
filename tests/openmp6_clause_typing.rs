@@ -2,7 +2,9 @@ use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{OmpDirectiveKind, OmpMapperId};
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
 use roup::ir::{ClauseData, FirstprivateModifier, MemscopeKind, ThreadsetKind};
-use roup::version::{CStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
+use roup::version::{
+    CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
+};
 
 fn c_exact(version: OpenMpVersion, source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
     OpenMpConfig::exact(
@@ -20,6 +22,16 @@ fn c(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
         .unwrap()
         .parser()
         .parse(source)
+}
+
+fn cpp(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
+    OpenMpConfig::new(
+        HostLanguageProfile::Cpp(CppStandard::Cpp23),
+        SourceForm::Pragma,
+    )
+    .unwrap()
+    .parser()
+    .parse(source)
 }
 
 fn fortran(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
@@ -67,6 +79,75 @@ fn universal_directive_name_modifier_is_stored_once_on_every_clause() {
             .find(|clause| clause.directive_name_modifier().is_some())
             .expect("modified clause must be present");
         assert_eq!(clause.directive_name_modifier(), Some(expected), "{source}");
+    }
+}
+
+#[test]
+fn reductions_can_have_the_name_of_a_construct() {
+    for (source, construct, clause) in [
+        (
+            "#pragma omp parallel reduction(parallel: x)",
+            None,
+            "reduction(parallel: x)",
+        ),
+        (
+            "#pragma omp parallel reduction(task, parallel: x)",
+            None,
+            "reduction(task, parallel: x)",
+        ),
+        (
+            "#pragma omp parallel reduction(parallel, parallel: x)",
+            Some(OmpDirectiveKind::Parallel),
+            "reduction(parallel, parallel: x)",
+        ),
+        (
+            "#pragma omp taskloop in_reduction(taskloop: x)",
+            None,
+            "in_reduction(taskloop: x)",
+        ),
+        (
+            "#pragma omp simd induction(step(s), simd: x)",
+            None,
+            "induction(step(s), simd: x)",
+        ),
+    ] {
+        let parsed =
+            c(source).unwrap_or_else(|error| panic!("failed to parse {source:?}: {error}"));
+        let parsed = &parsed.directive().clauses()[0];
+        assert_eq!(parsed.directive_name_modifier(), construct, "{source}");
+        assert_eq!(parsed.to_string(), clause);
+    }
+}
+
+#[test]
+fn template_arguments_can_have_the_name_of_a_construct() {
+    for (source, construct, clause) in [
+        (
+            "#pragma omp teams num_teams(lower<int, teams, double>(): 8)",
+            None,
+            "num_teams(lower<int, teams, double>(): 8)",
+        ),
+        (
+            "#pragma omp teams num_teams(teams, lower<int, teams, set<8>>(): 8)",
+            Some(OmpDirectiveKind::Teams),
+            "num_teams(teams, lower<int, teams, set<8>>(): 8)",
+        ),
+        (
+            "#pragma omp simd linear(x: step<int, simd, 2>(), simd)",
+            Some(OmpDirectiveKind::Simd),
+            "linear(x: step<int, simd, 2>(), simd)",
+        ),
+        (
+            "#pragma omp parallel if(parallel: n < 3 || n > 5)",
+            Some(OmpDirectiveKind::Parallel),
+            "if(parallel: n < 3 || n > 5)",
+        ),
+    ] {
+        let parsed =
+            cpp(source).unwrap_or_else(|error| panic!("failed to parse {source:?}: {error}"));
+        let parsed = &parsed.directive().clauses()[0];
+        assert_eq!(parsed.directive_name_modifier(), construct, "{source}");
+        assert_eq!(parsed.to_string(), clause);
     }
 }
 

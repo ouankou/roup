@@ -39,6 +39,14 @@ pub enum ClauseError {
     RepeatedMapType,
     MisplacedAllMemory,
     SectionOfDependObject,
+    /// An interoperability object needs `target` or `targetsync`.
+    NoInteropType,
+    /// Attributes in `prefer_type` start with `ompx_` and have no comma.
+    NotPreferenceAttribute,
+    /// `induction` needs a step.
+    NoStep,
+    /// Only the program's own allocators have traits and a memory space.
+    TraitsOfPredefinedAllocator,
 }
 
 /// The integers that a clause accepts
@@ -71,6 +79,14 @@ impl std::fmt::Display for ClauseError {
                 "`omp_all_memory` is only allowed in `depend` clauses with `out` or `inout`"
             }
             Self::SectionOfDependObject => "a depend object cannot be an array section",
+            Self::NoInteropType => "expected `target` or `targetsync`",
+            Self::NotPreferenceAttribute => {
+                "expected a string that starts with `ompx_` and has no comma"
+            }
+            Self::NoStep => "expected `step(…)`",
+            Self::TraitsOfPredefinedAllocator => {
+                "a predefined allocator has its traits and memory space already"
+            }
         })
     }
 }

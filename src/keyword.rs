@@ -271,6 +271,7 @@ keywords! {
     Inline = "inline",
     Inout = "inout",
     Inoutset = "inoutset",
+    Inscan = "inscan",
     Int = "int",
     Integer = "integer",
     Intel = "intel",
@@ -376,6 +377,7 @@ keywords! {
     OrEq = "or_eq",
     Order = "order",
     Ordered = "ordered",
+    Original = "original",
     Otherwise = "otherwise",
     Out = "out",
     Parallel = "parallel",
@@ -552,6 +554,46 @@ keywords! {
 }
 
 impl Keyword {
+    /// The words of a directive name that OpenMP 6.0 writes with underscores.
+    pub(crate) const fn joined_words(self) -> Option<&'static [Self]> {
+        use Keyword as K;
+
+        Some(match self {
+            K::CancellationPoint => &[K::Cancellation, K::Point],
+            K::DeclareInduction => &[K::Declare, K::Induction],
+            K::DeclareMapper => &[K::Declare, K::Mapper],
+            K::DeclareReduction => &[K::Declare, K::Reduction],
+            K::DeclareSimd => &[K::Declare, K::Simd],
+            K::DeclareTarget => &[K::Declare, K::Target],
+            K::DeclareVariant => &[K::Declare, K::Variant],
+            K::TaskIteration => &[K::Task, K::Iteration],
+            K::TargetData => &[K::Target, K::Data],
+            K::TargetEnterData => &[K::Target, K::Enter, K::Data],
+            K::TargetExitData => &[K::Target, K::Exit, K::Data],
+            K::TargetUpdate => &[K::Target, K::Update],
+            _ => return None,
+        })
+    }
+
+    /// Splits a word of Fortran that joins several of `parts`, as in
+    /// `paralleldo`.
+    pub(crate) fn split(text: &str, parts: &[Self]) -> Option<Vec<Self>> {
+        if text.is_empty() {
+            return Some(Vec::new());
+        }
+        let mut starts: Vec<_> = parts
+            .iter()
+            .copied()
+            .filter(|part| text.starts_with(part.as_str()))
+            .collect();
+        starts.sort_by_key(|part| std::cmp::Reverse(part.as_str().len()));
+        starts.into_iter().find_map(|part| {
+            let mut words = Self::split(&text[part.as_str().len()..], parts)?;
+            words.insert(0, part);
+            Some(words)
+        })
+    }
+
     /// Whether the word is an extension that every C and C++ compiler has.
     const fn is_gnu(self) -> bool {
         matches!(
@@ -717,6 +759,61 @@ impl Keyword {
     }
 }
 
+/// The keywords of a name with several words, such as a directive's.
+///
+/// The tables of directives hold their names as text. This runs at compile time
+/// and refuses a name with an unknown word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Words {
+    words: [Keyword; Self::MAX],
+    count: usize,
+}
+
+impl Words {
+    const MAX: usize = 8;
+
+    pub(crate) const fn new(name: &str) -> Self {
+        let bytes = name.as_bytes();
+        let mut result = Self {
+            words: [Keyword::ALL[0]; Self::MAX],
+            count: 0,
+        };
+        let mut start = 0;
+        while start < bytes.len() {
+            let mut end = start;
+            while end < bytes.len() && bytes[end] != b' ' {
+                end += 1;
+            }
+            result.words[result.count] = Self::word(bytes, start, end);
+            result.count += 1;
+            start = end + 1;
+        }
+        result
+    }
+
+    const fn word(bytes: &[u8], start: usize, end: usize) -> Keyword {
+        let mut candidate = 0;
+        while candidate < Keyword::ALL.len() {
+            let text = Keyword::ALL[candidate].as_str().as_bytes();
+            if text.len() == end - start {
+                let mut index = 0;
+                while index < text.len() && text[index] == bytes[start + index] {
+                    index += 1;
+                }
+                if index == text.len() {
+                    return Keyword::ALL[candidate];
+                }
+            }
+            candidate += 1;
+        }
+        panic!("a name has an unknown word")
+    }
+
+    pub(crate) fn as_slice(&self) -> &[Keyword] {
+        &self.words[..self.count]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -738,5 +835,41 @@ mod tests {
         assert!(Keyword::Typeof.is_reserved(c(CStandard::C23)));
         assert!(!Keyword::Private.is_reserved(c(CStandard::C23)));
         assert!(Keyword::Private.is_reserved(HostLanguageProfile::Cpp(CppStandard::Cpp98)));
+    }
+
+    #[test]
+    fn names_consist_of_words() {
+        const NAME: Words = Words::new("target teams distribute parallel for simd");
+        assert_eq!(
+            NAME.as_slice(),
+            [
+                Keyword::Target,
+                Keyword::Teams,
+                Keyword::Distribute,
+                Keyword::Parallel,
+                Keyword::For,
+                Keyword::Simd
+            ]
+        );
+    }
+
+    #[test]
+    fn joined_words_are_split() {
+        let parts = [
+            Keyword::Do,
+            Keyword::Masked,
+            Keyword::Simd,
+            Keyword::Task,
+            Keyword::Taskloop,
+        ];
+        assert_eq!(
+            Keyword::split("maskedtaskloopsimd", &parts),
+            Some(vec![Keyword::Masked, Keyword::Taskloop, Keyword::Simd])
+        );
+        assert_eq!(
+            Keyword::split("dosimd", &parts),
+            Some(vec![Keyword::Do, Keyword::Simd])
+        );
+        assert_eq!(Keyword::split("dosims", &parts), None);
     }
 }

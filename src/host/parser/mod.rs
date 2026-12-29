@@ -173,7 +173,17 @@ pub(crate) fn parse_all<T>(
     rule: impl FnOnce(&mut Parser<'_>) -> Result<T, ParseError>,
 ) -> Result<T, ParseError> {
     let tokens = Lexer::with_profile(source, profile).tokenize()?;
-    let mut parser = Parser::new(&tokens, profile);
+    parse_tokens(&tokens, profile, rule)
+}
+
+/// Applies one rule of the parser to all tokens. The last one is
+/// [`TokenKind::End`].
+pub(crate) fn parse_tokens<T>(
+    tokens: &[Token],
+    profile: HostLanguageProfile,
+    rule: impl FnOnce(&mut Parser<'_>) -> Result<T, ParseError>,
+) -> Result<T, ParseError> {
+    let mut parser = Parser::new(tokens, profile);
     let result = rule(&mut parser)?;
     if !parser.at(&TokenKind::End) {
         return Err(parser.error(ParseErrorKind::TrailingToken(parser.kind().description())));
