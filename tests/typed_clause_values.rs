@@ -6,7 +6,7 @@ use roup::ast::{
 use roup::diagnostic::DiagnosticCode;
 use roup::host::{BinaryOp, ExprKind, MemberAccess, TypeOrExpression, UnaryOp};
 use roup::ir::{
-    ClauseData, Expression, OmpArrayShapingSubscript, OmpDependence, OmpDistDataPolicyKind,
+    Expression, OmpArrayShapingSubscript, OmpClausePayload, OmpDependence, OmpDistDataPolicyKind,
     OmpLocator, OriginalSharing, ReductionModifier,
 };
 use roup::validation::{
@@ -147,11 +147,11 @@ fn standard_cpp_scalar_expressions_use_real_this_nodes() {
     let parallel = cpp()
         .parse("#pragma omp parallel if(this->ready) num_threads(this->n)")
         .expect("scalar expressions have C++ keywords");
-    let ClauseData::If { condition } = parallel.directive().clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = parallel.directive().clauses()[0].payload() else {
         panic!("expected a typed if clause");
     };
     assert_cpp_this_member(condition, "ready");
-    let ClauseData::NumThreads { nthreads, .. } = parallel.directive().clauses()[1].payload()
+    let OmpClausePayload::NumThreads { nthreads, .. } = parallel.directive().clauses()[1].payload()
     else {
         panic!("expected a typed num_threads clause");
     };
@@ -163,7 +163,8 @@ fn standard_cpp_scalar_expressions_use_real_this_nodes() {
     let target = cpp()
         .parse("#pragma omp target device(this->device_id)")
         .expect("device expressions have C++ keywords");
-    let ClauseData::Device { device_num, .. } = target.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Device { device_num, .. } = target.directive().clauses()[0].payload()
+    else {
         panic!("expected a typed device clause");
     };
     assert_cpp_this_member(device_num, "device_id");
@@ -171,7 +172,7 @@ fn standard_cpp_scalar_expressions_use_real_this_nodes() {
     let scheduled = cpp()
         .parse("#pragma omp for schedule(static, this->chunk)")
         .expect("schedule chunks have C++ keywords");
-    let ClauseData::Schedule {
+    let OmpClausePayload::Schedule {
         chunk_size: Some(chunk_size),
         ..
     } = scheduled.directive().clauses()[0].payload()
@@ -267,7 +268,7 @@ fn standard_cpp_selector_expressions_use_typed_keyword_nodes() {
              when(implementation={vendor(score(sizeof(int)): llvm)}: parallel)",
         )
         .expect("a score is an expression");
-    let ClauseData::MetadirectiveSelector { selector, .. } =
+    let OmpClausePayload::MetadirectiveSelector { selector, .. } =
         parsed.directive().clauses()[0].payload()
     else {
         panic!("expected a typed metadirective selector");
@@ -284,7 +285,7 @@ fn standard_cpp_selector_expressions_use_typed_keyword_nodes() {
     let target = cpp()
         .parse("#pragma omp metadirective when(target_device={device_num(this->dev)}: parallel)")
         .expect("target_device selectors have C++ keywords");
-    let ClauseData::MetadirectiveSelector { selector, .. } =
+    let OmpClausePayload::MetadirectiveSelector { selector, .. } =
         target.directive().clauses()[0].payload()
     else {
         panic!("expected a typed target-device selector");
@@ -318,7 +319,8 @@ fn fortran_dist_data_suffix_is_case_insensitive_and_typed() {
         let parsed = fortran()
             .parse(source)
             .expect("Fortran keywords are case-insensitive");
-        let ClauseData::From { locators, .. } = parsed.directive().clauses()[0].payload() else {
+        let OmpClausePayload::From { locators, .. } = parsed.directive().clauses()[0].payload()
+        else {
             panic!("expected a typed from clause");
         };
         assert!(matches!(
@@ -337,7 +339,7 @@ fn each_dimension_of_distributed_data_has_a_policy() {
             "#pragma omp target map(to: a[0:n][0:m][0:k] dist_data(block(n / 2), CYCLIC(3), duplicate), b)",
         )
         .expect("policies with sizes");
-    let ClauseData::Map { locators, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Map { locators, .. } = parsed.directive().clauses()[0].payload() else {
         panic!("expected a typed map clause");
     };
     let [
@@ -382,7 +384,7 @@ fn fortran_has_no_c_designators() {
     let parsed = fortran()
         .parse("!$omp parallel if(index(s, '[') > 0 .and. flag)")
         .expect("a bracket inside a Fortran character literal is data, not designator syntax");
-    let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("expected a typed if clause");
     };
     assert!(matches!(
@@ -473,7 +475,7 @@ fn array_shaping_locator_has_typed_dimensions_and_subscripts() {
     let parsed = c()
         .parse("#pragma omp target update from((([nx][ny+2])a)[0:nx][1])")
         .expect("array shaping is a locator");
-    let ClauseData::From { locators, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::From { locators, .. } = parsed.directive().clauses()[0].payload() else {
         panic!("expected a typed from clause");
     };
     let [
@@ -515,8 +517,8 @@ fn a_shape_binds_like_a_cast() {
         let parsed = c()
             .parse(source)
             .unwrap_or_else(|error| panic!("{source}: {error:?}"));
-        let (ClauseData::From { locators, .. }
-        | ClauseData::Depend {
+        let (OmpClausePayload::From { locators, .. }
+        | OmpClausePayload::Depend {
             dependence: OmpDependence::Locators { locators, .. },
             ..
         }) = parsed.directive().clauses()[0].payload()
@@ -588,7 +590,8 @@ fn dereferenced_depobj_is_a_checked_lvalue() {
     let parsed = c()
         .parse("#pragma omp task depend(depobj: *obj)")
         .expect("dereferenced depend object must parse");
-    let ClauseData::Depend { dependence, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Depend { dependence, .. } = parsed.directive().clauses()[0].payload()
+    else {
         panic!("expected a typed depend clause");
     };
     let OmpDependence::Depobjs { objects } = dependence else {
@@ -606,7 +609,8 @@ fn original_reduction_modifier_has_typed_sharing() {
     let parsed = c()
         .parse("#pragma omp for reduction(original(private),+: sum_v)")
         .expect("the modifier has the argument as in OpenMP 6.0");
-    let ClauseData::Reduction { modifiers, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Reduction { modifiers, .. } = parsed.directive().clauses()[0].payload()
+    else {
         panic!("expected a typed reduction clause");
     };
     assert_eq!(
@@ -620,7 +624,7 @@ fn cpp_this_is_a_locator() {
     let mapped = cpp()
         .parse("#pragma omp target map(this->values[0:count])")
         .expect("C++ this locator must parse");
-    let ClauseData::Map { locators, .. } = mapped.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Map { locators, .. } = mapped.directive().clauses()[0].payload() else {
         panic!("expected a typed map clause");
     };
     assert!(matches!(locators.as_slice(), [OmpLocator::LValue(_)]));
@@ -644,7 +648,7 @@ fn c_locators_are_lvalues() {
 
     let source = "#pragma omp target map(to: first(a))";
     let parsed = cpp().parse(source).expect("a call can be an lvalue in C++");
-    let ClauseData::Map { locators, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Map { locators, .. } = parsed.directive().clauses()[0].payload() else {
         panic!("expected a typed map clause");
     };
     assert!(matches!(
@@ -684,7 +688,7 @@ fn casts_to_references_are_lvalues() {
         let parsed = cpp()
             .parse(source)
             .unwrap_or_else(|error| panic!("{source}: {error}"));
-        let ClauseData::Depend {
+        let OmpClausePayload::Depend {
             dependence: OmpDependence::Locators { locators, .. },
             ..
         } = parsed.directive().clauses()[0].payload()
@@ -753,14 +757,14 @@ fn a_star_means_all_devices() {
         let parsed = c().parse(source).unwrap();
         assert_eq!(
             parsed.directive().clauses()[0].payload(),
-            &ClauseData::AllDevices
+            &OmpClausePayload::AllDevices
         );
         assert_eq!(parsed.directive().to_string(), expected);
     }
     let parsed = c().parse("#pragma omp target device(*p)").unwrap();
     assert!(matches!(
         parsed.directive().clauses()[0].payload(),
-        ClauseData::Device { .. }
+        OmpClausePayload::Device { .. }
     ));
     for source in [
         "#pragma omp target device(ancestor: *)",

@@ -1,7 +1,7 @@
 use roup::api::{OpenAccConfig, OpenMpConfig, ParsedOpenAccDirective, ParsedOpenMpDirective};
 use roup::ast::{AccClausePayload, OmpDirectiveParameter};
 use roup::diagnostic::Diagnostic;
-use roup::ir::{ClauseData, ClauseItem};
+use roup::ir::{ClauseItem, OmpClausePayload};
 use roup::version::{
     CStandard, FortranStandard, HostLanguageProfile, OpenAccVersion, OpenMpVersion, SourceForm,
 };
@@ -37,12 +37,12 @@ fn openmp_private_and_copyin_retain_typed_named_common_blocks() {
         .expect("named common blocks are OpenMP variable-list items");
     assert!(matches!(
         parsed.directive().clauses()[0].payload(),
-        ClauseData::Private { items }
+        OmpClausePayload::Private { items }
             if matches!(items.as_slice(), [ClauseItem::FortranCommonBlock(name)] if name.as_str() == "work")
     ));
     assert!(matches!(
         parsed.directive().clauses()[1].payload(),
-        ClauseData::Copyin { items }
+        OmpClausePayload::Copyin { items }
             if matches!(items.as_slice(), [ClauseItem::FortranCommonBlock(name)] if name.as_str() == "state")
     ));
 
@@ -50,7 +50,7 @@ fn openmp_private_and_copyin_retain_typed_named_common_blocks() {
         .expect("copyprivate retains a syntactically valid named common block");
     assert!(matches!(
         copyprivate.directive().clauses()[0].payload(),
-        ClauseData::Copyprivate { items }
+        OmpClausePayload::Copyprivate { items }
             if matches!(items.as_slice(), [ClauseItem::FortranCommonBlock(name)] if name.as_str() == "thread_state")
     ));
 }

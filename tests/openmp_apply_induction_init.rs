@@ -2,8 +2,9 @@ use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{OmpDirectiveKind, OmpInductionIdentifier};
 use roup::diagnostic::Diagnostic;
 use roup::ir::{
-    ClauseData, ClauseItem, DepobjUpdateDependence, OmpApplyLoopKind, OmpForeignRuntimeIdentifier,
-    OmpInductionModifier, OmpInteropType, OmpPreferenceSelector, OmpPreferenceSpecification,
+    ClauseItem, DepobjUpdateDependence, OmpApplyLoopKind, OmpClausePayload,
+    OmpForeignRuntimeIdentifier, OmpInductionModifier, OmpInteropType, OmpPreferenceSelector,
+    OmpPreferenceSpecification,
 };
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
@@ -38,7 +39,7 @@ fn apply_retains_loop_selection_and_complete_applied_directives() {
         "#pragma omp tile sizes(8, 8) apply(grid(1, 2): interchange permutation(2, 1), reverse)",
     )
     .expect("typed apply clause");
-    let ClauseData::Apply {
+    let OmpClausePayload::Apply {
         loop_modifier: Some(modifier),
         applied_directives,
     } = parsed.directive().clauses()[1].payload()
@@ -86,7 +87,7 @@ fn induction_is_one_typed_specification_not_an_ordered_expression_bag() {
         "#pragma omp parallel for induction(strict, step(delta), *: index, state.member)",
     )
     .expect("typed induction clause");
-    let ClauseData::Induction {
+    let OmpClausePayload::Induction {
         modifier,
         step,
         identifier,
@@ -126,7 +127,7 @@ fn induction_reuses_the_full_declared_induction_identifier_grammar() {
     .expect("qualified C++ induction identifier");
     assert!(matches!(
         cpp.directive().clauses()[0].payload(),
-        ClauseData::Induction {
+        OmpClausePayload::Induction {
             identifier: OmpInductionIdentifier::Name(_),
             ..
         }
@@ -140,7 +141,7 @@ fn induction_reuses_the_full_declared_induction_identifier_grammar() {
     .expect("Fortran defined induction operator");
     assert!(matches!(
         fortran.directive().clauses()[0].payload(),
-        ClauseData::Induction {
+        OmpClausePayload::Induction {
             identifier: OmpInductionIdentifier::DefinedOperator(name),
             ..
         } if name.as_str() == "advance"
@@ -154,7 +155,7 @@ fn historical_and_openmp6_prefer_type_syntax_share_typed_semantics() {
         "#pragma omp interop init(prefer_type(\"cuda\", omp_ifr_hip), target, targetsync: object)",
     )
     .expect("OpenMP 5.1 prefer_type syntax remains accepted");
-    let ClauseData::InitInterop {
+    let OmpClausePayload::InitInterop {
         interop_types,
         preferences,
         variable,
@@ -183,7 +184,8 @@ fn historical_and_openmp6_prefer_type_syntax_share_typed_semantics() {
         "#pragma omp interop init(prefer_type({fr(\"cuda\"), attr(\"ompx_fast\", \"ompx_vendor\")}), target: object)",
     )
     .expect("OpenMP 6 preference selectors");
-    let ClauseData::InitInterop { preferences, .. } = modern.directive().clauses()[0].payload()
+    let OmpClausePayload::InitInterop { preferences, .. } =
+        modern.directive().clauses()[0].payload()
     else {
         panic!("interop init must be typed");
     };
@@ -227,7 +229,7 @@ fn depobj_init_has_a_typed_dependence_locator_and_variable() {
     assert!(parsed.directive().parameter().is_none());
     assert!(matches!(
         parsed.directive().clauses()[0].payload(),
-        ClauseData::InitDepobj {
+        OmpClausePayload::InitDepobj {
             dependence: DepobjUpdateDependence::Inout,
             variable,
             ..
@@ -259,7 +261,7 @@ fn depobj_update_keeps_historical_and_openmp6_argument_sources_distinct() {
         assert!(historical.directive().parameter().is_some());
         assert!(matches!(
             historical.directive().clauses()[0].payload(),
-            ClauseData::DepobjUpdate {
+            OmpClausePayload::DepobjUpdate {
                 dependence: DepobjUpdateDependence::Inout,
                 variable: None,
             }
@@ -274,7 +276,7 @@ fn depobj_update_keeps_historical_and_openmp6_argument_sources_distinct() {
     assert!(modern.directive().parameter().is_none());
     assert!(matches!(
         modern.directive().clauses()[0].payload(),
-        ClauseData::DepobjUpdate {
+        OmpClausePayload::DepobjUpdate {
             dependence: DepobjUpdateDependence::Inout,
             variable: Some(variable),
         } if variable.to_string() == "dependence_object"

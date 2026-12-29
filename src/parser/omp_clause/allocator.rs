@@ -3,7 +3,7 @@
 use super::{ClauseError, ParseError, Parser};
 use crate::host::TokenKind;
 use crate::ir::{
-    ClauseData, Expression, OmpMemorySpace, UsesAllocatorBuiltin, UsesAllocatorKind,
+    Expression, OmpClausePayload, OmpMemorySpace, UsesAllocatorBuiltin, UsesAllocatorKind,
     UsesAllocatorSourceSyntax, UsesAllocatorSpec, Variable,
 };
 use crate::keyword::Keyword;
@@ -11,11 +11,11 @@ use crate::keyword::Keyword;
 impl Parser<'_> {
     /// `[modifiers :] allocator; …`, or `allocator[(traits)], …` as before
     /// OpenMP 5.2
-    pub(super) fn uses_allocators(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn uses_allocators(&mut self) -> Result<OmpClausePayload, ParseError> {
         let is_list =
             !self.at_modifiers() && !self.kinds().any(|kind| *kind == TokenKind::Semicolon);
         if is_list {
-            return Ok(ClauseData::UsesAllocators {
+            return Ok(OmpClausePayload::UsesAllocators {
                 allocators: self.list(Self::allocator_with_traits)?,
             });
         }
@@ -23,7 +23,7 @@ impl Parser<'_> {
         while self.eat(&TokenKind::Semicolon) {
             allocators.push(self.modified_allocator()?);
         }
-        Ok(ClauseData::UsesAllocators { allocators })
+        Ok(OmpClausePayload::UsesAllocators { allocators })
     }
 
     fn allocator_with_traits(&mut self) -> Result<UsesAllocatorSpec, ParseError> {

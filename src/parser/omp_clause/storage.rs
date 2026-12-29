@@ -6,10 +6,10 @@ use crate::ast::OmpMapperId;
 use crate::host::parser::Parser;
 use crate::host::{BinaryOp, ExprKind, HostLanguage, ParseError, Subscript, TokenKind};
 use crate::ir::{
-    ClauseData, ClauseError, DependIterator, DependType, DoacrossType, IntegerRange, LValue,
-    MapModifier, MapRefKind, MapType, MapTypeSpelling, OmpArrayShapingSubscript, OmpDependence,
-    OmpDistDataPolicy, OmpDistDataPolicyKind, OmpDoacrossIteration, OmpDoacrossOffset,
-    OmpDoacrossVectorItem, OmpLocator,
+    ClauseError, DependIterator, DependType, DoacrossType, IntegerRange, LValue, MapModifier,
+    MapRefKind, MapType, MapTypeSpelling, OmpArrayShapingSubscript, OmpClausePayload,
+    OmpDependence, OmpDistDataPolicy, OmpDistDataPolicyKind, OmpDoacrossIteration,
+    OmpDoacrossOffset, OmpDoacrossVectorItem, OmpLocator,
 };
 use crate::keyword::Keyword;
 
@@ -80,7 +80,7 @@ struct MotionModifiers {
 impl Parser<'_> {
     /// `([modifiers and map type :] list)`. The commas between the modifiers
     /// were optional until OpenMP 5.2.
-    pub(super) fn map(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn map(&mut self) -> Result<OmpClausePayload, ParseError> {
         let mut map_type = None;
         let mut modifiers = Vec::new();
         let mut mapper = None;
@@ -120,7 +120,7 @@ impl Parser<'_> {
             Some((map_type, spelling)) => (Some(map_type), spelling),
             None => (None, MapTypeSpelling::Canonical),
         };
-        Ok(ClauseData::Map {
+        Ok(OmpClausePayload::Map {
             map_type,
             map_type_spelling,
             modifiers,
@@ -130,9 +130,9 @@ impl Parser<'_> {
         })
     }
 
-    pub(super) fn to(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn to(&mut self) -> Result<OmpClausePayload, ParseError> {
         let (modifiers, locators) = self.motion()?;
-        Ok(ClauseData::To {
+        Ok(OmpClausePayload::To {
             present: modifiers.present.is_some(),
             mapper: modifiers.mapper,
             iterators: modifiers.iterators.unwrap_or_default(),
@@ -140,9 +140,9 @@ impl Parser<'_> {
         })
     }
 
-    pub(super) fn from(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn from(&mut self) -> Result<OmpClausePayload, ParseError> {
         let (modifiers, locators) = self.motion()?;
-        Ok(ClauseData::From {
+        Ok(OmpClausePayload::From {
             present: modifiers.present.is_some(),
             mapper: modifiers.mapper,
             iterators: modifiers.iterators.unwrap_or_default(),
@@ -175,14 +175,14 @@ impl Parser<'_> {
     }
 
     /// `([iterator(…) :] list)`
-    pub(super) fn affinity(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn affinity(&mut self) -> Result<OmpClausePayload, ParseError> {
         let mut iterators = Vec::new();
         if self.at_modifiers() {
             self.choice("`iterator(…)`", &[(Keyword::Iterator, ())])?;
             iterators = self.iterators()?;
             self.expect(&TokenKind::Colon)?;
         }
-        Ok(ClauseData::Affinity {
+        Ok(OmpClausePayload::Affinity {
             iterators,
             locators: self.list(Self::locator)?,
         })
@@ -191,7 +191,7 @@ impl Parser<'_> {
     /// `([iterator(…),] type : list)` or, until OpenMP 5.2, what `doacross` has
     pub(super) fn depend(
         &mut self,
-    ) -> Result<(ClauseData, Option<OmpClauseSourceAlias>), ParseError> {
+    ) -> Result<(OmpClausePayload, Option<OmpClauseSourceAlias>), ParseError> {
         let mut iterators = Vec::new();
         if self.at_call_of(Keyword::Iterator) {
             self.advance();
@@ -202,11 +202,11 @@ impl Parser<'_> {
             Some(Keyword::Source | Keyword::Sink) if iterators.is_empty() => {
                 let (data, is_named) = self.doacross()?;
                 let alias = match &data {
-                    ClauseData::Doacross {
+                    OmpClausePayload::Doacross {
                         iteration: OmpDoacrossIteration::Vector(_),
                         ..
                     } => OmpClauseSourceAlias::DependSink,
-                    ClauseData::Doacross {
+                    OmpClausePayload::Doacross {
                         iteration: OmpDoacrossIteration::PreviousCurrent,
                         ..
                     } => OmpClauseSourceAlias::DependSinkPreviousCurrent,
@@ -240,7 +240,7 @@ impl Parser<'_> {
                 }
             }
         };
-        let data = ClauseData::Depend {
+        let data = OmpClausePayload::Depend {
             dependence,
             iterators,
         };
@@ -276,7 +276,7 @@ impl Parser<'_> {
 
     /// `source [: [omp_cur_iteration]]`, `sink : omp_cur_iteration - 1` or
     /// `sink : vector`, and whether the iteration is named
-    pub(super) fn doacross(&mut self) -> Result<(ClauseData, bool), ParseError> {
+    pub(super) fn doacross(&mut self) -> Result<(OmpClausePayload, bool), ParseError> {
         let kind = self.choice(
             "`source` or `sink`",
             &[
@@ -309,7 +309,7 @@ impl Parser<'_> {
                 }
             }
         };
-        Ok((ClauseData::Doacross { kind, iteration }, is_named))
+        Ok((OmpClausePayload::Doacross { kind, iteration }, is_named))
     }
 
     /// `variable [+ offset]` or `variable - offset`

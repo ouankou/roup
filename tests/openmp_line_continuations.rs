@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind};
-use roup::ir::{ClauseData, ClauseItem, ScheduleKind};
+use roup::ir::{ClauseItem, OmpClausePayload, ScheduleKind};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
 fn c_parser() -> OpenMpParser {
@@ -31,7 +31,7 @@ fn c_backslash_newline_splices_without_losing_typed_clauses() {
 
     assert_eq!(directive.kind(), OmpDirectiveKind::ParallelFor);
     assert_eq!(directive.clauses()[0].kind(), OmpClauseKind::Schedule);
-    let ClauseData::Schedule {
+    let OmpClausePayload::Schedule {
         kind, chunk_size, ..
     } = directive.clauses()[0].payload()
     else {
@@ -43,7 +43,7 @@ fn c_backslash_newline_splices_without_losing_typed_clauses() {
         Some("4")
     );
 
-    let ClauseData::Private { items } = directive.clauses()[1].payload() else {
+    let OmpClausePayload::Private { items } = directive.clauses()[1].payload() else {
         panic!("expected typed private list");
     };
     assert!(matches!(
@@ -92,7 +92,7 @@ fn fortran_free_continuation_preserves_only_source_whitespace() {
         .expect("valid free-form continuation");
 
     assert_eq!(parsed.directive().kind(), OmpDirectiveKind::ParallelDo);
-    let ClauseData::Private { items } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Private { items } = parsed.directive().clauses()[0].payload() else {
         panic!("expected private payload");
     };
     assert_eq!(items.len(), 2);

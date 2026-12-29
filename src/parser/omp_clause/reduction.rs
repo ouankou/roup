@@ -2,12 +2,15 @@
 
 use super::{ClauseError, OmpClauseKind, ParseError, Parser};
 use crate::host::TokenKind;
-use crate::ir::{ClauseData, OmpInductionModifier, OriginalSharing, ReductionModifier};
+use crate::ir::{OmpClausePayload, OmpInductionModifier, OriginalSharing, ReductionModifier};
 use crate::keyword::Keyword;
 
 impl Parser<'_> {
     /// `[modifiers,] identifier : list`. Only `reduction` has modifiers.
-    pub(super) fn reduction(&mut self, kind: OmpClauseKind) -> Result<ClauseData, ParseError> {
+    pub(super) fn reduction(
+        &mut self,
+        kind: OmpClauseKind,
+    ) -> Result<OmpClausePayload, ParseError> {
         let mut modifiers = Vec::new();
         if kind == OmpClauseKind::Reduction {
             while let Some(modifier) = self.reduction_modifier()? {
@@ -17,7 +20,7 @@ impl Parser<'_> {
         }
         let operator = self.reduction_identifier()?;
         self.expect(&TokenKind::Colon)?;
-        Ok(ClauseData::Reduction {
+        Ok(OmpClausePayload::Reduction {
             kind,
             modifiers,
             operator,
@@ -55,7 +58,7 @@ impl Parser<'_> {
     }
 
     /// `[strict | relaxed,] step(…), identifier : list`
-    pub(super) fn induction(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn induction(&mut self) -> Result<OmpClausePayload, ParseError> {
         let missing = self.invalid_clause(ClauseError::NoStep);
         let mut modifier = None;
         let mut step = None;
@@ -82,7 +85,7 @@ impl Parser<'_> {
         }
         let identifier = self.induction_identifier()?;
         self.expect(&TokenKind::Colon)?;
-        Ok(ClauseData::Induction {
+        Ok(OmpClausePayload::Induction {
             modifier,
             step: step.ok_or(missing)?,
             identifier,

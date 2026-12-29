@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpDirectiveKind, OmpReductionIdentifier};
-use roup::ir::{ClauseData, ClauseItem, OrderKind, ScheduleKind};
+use roup::ir::{ClauseItem, OmpClausePayload, OrderKind, ScheduleKind};
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -26,15 +26,15 @@ fn teams_limits_and_reduction_are_typed() {
     let directive = parsed.directive();
 
     assert_eq!(directive.kind(), OmpDirectiveKind::Teams);
-    let ClauseData::NumTeams { upper_bound, .. } = directive.clauses()[0].payload() else {
+    let OmpClausePayload::NumTeams { upper_bound, .. } = directive.clauses()[0].payload() else {
         panic!("expected num_teams payload");
     };
     assert_eq!(upper_bound.to_string(), "8");
-    let ClauseData::ThreadLimit { limit } = directive.clauses()[1].payload() else {
+    let OmpClausePayload::ThreadLimit { limit } = directive.clauses()[1].payload() else {
         panic!("expected thread_limit payload");
     };
     assert_eq!(limit.to_string(), "32");
-    let ClauseData::Reduction {
+    let OmpClausePayload::Reduction {
         operator, items, ..
     } = directive.clauses()[2].payload()
     else {
@@ -53,13 +53,13 @@ fn teams_loop_and_distribute_modifiers_are_structured() {
         loop_directive.directive().kind(),
         OmpDirectiveKind::TeamsLoop
     );
-    let ClauseData::Collapse { n } = loop_directive.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Collapse { n } = loop_directive.directive().clauses()[0].payload() else {
         panic!("expected collapse payload");
     };
     assert_eq!(n.to_string(), "3");
     assert!(matches!(
         loop_directive.directive().clauses()[1].payload(),
-        ClauseData::Order {
+        OmpClausePayload::Order {
             modifier: None,
             kind: OrderKind::Concurrent
         }
@@ -68,7 +68,7 @@ fn teams_loop_and_distribute_modifiers_are_structured() {
     let distribute = parser()
         .parse("#pragma omp teams distribute dist_schedule(static,4) collapse(2)")
         .expect("valid teams distribute");
-    let ClauseData::DistSchedule { kind, chunk_size } =
+    let OmpClausePayload::DistSchedule { kind, chunk_size } =
         distribute.directive().clauses()[0].payload()
     else {
         panic!("expected dist_schedule payload");

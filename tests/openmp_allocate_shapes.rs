@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::ir::{AllocateSourceSyntax, ClauseData};
+use roup::ir::{AllocateSourceSyntax, OmpClausePayload};
 use roup::version::{CStandard, CppStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn parse(
@@ -27,7 +27,7 @@ fn allocate_cumulative_grammars_have_one_typed_semantic_shape() {
     .expect("unmodified OpenMP 5.0 allocate clause");
     assert!(matches!(
         unmodified.directive().clauses()[1].payload(),
-        ClauseData::Allocate {
+        OmpClausePayload::Allocate {
             allocator: None,
             alignment: None,
             items,
@@ -41,7 +41,7 @@ fn allocate_cumulative_grammars_have_one_typed_semantic_shape() {
             .unwrap_or_else(|error| panic!("historical allocate rejected in {version}: {error}"));
         assert!(matches!(
             historical.directive().clauses()[1].payload(),
-            ClauseData::Allocate {
+            OmpClausePayload::Allocate {
                 allocator: Some(allocator),
                 alignment: None,
                 items,
@@ -64,7 +64,7 @@ fn allocate_cumulative_grammars_have_one_typed_semantic_shape() {
             .unwrap_or_else(|error| panic!("modern allocate rejected in {version}: {error}"));
         assert!(matches!(
             modern.directive().clauses()[1].payload(),
-            ClauseData::Allocate {
+            OmpClausePayload::Allocate {
                 allocator: Some(allocator),
                 alignment: Some(alignment),
                 items,
@@ -85,7 +85,7 @@ fn allocator_clause_is_an_open_typed_expression() {
     .expect("conditional allocator expression");
     assert!(matches!(
         conditional.directive().clauses()[0].payload(),
-        ClauseData::Allocator { allocator }
+        OmpClausePayload::Allocator { allocator }
             if allocator.to_string() == "flag ? first_allocator : second_allocator"
     ));
 
@@ -94,7 +94,7 @@ fn allocator_clause_is_an_open_typed_expression() {
         "#pragma omp allocate(storage) allocator((first_allocator, second_allocator))",
     )
     .expect("explicitly parenthesized comma expression");
-    let ClauseData::Allocator { allocator } = comma.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Allocator { allocator } = comma.directive().clauses()[0].payload() else {
         panic!("expected allocator payload");
     };
     assert_eq!(
@@ -110,7 +110,7 @@ fn allocator_clause_is_an_open_typed_expression() {
     .expect("qualified C++ allocator expression");
     assert!(matches!(
         cpp.directive().clauses()[0].payload(),
-        ClauseData::Allocator { allocator }
+        OmpClausePayload::Allocator { allocator }
             if allocator.to_string() == "::runtime::select_allocator(device)"
     ));
 }

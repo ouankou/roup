@@ -1,6 +1,6 @@
 use roup::api::OpenMpConfig;
 use roup::ast::{OmpClauseKind, OmpDirectiveKind};
-use roup::ir::{ClauseData, OmpCount};
+use roup::ir::{OmpClausePayload, OmpCount};
 use roup::version::{CStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn parser(version: OpenMpVersion) -> roup::api::OpenMpParser {
@@ -20,7 +20,7 @@ fn standardized_loop_transformations_parse_through_the_public_api() {
         .expect("tile is standardized");
     assert_eq!(tile.directive().kind(), OmpDirectiveKind::Tile);
     assert_eq!(tile.directive().clauses()[0].kind(), OmpClauseKind::Sizes);
-    let ClauseData::Sizes { sizes } = tile.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Sizes { sizes } = tile.directive().clauses()[0].payload() else {
         panic!("tile sizes must be typed expressions");
     };
     assert_eq!(
@@ -43,7 +43,8 @@ fn standardized_loop_transformations_parse_through_the_public_api() {
     let permutation = parser(OpenMpVersion::V6_0)
         .parse("#pragma omp interchange permutation(2, 1)")
         .expect("permutation should parse");
-    let ClauseData::Permutation { positions } = permutation.directive().clauses()[0].payload()
+    let OmpClausePayload::Permutation { positions } =
+        permutation.directive().clauses()[0].payload()
     else {
         panic!("permutation must have a dedicated payload");
     };
@@ -58,7 +59,7 @@ fn standardized_loop_transformations_parse_through_the_public_api() {
     let counts = parser(OpenMpVersion::V6_0)
         .parse("#pragma omp split counts(10, omp_fill, 20)")
         .expect("counts should parse");
-    let ClauseData::Counts { counts } = counts.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Counts { counts } = counts.directive().clauses()[0].payload() else {
         panic!("counts must have a dedicated payload");
     };
     assert!(matches!(counts[1], OmpCount::Fill));

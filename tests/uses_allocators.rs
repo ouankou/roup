@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::diagnostic::Diagnostic;
-use roup::ir::{ClauseData, UsesAllocatorBuiltin, UsesAllocatorKind};
+use roup::ir::{OmpClausePayload, UsesAllocatorBuiltin, UsesAllocatorKind};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
 fn parse(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
@@ -12,7 +12,7 @@ fn parse(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
 
 fn allocator_specs(source: &str) -> Vec<roup::ir::UsesAllocatorSpec> {
     let parsed = parse(source).expect("directive must parse");
-    let ClauseData::UsesAllocators { allocators } = parsed.directive().clauses()[0].payload()
+    let OmpClausePayload::UsesAllocators { allocators } = parsed.directive().clauses()[0].payload()
     else {
         panic!("expected a uses_allocators payload");
     };
@@ -92,7 +92,8 @@ fn allocator_builtins_are_host_language_aware() {
     .parser()
     .parse("!$omp target uses_allocators(OMP_DEFAULT_MEM_ALLOC)")
     .expect("Fortran built-in names are case-insensitive");
-    let ClauseData::UsesAllocators { allocators } = fortran.directive().clauses()[0].payload()
+    let OmpClausePayload::UsesAllocators { allocators } =
+        fortran.directive().clauses()[0].payload()
     else {
         panic!("expected uses_allocators");
     };

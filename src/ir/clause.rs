@@ -1560,7 +1560,7 @@ pub enum OmpCount {
 }
 
 // ============================================================================
-// ClauseData: Complete clause semantic information
+// OmpClausePayload: Complete clause semantic information
 // ============================================================================
 
 /// Complete semantic data for an OpenMP clause
@@ -1589,7 +1589,7 @@ pub enum OmpCount {
 ///
 /// This is much richer than the parser's textual parser representation.
 #[derive(Debug, Clone, PartialEq)]
-pub enum ClauseData {
+pub enum OmpClausePayload {
     // ========================================================================
     // Bare clauses (no parameters)
     // ========================================================================
@@ -2110,85 +2110,88 @@ pub enum ClauseData {
     },
 }
 
-impl ClauseData {
+impl OmpClausePayload {
     /// Check if this is a default clause
     pub fn is_default(&self) -> bool {
-        matches!(self, ClauseData::Default { .. })
+        matches!(self, OmpClausePayload::Default { .. })
     }
 
     /// Check if this is a private clause
     pub fn is_private(&self) -> bool {
-        matches!(self, ClauseData::Private { .. })
+        matches!(self, OmpClausePayload::Private { .. })
     }
 
     /// Check if this is a firstprivate clause
     pub fn is_firstprivate(&self) -> bool {
-        matches!(self, ClauseData::Firstprivate { .. })
+        matches!(self, OmpClausePayload::Firstprivate { .. })
     }
 
     /// Check if this is a lastprivate clause
     pub fn is_lastprivate(&self) -> bool {
-        matches!(self, ClauseData::Lastprivate { .. })
+        matches!(self, OmpClausePayload::Lastprivate { .. })
     }
 
     /// Check if this is a shared clause
     pub fn is_shared(&self) -> bool {
-        matches!(self, ClauseData::Shared { .. })
+        matches!(self, OmpClausePayload::Shared { .. })
     }
 
     /// Check if this is a reduction clause
     pub fn is_reduction(&self) -> bool {
-        matches!(self, ClauseData::Reduction { .. })
+        matches!(self, OmpClausePayload::Reduction { .. })
     }
 
     /// Check if this is a map clause
     pub fn is_map(&self) -> bool {
-        matches!(self, ClauseData::Map { .. })
+        matches!(self, OmpClausePayload::Map { .. })
     }
 
     /// Check if this is an if clause
     pub fn is_if(&self) -> bool {
-        matches!(self, ClauseData::If { .. })
+        matches!(self, OmpClausePayload::If { .. })
     }
 
     /// Check if this is a num_threads clause
     pub fn is_num_threads(&self) -> bool {
-        matches!(self, ClauseData::NumThreads { .. })
+        matches!(self, OmpClausePayload::NumThreads { .. })
     }
 
     /// Check if this is a collapse clause
     pub fn is_collapse(&self) -> bool {
-        matches!(self, ClauseData::Collapse { .. })
+        matches!(self, OmpClausePayload::Collapse { .. })
     }
 
     /// Check if this is an ordered clause
     pub fn is_ordered(&self) -> bool {
-        matches!(self, ClauseData::Ordered { .. })
+        matches!(self, OmpClausePayload::Ordered { .. })
     }
 
     /// Check if this is a schedule clause
     pub fn is_schedule(&self) -> bool {
-        matches!(self, ClauseData::Schedule { .. })
+        matches!(self, OmpClausePayload::Schedule { .. })
     }
 
     /// Check if this is a device clause
     pub fn is_device(&self) -> bool {
-        matches!(self, ClauseData::Device { .. } | ClauseData::AllDevices)
+        matches!(
+            self,
+            OmpClausePayload::Device { .. } | OmpClausePayload::AllDevices
+        )
     }
 
     /// Check if this is a depend clause
     pub fn is_depend(&self) -> bool {
-        matches!(self, ClauseData::Depend { .. })
+        matches!(self, OmpClausePayload::Depend { .. })
     }
 
     /// Check if this is a linear clause
     pub fn is_linear(&self) -> bool {
-        matches!(self, ClauseData::Linear { .. })
+        matches!(self, OmpClausePayload::Linear { .. })
     }
 
     /// Check if this is a proc_bind clause
     pub fn is_proc_bind(&self) -> bool {
-        matches!(self, ClauseData::ProcBind(_))
+        matches!(self, OmpClausePayload::ProcBind(_))
     }
 }
 
@@ -2440,15 +2443,15 @@ mod tests {
 
     #[test]
     fn test_clause_data_equality() {
-        let clause1 = ClauseData::Default {
+        let clause1 = OmpClausePayload::Default {
             category: None,
             kind: DefaultKind::Shared,
         };
-        let clause2 = ClauseData::Default {
+        let clause2 = OmpClausePayload::Default {
             category: None,
             kind: DefaultKind::Shared,
         };
-        let clause3 = ClauseData::Default {
+        let clause3 = OmpClausePayload::Default {
             category: None,
             kind: DefaultKind::None,
         };
@@ -2461,7 +2464,7 @@ mod tests {
         let items = vec![ClauseItem::Identifier(
             Identifier::new("x").expect("valid identifier"),
         )];
-        let clause1 = ClauseData::Private { items };
+        let clause1 = OmpClausePayload::Private { items };
         let clause2 = clause1.clone();
         assert_eq!(clause1, clause2);
     }
@@ -2469,7 +2472,7 @@ mod tests {
     // Corner case: debug formatting
     #[test]
     fn test_clause_data_debug() {
-        let clause = ClauseData::Default {
+        let clause = OmpClausePayload::Default {
             category: None,
             kind: DefaultKind::Shared,
         };

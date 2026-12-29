@@ -4,7 +4,7 @@ use roup::ast::{
     OmpReductionIdentifier,
 };
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::ir::{ClauseData, LinearModifier, MapModifier, MapType, MemoryOrder};
+use roup::ir::{LinearModifier, MapModifier, MapType, MemoryOrder, OmpClausePayload};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn c(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
@@ -192,7 +192,7 @@ fn openmp_52_removed_clause_syntax_remains_typed_in_openmp_6() {
         .expect("the historical linear-modifier(list) form remains standardized input");
     assert!(matches!(
         linear.directive().clauses()[0].payload(),
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             modifier: Some(LinearModifier::Val),
             items,
             step: Some(_),
@@ -207,7 +207,7 @@ fn openmp_52_removed_clause_syntax_remains_typed_in_openmp_6() {
         .expect("the historical subtraction reduction remains standardized input");
     assert!(matches!(
         reduction.directive().clauses()[0].payload(),
-        ClauseData::Reduction {
+        OmpClausePayload::Reduction {
             operator: OmpReductionIdentifier::Subtract,
             ..
         }
@@ -226,7 +226,7 @@ fn openmp_52_removed_clause_syntax_remains_typed_in_openmp_6() {
     );
     assert!(matches!(
         historical.directive().clauses()[0].payload(),
-        ClauseData::Map {
+        OmpClausePayload::Map {
             map_type: Some(MapType::To),
             modifiers,
             ..
@@ -237,7 +237,7 @@ fn openmp_52_removed_clause_syntax_remains_typed_in_openmp_6() {
         .expect("historical separators apply to complex map modifiers too");
     assert!(matches!(
         mapper.directive().clauses()[0].payload(),
-        ClauseData::Map {
+        OmpClausePayload::Map {
             map_type: Some(MapType::To),
             mapper: Some(OmpMapperId::User(identifier)),
             ..
@@ -414,7 +414,7 @@ fn flush_memory_order_arguments_follow_exact_version_rules() {
     assert!(current.directive().parameter().is_none());
     assert!(matches!(
         current.directive().clauses()[0].payload(),
-        ClauseData::MemoryOrder {
+        OmpClausePayload::MemoryOrder {
             order: MemoryOrder::AcqRel,
             use_semantics: Some(_),
         }
@@ -424,7 +424,7 @@ fn flush_memory_order_arguments_follow_exact_version_rules() {
     assert!(union.directive().parameter().is_none());
     assert!(matches!(
         union.directive().clauses()[0].payload(),
-        ClauseData::MemoryOrder {
+        OmpClausePayload::MemoryOrder {
             order: MemoryOrder::Release,
             use_semantics: Some(_),
         }

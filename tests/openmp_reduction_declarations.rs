@@ -5,7 +5,7 @@ use roup::ast::{
 };
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
 use roup::host::{HostLanguage, Initializer};
-use roup::ir::ClauseData;
+use roup::ir::OmpClausePayload;
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
 };
@@ -241,7 +241,7 @@ fn ordinary_reduction_clauses_preserve_host_spelling_and_cpp_ids() {
         .clauses()
         .iter()
         .map(|clause| {
-            let ClauseData::Reduction { operator, .. } = clause.payload() else {
+            let OmpClausePayload::Reduction { operator, .. } = clause.payload() else {
                 panic!("expected reduction payload");
             };
             operator
@@ -267,7 +267,8 @@ fn ordinary_reduction_clauses_preserve_host_spelling_and_cpp_ids() {
 
     let cpp = cpp("#pragma omp parallel reduction(ns::merge<int>: value)")
         .expect("C++ reduction clause accepts a qualified template-id");
-    let ClauseData::Reduction { operator, .. } = cpp.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Reduction { operator, .. } = cpp.directive().clauses()[0].payload()
+    else {
         panic!("expected reduction payload");
     };
     assert!(matches!(
@@ -337,7 +338,7 @@ fn induction_identifiers_accept_cpp_ids_and_only_fortran_defined_operators() {
         ));
         assert!(parsed.directive().clauses().iter().any(|clause| matches!(
             clause.payload(),
-            ClauseData::Inductor {
+            OmpClausePayload::Inductor {
                 expression: OmpInductorExpression::COrCppExpression(_)
             }
         )));
@@ -359,7 +360,7 @@ fn induction_identifiers_accept_cpp_ids_and_only_fortran_defined_operators() {
     ));
     assert!(defined.directive().clauses().iter().any(|clause| matches!(
         clause.payload(),
-        ClauseData::Inductor {
+        OmpClausePayload::Inductor {
             expression: OmpInductorExpression::FortranAssignment(_)
         }
     )));
@@ -376,7 +377,7 @@ fn induction_identifiers_accept_cpp_ids_and_only_fortran_defined_operators() {
             .iter()
             .any(|clause| matches!(
                 clause.payload(),
-                ClauseData::Inductor {
+                OmpClausePayload::Inductor {
                     expression: OmpInductorExpression::FortranSubroutineCall(_)
                 }
             ))

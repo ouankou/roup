@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind, OmpReductionIdentifier};
-use roup::ir::{ClauseData, ClauseItem, ScheduleKind};
+use roup::ir::{ClauseItem, OmpClausePayload, ScheduleKind};
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -39,7 +39,7 @@ fn for_iteration_clauses_have_semantic_payloads() {
         ]
     );
 
-    let ClauseData::Schedule {
+    let OmpClausePayload::Schedule {
         kind,
         modifiers,
         chunk_size,
@@ -54,12 +54,12 @@ fn for_iteration_clauses_have_semantic_payloads() {
         Some("16")
     );
 
-    let ClauseData::Ordered { n } = directive.clauses()[1].payload() else {
+    let OmpClausePayload::Ordered { n } = directive.clauses()[1].payload() else {
         panic!("expected ordered payload");
     };
     assert_eq!(n.as_ref().map(ToString::to_string).as_deref(), Some("2"));
 
-    let ClauseData::Private { items } = directive.clauses()[2].payload() else {
+    let OmpClausePayload::Private { items } = directive.clauses()[2].payload() else {
         panic!("expected private payload");
     };
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["i", "j"]);
@@ -73,7 +73,7 @@ fn for_simd_vector_and_reduction_clauses_are_typed() {
     let directive = parsed.directive();
 
     assert_eq!(directive.kind(), OmpDirectiveKind::ForSimd);
-    let ClauseData::Linear {
+    let OmpClausePayload::Linear {
         modifier,
         items,
         step,
@@ -86,16 +86,16 @@ fn for_simd_vector_and_reduction_clauses_are_typed() {
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["x"]);
     assert_eq!(step.as_ref().map(ToString::to_string).as_deref(), Some("2"));
 
-    let ClauseData::Safelen { length } = directive.clauses()[1].payload() else {
+    let OmpClausePayload::Safelen { length } = directive.clauses()[1].payload() else {
         panic!("expected safelen payload");
     };
     assert_eq!(length.to_string(), "8");
-    let ClauseData::Simdlen { length } = directive.clauses()[2].payload() else {
+    let OmpClausePayload::Simdlen { length } = directive.clauses()[2].payload() else {
         panic!("expected simdlen payload");
     };
     assert_eq!(length.to_string(), "4");
 
-    let ClauseData::Reduction {
+    let OmpClausePayload::Reduction {
         operator, items, ..
     } = directive.clauses()[3].payload()
     else {
@@ -114,11 +114,11 @@ fn bare_ordered_and_nowait_are_distinct_typed_payloads() {
 
     assert!(matches!(
         clauses[0].payload(),
-        ClauseData::Ordered { n: None }
+        OmpClausePayload::Ordered { n: None }
     ));
     assert_eq!(
         clauses[1].payload(),
-        &ClauseData::Nowait {
+        &OmpClausePayload::Nowait {
             do_not_synchronize: None,
         }
     );

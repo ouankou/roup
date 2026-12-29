@@ -2,7 +2,7 @@ use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::OmpClauseKind;
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
 use roup::ir::{
-    AdjustArgsModifier, ClauseData, DependType, OmpAppendOperation, OmpDependence,
+    AdjustArgsModifier, DependType, OmpAppendOperation, OmpClausePayload, OmpDependence,
     OmpDoacrossIteration, OmpDoacrossOffset, OmpInteropType, OmpLocator, OmpParameterListItem,
 };
 use roup::validation::{
@@ -45,7 +45,7 @@ fn historical_adjust_and_append_forms_remain_typed_in_openmp_six() {
             .unwrap_or_else(|error| panic!("OpenMP {version} rejected adjust_args: {error}"));
         assert!(matches!(
             parsed.directive().clauses()[1].payload(),
-            ClauseData::AdjustArgs {
+            OmpClausePayload::AdjustArgs {
                 operation: AdjustArgsModifier::Nothing,
                 parameters,
             } if matches!(parameters.as_slice(), [
@@ -65,7 +65,7 @@ fn historical_adjust_and_append_forms_remain_typed_in_openmp_six() {
             .unwrap_or_else(|error| panic!("OpenMP {version} rejected append_args: {error}"));
         assert!(matches!(
             parsed.directive().clauses()[1].payload(),
-            ClauseData::AppendArgs { operations }
+            OmpClausePayload::AppendArgs { operations }
                 if matches!(operations.as_slice(), [OmpAppendOperation::Interop(modifiers)]
                     if modifiers.interop_types == [OmpInteropType::Target, OmpInteropType::Targetsync]
                         && modifiers.preferences.is_empty())
@@ -80,7 +80,7 @@ fn openmp_six_argument_positions_ranges_and_preferences_have_typed_shapes() {
         "#pragma omp declare variant(fast) match(construct={parallel}) adjust_args(need_device_ptr: 1, 3:5, 7:)",
     )
     .expect("OpenMP 6 positional adjustment list");
-    let ClauseData::AdjustArgs {
+    let OmpClausePayload::AdjustArgs {
         operation,
         parameters,
     } = adjusted.directive().clauses()[1].payload()
@@ -112,7 +112,7 @@ fn openmp_six_argument_positions_ranges_and_preferences_have_typed_shapes() {
     .expect("OpenMP 6 open-lower adjustment range");
     assert!(matches!(
         open_lower.directive().clauses()[1].payload(),
-        ClauseData::AdjustArgs { parameters, .. }
+        OmpClausePayload::AdjustArgs { parameters, .. }
             if matches!(parameters.as_slice(), [OmpParameterListItem::Range(range)]
                 if matches!((range.lower(), range.upper()), (None, Some(upper))
                     if upper.to_string() == "2"))
@@ -132,7 +132,7 @@ fn openmp_six_argument_positions_ranges_and_preferences_have_typed_shapes() {
     .expect("OpenMP 6 append preference");
     assert!(matches!(
         preferred.directive().clauses()[1].payload(),
-        ClauseData::AppendArgs { operations }
+        OmpClausePayload::AppendArgs { operations }
             if matches!(operations.as_slice(), [OmpAppendOperation::Interop(modifiers)]
                 if modifiers.interop_types == [OmpInteropType::Target]
                     && modifiers.preferences.len() == 1)
@@ -188,7 +188,7 @@ fn depend_objects_all_memory_and_doacross_are_distinct_typed_nodes() {
     .expect("OpenMP 5.0 depend object");
     assert!(matches!(
         depobj.directive().clauses()[0].payload(),
-        ClauseData::Depend {
+        OmpClausePayload::Depend {
             dependence: OmpDependence::Depobjs { objects },
             iterators,
         } if objects.len() == 1 && iterators.is_empty()
@@ -201,7 +201,7 @@ fn depend_objects_all_memory_and_doacross_are_distinct_typed_nodes() {
     .expect("cumulative omp_all_memory dependence");
     assert!(matches!(
         all_memory.directive().clauses()[0].payload(),
-        ClauseData::Depend {
+        OmpClausePayload::Depend {
             dependence: OmpDependence::Locators {
                 kind: DependType::Out,
                 locators,
@@ -229,7 +229,7 @@ fn depend_objects_all_memory_and_doacross_are_distinct_typed_nodes() {
             .unwrap_or_else(|error| panic!("OpenMP {version} rejected depend(source): {error}"));
         assert!(matches!(
             historical.directive().clauses()[0].payload(),
-            ClauseData::Doacross {
+            OmpClausePayload::Doacross {
                 iteration: OmpDoacrossIteration::Current,
                 ..
             }
@@ -241,7 +241,7 @@ fn depend_objects_all_memory_and_doacross_are_distinct_typed_nodes() {
         "#pragma omp ordered doacross(sink: outer - distance, inner + 2)",
     )
     .expect("typed doacross vector");
-    let ClauseData::Doacross {
+    let OmpClausePayload::Doacross {
         iteration: OmpDoacrossIteration::Vector(items),
         ..
     } = vector.directive().clauses()[0].payload()

@@ -1,7 +1,7 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind, OmpReductionIdentifier};
 use roup::ir::{
-    ClauseData, ClauseItem, MapType, ScheduleKind, UsesAllocatorBuiltin, UsesAllocatorKind,
+    ClauseItem, MapType, OmpClausePayload, ScheduleKind, UsesAllocatorBuiltin, UsesAllocatorKind,
 };
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
@@ -42,7 +42,7 @@ fn target_mapping_keeps_map_semantics_and_array_section_ast() {
         ]
     );
 
-    let ClauseData::Map {
+    let OmpClausePayload::Map {
         map_type,
         modifiers,
         mapper,
@@ -76,7 +76,7 @@ fn deeply_combined_target_keeps_allocator_and_reduction_data() {
         directive.kind(),
         OmpDirectiveKind::TargetTeamsDistributeParallelForSimd
     );
-    let ClauseData::Schedule {
+    let OmpClausePayload::Schedule {
         kind, chunk_size, ..
     } = directive.clauses()[2].payload()
     else {
@@ -88,7 +88,7 @@ fn deeply_combined_target_keeps_allocator_and_reduction_data() {
         Some("8")
     );
 
-    let ClauseData::Reduction {
+    let OmpClausePayload::Reduction {
         operator, items, ..
     } = directive.clauses()[3].payload()
     else {
@@ -97,7 +97,7 @@ fn deeply_combined_target_keeps_allocator_and_reduction_data() {
     assert_eq!(operator, &OmpReductionIdentifier::Multiply);
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["prod"]);
 
-    let ClauseData::UsesAllocators { allocators } = directive.clauses()[4].payload() else {
+    let OmpClausePayload::UsesAllocators { allocators } = directive.clauses()[4].payload() else {
         panic!("uses_allocators must be typed");
     };
     assert_eq!(allocators.len(), 1);

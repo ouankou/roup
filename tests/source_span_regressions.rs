@@ -1,7 +1,6 @@
 use roup::api::{OpenAccConfig, OpenMpConfig};
-use roup::ast::{
-    AccClauseKind, OmpClauseKind, OmpClausePayload, OmpDirectiveKind, OmpSelectorEntry,
-};
+use roup::ast::{AccClauseKind, OmpClauseKind, OmpDirectiveKind, OmpSelectorEntry};
+use roup::ir::OmpClausePayload;
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn c23() -> HostLanguageProfile {

@@ -11,13 +11,14 @@ use crate::ast::{
 };
 use crate::host::{TokenKind, Word};
 use crate::ir::{
-    ClauseData, ClauseError, Expression, OmpApplyLoopKind, OmpApplyLoopModifier, RequireModifier,
+    ClauseError, Expression, OmpApplyLoopKind, OmpApplyLoopModifier, OmpClausePayload,
+    RequireModifier,
 };
 use crate::keyword::Keyword;
 
 impl Parser<'_> {
     /// `(selector : [directive])`
-    pub(super) fn when(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn when(&mut self) -> Result<OmpClausePayload, ParseError> {
         let entries = self.context_selector()?;
         self.expect(&TokenKind::Colon)?;
         let directive = if self.at(&TokenKind::RightParen) {
@@ -25,29 +26,29 @@ impl Parser<'_> {
         } else {
             Some(Box::new(self.nested_directive(Commas::Clauses)?))
         };
-        Ok(ClauseData::MetadirectiveSelector {
+        Ok(OmpClausePayload::MetadirectiveSelector {
             kind: OmpClauseKind::When,
             selector: Box::new(OmpSelector::new(entries, directive)),
         })
     }
 
-    pub(super) fn match_clause(&mut self) -> Result<ClauseData, ParseError> {
-        Ok(ClauseData::MetadirectiveSelector {
+    pub(super) fn match_clause(&mut self) -> Result<OmpClausePayload, ParseError> {
+        Ok(OmpClausePayload::MetadirectiveSelector {
             kind: OmpClauseKind::Match,
             selector: Box::new(OmpSelector::new(self.context_selector()?, None)),
         })
     }
 
-    pub(super) fn otherwise(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn otherwise(&mut self) -> Result<OmpClausePayload, ParseError> {
         let directive = Box::new(self.nested_directive(Commas::Clauses)?);
-        Ok(ClauseData::MetadirectiveSelector {
+        Ok(OmpClausePayload::MetadirectiveSelector {
             kind: OmpClauseKind::Otherwise,
             selector: Box::new(OmpSelector::new(Vec::new(), Some(directive))),
         })
     }
 
     /// `([loops [(indices)] :] directives)`
-    pub(super) fn apply(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn apply(&mut self) -> Result<OmpClausePayload, ParseError> {
         let loop_modifier = if self.at_modifiers() {
             let kind = self.choice(
                 "kind of generated loops",
@@ -73,7 +74,7 @@ impl Parser<'_> {
         } else {
             None
         };
-        Ok(ClauseData::Apply {
+        Ok(OmpClausePayload::Apply {
             loop_modifier,
             applied_directives: self.list(|parser| parser.nested_directive(Commas::Directives))?,
         })

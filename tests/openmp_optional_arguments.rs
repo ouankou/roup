@@ -1,7 +1,7 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
-use roup::ast::{OmpClausePayload, OmpDirectiveKind, OmpDirectiveParameter};
+use roup::ast::{OmpDirectiveKind, OmpDirectiveParameter};
 use roup::diagnostic::DiagnosticCode;
-use roup::ir::{AtomicOp, ClauseData, ExtendedAtomicKind, MemoryOrder, RequireModifier};
+use roup::ir::{AtomicOp, ExtendedAtomicKind, MemoryOrder, OmpClausePayload, RequireModifier};
 use roup::version::{CStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn c23() -> HostLanguageProfile {
@@ -138,7 +138,7 @@ fn requirement_and_atomic_conditions_are_preserved_in_typed_payloads() {
         ("device_safesync", RequireModifier::DeviceSafesync),
     ] {
         let source = format!("#pragma omp requires {name}(required_flag)");
-        let ClauseData::Requirement {
+        let OmpClausePayload::Requirement {
             requirement,
             required: Some(expression),
         } = payload(&source)
@@ -151,49 +151,49 @@ fn requirement_and_atomic_conditions_are_preserved_in_typed_payloads() {
 
     assert!(matches!(
         payload("#pragma omp requires reverse_offload(required_flag)"),
-        ClauseData::Requirement {
+        OmpClausePayload::Requirement {
             requirement: RequireModifier::ReverseOffload,
             required: Some(expression),
         } if expression.to_string() == "required_flag"
     ));
     assert!(matches!(
         payload("#pragma omp requires reverse_offload"),
-        ClauseData::Requirement {
+        OmpClausePayload::Requirement {
             requirement: RequireModifier::ReverseOffload,
             required: None,
         }
     ));
     assert!(matches!(
         payload("#pragma omp atomic read(use_it)"),
-        ClauseData::AtomicOperation {
+        OmpClausePayload::AtomicOperation {
             op: AtomicOp::Read,
             use_semantics: Some(expression),
         } if expression.to_string() == "use_it"
     ));
     assert!(matches!(
         payload("#pragma omp atomic read"),
-        ClauseData::AtomicOperation {
+        OmpClausePayload::AtomicOperation {
             op: AtomicOp::Read,
             use_semantics: None,
         }
     ));
     assert!(matches!(
         payload("#pragma omp atomic compare(use_it)"),
-        ClauseData::ExtendedAtomic {
+        OmpClausePayload::ExtendedAtomic {
             kind: ExtendedAtomicKind::Compare,
             use_semantics: Some(expression),
         } if expression.to_string() == "use_it"
     ));
     assert!(matches!(
         payload("#pragma omp atomic acquire(use_it)"),
-        ClauseData::MemoryOrder {
+        OmpClausePayload::MemoryOrder {
             order: MemoryOrder::Acquire,
             use_semantics: Some(expression),
         } if expression.to_string() == "use_it"
     ));
     assert!(matches!(
         payload("#pragma omp flush seq_cst(use_it)"),
-        ClauseData::MemoryOrder {
+        OmpClausePayload::MemoryOrder {
             order: MemoryOrder::SeqCst,
             use_semantics: Some(expression),
         } if expression.to_string() == "use_it"
@@ -216,14 +216,14 @@ fn atomic_operation_spellings_share_one_canonical_directive_kind() {
     assert_eq!(compound.directive().clauses().len(), 2);
     assert!(matches!(
         compound.directive().clauses()[0].payload(),
-        ClauseData::ExtendedAtomic {
+        OmpClausePayload::ExtendedAtomic {
             kind: ExtendedAtomicKind::Compare,
             ..
         }
     ));
     assert!(matches!(
         compound.directive().clauses()[1].payload(),
-        ClauseData::ExtendedAtomic {
+        OmpClausePayload::ExtendedAtomic {
             kind: ExtendedAtomicKind::Capture,
             ..
         }
@@ -247,7 +247,7 @@ fn flush_does_not_reassign_a_memory_order_argument_to_its_directive_list() {
     assert!(parsed.directive().parameter().is_none());
     assert!(matches!(
         parsed.directive().clauses()[0].payload(),
-        ClauseData::MemoryOrder {
+        OmpClausePayload::MemoryOrder {
             order: MemoryOrder::AcqRel,
             use_semantics: Some(expression),
         } if expression.to_string() == "use_it"
@@ -274,87 +274,87 @@ fn flush_does_not_reassign_a_memory_order_argument_to_its_directive_list() {
 fn every_optional_argument_family_has_a_canonical_option_field() {
     assert!(matches!(
         payload("#pragma omp for nowait(skip_barrier)"),
-        ClauseData::Nowait {
+        OmpClausePayload::Nowait {
             do_not_synchronize: Some(expression),
         } if expression.to_string() == "skip_barrier"
     ));
     assert!(matches!(
         payload("#pragma omp taskloop nogroup(skip_group)"),
-        ClauseData::Nogroup {
+        OmpClausePayload::Nogroup {
             do_not_synchronize: Some(expression),
         } if expression.to_string() == "skip_group"
     ));
     assert!(matches!(
         payload("#pragma omp declare simd inbranch(branch_only)"),
-        ClauseData::Branch {
+        OmpClausePayload::Branch {
             condition: Some(expression),
             ..
         } if expression.to_string() == "branch_only"
     ));
     assert!(matches!(
         payload("#pragma omp unroll full(all_iterations)"),
-        ClauseData::Full {
+        OmpClausePayload::Full {
             fully_unroll: Some(expression),
         } if expression.to_string() == "all_iterations"
     ));
     assert!(matches!(
         payload("#pragma omp unroll partial(8)"),
-        ClauseData::Partial {
+        OmpClausePayload::Partial {
             unroll_factor: Some(expression),
         } if expression.to_string() == "8"
     ));
     assert!(matches!(
         payload("#pragma omp task mergeable(may_merge)"),
-        ClauseData::Mergeable {
+        OmpClausePayload::Mergeable {
             can_merge: Some(expression),
         } if expression.to_string() == "may_merge"
     ));
     assert!(matches!(
         payload("#pragma omp task untied(may_move)"),
-        ClauseData::Untied {
+        OmpClausePayload::Untied {
             can_change_threads: Some(expression),
         } if expression.to_string() == "may_move"
     ));
     assert!(matches!(
         payload("#pragma omp ordered simd(use_lanes)"),
-        ClauseData::Simd {
+        OmpClausePayload::Simd {
             apply_to_simd: Some(expression),
         } if expression.to_string() == "use_lanes"
     ));
     assert!(matches!(
         payload("#pragma omp ordered threads(use_threads)"),
-        ClauseData::Threads {
+        OmpClausePayload::Threads {
             apply_to_threads: Some(expression),
         } if expression.to_string() == "use_threads"
     ));
     assert!(matches!(
         payload("#pragma omp assume no_parallelism(trust_me)"),
-        ClauseData::Assumption {
+        OmpClausePayload::Assumption {
             can_assume: Some(expression),
             ..
         } if expression.to_string() == "trust_me"
     ));
     assert!(matches!(
         payload("#pragma omp declare target indirect(via_pointer)"),
-        ClauseData::Indirect {
+        OmpClausePayload::Indirect {
             invoked_by_fptr: Some(expression),
         } if expression.to_string() == "via_pointer"
     ));
     assert!(matches!(
         payload("#pragma omp task replayable(replay_it)"),
-        ClauseData::Replayable {
+        OmpClausePayload::Replayable {
             replayable_expression: Some(expression),
         } if expression.to_string() == "replay_it"
     ));
     assert!(matches!(
         payload("#pragma omp parallel safesync(4)"),
-        ClauseData::Safesync {
+        OmpClausePayload::Safesync {
             width: Some(expression),
         } if expression.to_string() == "4"
     ));
     assert!(matches!(
         payload("#pragma omp task transparent(omp_import)"),
-        ClauseData::Transparent {
+        OmpClausePayload::Transparent {
             impex_type: Some(expression),
         } if expression.to_string() == "omp_import"
     ));
