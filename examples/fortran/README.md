@@ -1,9 +1,8 @@
 # Fortran examples
 
-`roup_capi.f90` declares the subset of the opaque-handle ABI used by these
-examples with `ISO_C_BINDING`; the checked-in C header remains the complete ABI
-definition. The two programs parse OpenMP and OpenACC free-form directives and
-hard-error on every unexpected status or typed result.
+`roup_capi.f90` declares the functions of `roup.h` and the types that the two
+examples need. Fortran has no unions, so it can read a clause's position and
+kind only with more declarations of this sort.
 
 ```bash
 make -C examples/fortran clean all run-all

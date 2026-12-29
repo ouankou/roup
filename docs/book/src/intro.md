@@ -18,4 +18,4 @@ The parser has four deliberate rules:
   canonical semantic representation.
 
 The root `roup` package is the complete parser and contains no unsafe Rust. A
-separate optional `roup-capi` package provides an opaque-handle C ABI.
+separate package, `roup-capi`, gives C the same trees.

@@ -17,7 +17,7 @@ C++, and Fortran source forms.
 - Specification aliases are recognized at the grammar boundary and lowered to
   one semantic AST shape.
 - The complete Rust parser forbids unsafe code and builds independently of the
-  optional C ABI.
+  C interface.
 
 ## Rust quick start
 
@@ -44,17 +44,20 @@ assert_eq!(parsed.directive().clauses().len(), 1);
 
 Build only the safe Rust parser with `cargo build -p roup`.
 
-## Optional C ABI and adapters
+## C interface
 
-`crates/roup-capi` provides a separate opaque-handle ABI with one audited
-foreign-memory boundary. Its checked-in header is
-[`crates/roup-capi/include/roup.h`](crates/roup-capi/include/roup.h). The ABI
-exposes typed fields and child nodes; it deliberately has no generic
-whole-payload string operation.
+`crates/roup-capi` gives C the same trees as structs, enums and tagged unions.
+One call parses a directive, and one frees the result:
 
-```bash
-cargo build --release -p roup-capi
+```c
+const RoupParseResult *result = roup_parse_openmp(
+    text, length, ROUP_HOST_STANDARD_C23, ROUP_SOURCE_FORM_PRAGMA, NULL);
+/* result->error, or result->openmp->directive.clauses.items[0] ... */
+roup_free(result);
 ```
+
+[`roup.h`](crates/roup-capi/include/roup.h) is generated from the Rust types,
+and the [tutorial](docs/book/src/c-tutorial.md) explains it.
 
 ## Validation
 
@@ -65,10 +68,9 @@ The repository gate is fail-fast and never skips a missing prerequisite:
 ```
 
 It checks formatting, safety invariants, the standalone publishable Rust
-package, Clippy, Rust tests and documentation, the C ABI/header, and the
-C/C++/Fortran examples. [`tests/corpus`](tests/corpus) has the directives of the
-test suites of ompparser and accparser. The gate parses all of them in Rust and
-visits every field of their trees through the C ABI.
+package, Clippy, Rust tests and documentation, and the C/C++/Fortran examples.
+[`tests/corpus`](tests/corpus) has the directives of the test suites of ompparser
+and accparser. The gate parses all of them, and reads their trees in C and C++.
 
 ## License
 

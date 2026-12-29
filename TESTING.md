@@ -12,9 +12,8 @@ It validates:
 - formatting and the strict AST/unsafe-code audit;
 - standalone `roup`, its publishable pure-Rust package, and complete-workspace checks;
 - Clippy with warnings denied, Rust tests, benchmark compilation, and docs;
-- the checked C header with C11 and C++17 compilers;
-- the release build of the C ABI, and a C program that visits every field of the
-  trees of all directives in [`tests/corpus`](tests/corpus);
+- the C header with C11 and C++17 compilers, and the trees of all directives in
+  [`tests/corpus`](tests/corpus) as C and C++ read them;
 - C, C++, and Fortran examples.
 
 The complete Ubuntu job can be reproduced with an act-compatible Ubuntu 26.04
@@ -29,8 +28,8 @@ act pull_request -W .github/workflows/ci.yml -j test \
 
 ROUP supports only the latest stable Rust release. `rust-toolchain.toml`
 selects it, and `rust-version` in the manifests names it, so that Cargo rejects
-older compilers with a clear message. Raise `rust-version` in both manifests
-when a new release comes out.
+older compilers with a clear message. Raise `rust-version` in all manifests when
+a new release comes out.
 
 CI runs the complete `test.sh` gate on Ubuntu 26.04, and formatting, checks,
 Clippy and the workspace tests on Windows 2025 and macOS 26. On pushes to

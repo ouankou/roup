@@ -35,5 +35,4 @@ payload text or retries with a permissive grammar.
 Public behavior is covered by `tests/openacc_public_api.rs`,
 `tests/openacc_directive_parameters.rs`,
 `tests/openacc_line_continuations.rs`, `tests/feature_availability.rs`, and the
-strict payload and error suites. The C ABI is a separate consumer of the safe
-parser.
+strict payload and error suites.

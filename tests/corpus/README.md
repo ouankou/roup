@@ -2,8 +2,7 @@
 
 `tests/corpus.rs` parses every directive in this directory. It writes each tree
 as text, reads the text again and compares the trees.
-`crates/roup-capi/tests/corpus.c` visits every field of the same trees through
-the C API.
+`crates/roup-capi/tests/c_interface` reads the same trees in C.
 
 | File | Directives | Origin |
 |---|---:|---|

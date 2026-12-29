@@ -1,83 +1,61 @@
+/* Reads the tree of an expression, and shows an error. */
 #include "roup.h"
 
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-static void require_ok(RoupCallResult result) {
-    if (result.status != ROUP_STATUS_OK) {
-        fprintf(stderr, "unexpected ROUP status %u\n", result.status);
-        if (result.error.generation != 0U) {
-            RoupCallResult released = roup_error_release(result.error);
-            if (released.status != ROUP_STATUS_OK) {
-                fprintf(stderr, "error release failed with status %u\n", released.status);
-            }
-        }
-        exit(EXIT_FAILURE);
+static const RoupParseResult *parse(const char *source) {
+    const RoupOpenMpVersion version = ROUP_OPEN_MP_VERSION_V6_0;
+    return roup_parse_openmp(source, strlen(source), ROUP_HOST_STANDARD_C23,
+                             ROUP_SOURCE_FORM_PRAGMA, &version);
+}
+
+static void print(const RoupExpr *expression) {
+    const RoupExprKind *kind = &expression->kind;
+    switch (kind->tag) {
+    case ROUP_EXPR_KIND_NAME: {
+        const RoupNameSegmentList *segments = &kind->name.segments;
+        const RoupString name = segments->items[segments->count - 1].identifier;
+        printf("%.*s", (int)name.length, name.data);
+        break;
+    }
+    case ROUP_EXPR_KIND_LITERAL:
+        if (kind->literal.tag == ROUP_LITERAL_INTEGER)
+            printf("%llu", (unsigned long long)kind->literal.integer.value.low);
+        break;
+    case ROUP_EXPR_KIND_BINARY:
+        putchar('(');
+        print(kind->binary.left);
+        fputs(kind->binary.op == ROUP_BINARY_OP_MULTIPLY ? " times " : " and ",
+              stdout);
+        print(kind->binary.right);
+        putchar(')');
+        break;
+    default:
+        fputs("...", stdout);
+        break;
     }
 }
 
 int main(void) {
-    RoupParserOptions options = {0};
-    options.struct_size = (uint32_t)sizeof(options);
-    options.dialect = ROUP_DIALECT_OPENMP;
-    options.version_policy = ROUP_VERSION_EXACT;
-    options.version = ROUP_OMP_VERSION_6_0;
-    options.host_language = ROUP_HOST_C;
-    options.host_standard = ROUP_C_23;
-    options.source_form = ROUP_SOURCE_PRAGMA;
-
-    RoupParserResult parser = roup_parser_create(options);
-    require_ok(parser.result);
-
-    const uint8_t source[] = "#pragma omp reverse apply(reversed(1): reverse)";
-    RoupDirectiveResult parsed =
-        roup_parse(parser.value, source, sizeof(source) - 1U);
-    require_ok(parsed.result);
-
-    RoupSizeResult field_count = roup_clause_field_count(parsed.value, 0U);
-    require_ok(field_count.result);
-    if (field_count.value == 0U) {
-        fputs("apply clause has no typed fields\n", stderr);
+    const RoupParseResult *result = parse("#pragma omp parallel if(n * 2)");
+    if (result->openmp == NULL)
         return EXIT_FAILURE;
-    }
-
-    size_t modifier_field = field_count.value;
-    for (size_t index = 0U; index < field_count.value; ++index) {
-        RoupFieldInfoResult info =
-            roup_clause_field_info(parsed.value, 0U, index);
-        require_ok(info.result);
-        if (info.value.id == ROUP_FIELD_LOOP_MODIFIER) {
-            if (info.value.value_kind != ROUP_FIELD_VALUE_NODE ||
-                info.value.count != 1U) {
-                fputs("apply loop modifier has an invalid typed payload\n", stderr);
-                return EXIT_FAILURE;
-            }
-            modifier_field = index;
-            break;
-        }
-    }
-    if (modifier_field == field_count.value) {
-        fputs("apply loop modifier is not exposed as a typed child node\n", stderr);
+    const RoupOmpClausePayload *clause =
+        &result->openmp->directive.clauses.items[0].payload;
+    if (clause->tag != ROUP_OMP_CLAUSE_PAYLOAD_IF)
         return EXIT_FAILURE;
-    }
+    print(&clause->if_);
+    putchar('\n');
+    roup_free(result);
 
-    RoupNodeResult transform =
-        roup_clause_field_node(parsed.value, 0U, modifier_field, 0U);
-    require_ok(transform.result);
-    RoupNodeKindResult transform_kind = roup_node_kind(transform.value);
-    require_ok(transform_kind.result);
-    if (transform_kind.value.family != ROUP_NODE_FAMILY_OMP_APPLY_MODIFIER ||
-        transform_kind.value.variant != ROUP_OMP_APPLY_REVERSED) {
-        fputs("unexpected semantic child-node family\n", stderr);
+    result = parse("#pragma omp parallel if(n *)");
+    if (result->error == NULL)
         return EXIT_FAILURE;
-    }
-
-    printf("apply loop modifier variant %u is represented by a typed node\n",
-           transform_kind.value.variant);
-
-    require_ok(roup_node_release(transform.value));
-    require_ok(roup_directive_release(parsed.value));
-    require_ok(roup_parser_release(parser.value));
+    const RoupDiagnostic *error = result->error;
+    printf("column %zu: %.*s\n", error->primary.start.column,
+           (int)error->message.length, error->message.data);
+    roup_free(result);
     return EXIT_SUCCESS;
 }
