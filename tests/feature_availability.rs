@@ -172,15 +172,14 @@ fn openmp_uses_allocators_preserves_history_and_versions_new_forms() {
 
     let directive_modifier =
         "#pragma omp target uses_allocators(target, traits(my_traits): my_alloc)";
-    for version in [OpenMpVersion::V5_2, OpenMpVersion::V6_0] {
-        assert!(
-            OpenMpConfig::exact(version, c23(), SourceForm::Pragma)
-                .unwrap()
-                .parser()
-                .parse(directive_modifier)
-                .is_err()
-        );
-    }
+    assert!(
+        OpenMpConfig::exact(OpenMpVersion::V5_2, c23(), SourceForm::Pragma)
+            .unwrap()
+            .parser()
+            .parse(directive_modifier)
+            .is_err()
+    );
+    assert_omp_accepted(OpenMpVersion::V6_0, directive_modifier);
 }
 
 #[test]

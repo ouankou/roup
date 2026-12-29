@@ -52,7 +52,7 @@ fn universal_directive_name_modifier_is_stored_once_on_every_clause() {
             OmpDirectiveKind::Atomic,
         ),
         (
-            "#pragma omp parallel reduction(parallel: +: sum)",
+            "#pragma omp parallel reduction(parallel, +: sum)",
             OmpDirectiveKind::Parallel,
         ),
     ];

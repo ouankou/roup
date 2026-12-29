@@ -2114,6 +2114,45 @@ fn borrowed_clause_argument_view<'view>(
     }
 }
 
+/// Take the name of a construct out of the modifiers of a clause.
+///
+/// The modifiers stand in front of the arguments, separated by a colon, or
+/// behind them. The name is the first modifier in front or the last one behind.
+fn split_directive_name_modifier<'a>(
+    content: &'a str,
+    clause_name: &ClauseName,
+    directive_kind: OmpDirectiveKind,
+    parser_config: &ParserConfig,
+) -> Result<Option<(OmpDirectiveKind, &'a str)>, AstBuildError> {
+    let Some((before, after)) = lang::split_once_top_level(content, ':')? else {
+        return Ok(None);
+    };
+    let (candidate, rest) = if OmpClauseKind::try_from(clause_name.clone())
+        .is_ok_and(OmpClauseKind::has_modifiers_behind_arguments)
+    {
+        match super::semantic::split_top_level_items(after)?.as_slice() {
+            [_, .., last] => {
+                let list = content.trim_end();
+                let rest = list[..list.len() - last.len()].trim_end();
+                (*last, &rest[..rest.len() - ",".len()])
+            }
+            _ => (after, before),
+        }
+    } else {
+        lang::split_once_top_level(before, ',')?.map_or((before, after), |(first, _)| {
+            (first, &content[first.len() + ",".len()..])
+        })
+    };
+    let Ok(modifier) = parse_directive_name_modifier(candidate, parser_config) else {
+        return Ok(None);
+    };
+    // `simd` is also a modifier of the schedule, for example.
+    let names_construct =
+        crate::validation::omp_modifier_names_directive_or_constituent(directive_kind, modifier)
+            && !(matches!(clause_name, ClauseName::Schedule) && modifier == OmpDirectiveKind::Simd);
+    Ok(names_construct.then_some((modifier, rest)))
+}
+
 fn parse_firstprivate_with_universal_modifier(
     clause: &Clause<'_>,
     directive_kind: OmpDirectiveKind,
@@ -2223,12 +2262,8 @@ fn parse_omp_clause_semantics(
             _ => None,
         };
         if let Some(content) = content
-            && let Some((candidate, argument)) = lang::split_once_top_level(content, ':')?
-            && let Ok(parsed) = parse_directive_name_modifier(candidate.trim(), parser_config)
-            && crate::validation::omp_modifier_names_directive_or_constituent(
-                directive_kind,
-                parsed,
-            )
+            && let Some((parsed, argument)) =
+                split_directive_name_modifier(content, clause_name, directive_kind, parser_config)?
         {
             let view = borrowed_clause_argument_view(clause, argument);
             let payload = match &view.kind {
