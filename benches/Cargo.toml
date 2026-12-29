@@ -1,0 +1,18 @@
+[package]
+name = "roup-benches"
+version = "0.8.0"
+edition = "2024"
+rust-version = "1.101"
+license = "BSD-3-Clause"
+description = "Benchmarks of the ROUP parser"
+publish = false
+autobenches = false
+
+[dependencies]
+criterion = "0.8.2"
+roup = { path = ".." }
+
+[[bench]]
+name = "line_continuations"
+path = "line_continuations.rs"
+harness = false
