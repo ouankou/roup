@@ -548,7 +548,7 @@ impl Parser<'_> {
         }
     }
 
-    fn finish(&self, expression: Expr) -> Expression {
+    pub(super) fn finish(&self, expression: Expr) -> Expression {
         Expression::from_ast(expression, self.profile())
     }
 }

@@ -463,9 +463,9 @@ entry"
           name: "value"
         node 18.2
           variable:
-            node 80.13 1:8-1:23
+            node 80.13 1:9-1:24
               base:
-                node 80.2 1:8-1:13
+                node 80.2 1:9-1:14
                   name:
                     node 90.1
                       segments:
@@ -479,7 +479,7 @@ entry"
                     node 85.1
                       semantics: 1
                       lower_bound:
-                        node 80.1 1:14-1:15
+                        node 80.1 1:15-1:16
                           literal:
                             node 81.3
                               base: 10
@@ -488,7 +488,7 @@ entry"
                               suffix:
                                 node 88.1
                       upper_or_length:
-                        node 80.2 1:16-1:22
+                        node 80.2 1:17-1:23
                           name:
                             node 90.1
                               segments:
@@ -552,7 +552,7 @@ entry"
     clause 55 1:22-1:24
       preceding_separator: 1
       condition:
-        node 80.2 1:1-1:5
+        node 80.2 1:2-1:6
           name:
             node 90.1
               segments:
@@ -571,7 +571,7 @@ entry"
         node 18.1
           name: "a"
       step:
-        node 80.1 1:1-1:2
+        node 80.1 1:5-1:6
           literal:
             node 81.3
               base: 10
@@ -589,7 +589,7 @@ entry"
         node 18.1
           name: "b"
       step:
-        node 80.1 1:1-1:2
+        node 80.1 1:5-1:6
           literal:
             node 81.3
               base: 10
@@ -663,7 +663,7 @@ entry"
     clause 70 1:18-1:27
       preceding_separator: 1
       first:
-        node 80.1 1:1-1:2
+        node 80.1 1:2-1:3
           literal:
             node 81.3
               base: 10
@@ -675,7 +675,7 @@ entry"
           host_profile: 23
           host_language: 1
       count:
-        node 80.2 1:1-1:16
+        node 80.2 1:5-1:20
           name:
             node 90.1
               segments:
@@ -794,9 +794,9 @@ entry"
     clause 7 1:37-1:45
       preceding_separator: 1
       allocator_expression:
-        node 80.12 1:1-1:25
+        node 80.12 1:2-1:26
           callee:
-            node 80.2 1:1-1:17
+            node 80.2 1:2-1:18
               name:
                 node 90.1
                   segments:
@@ -805,7 +805,7 @@ entry"
                       template_keyword: false
                   canonical_spelling: "select_allocator"
           arguments:
-            node 80.2 1:18-1:24
+            node 80.2 1:19-1:25
               name:
                 node 90.1
                   segments:
@@ -835,9 +835,9 @@ entry"
     clause 8 1:29-1:38
       preceding_separator: 1
       allocator_expression:
-        node 80.12 1:1-1:25
+        node 80.12 1:2-1:26
           callee:
-            node 80.2 1:1-1:17
+            node 80.2 1:2-1:18
               name:
                 node 90.1
                   segments:
@@ -846,7 +846,7 @@ entry"
                       template_keyword: false
                   canonical_spelling: "select_allocator"
           arguments:
-            node 80.2 1:18-1:24
+            node 80.2 1:19-1:25
               name:
                 node 90.1
                   segments:
@@ -864,11 +864,11 @@ entry"
 #pragma omp parallel private(value@)
   error 3002: clause conversion failed: Invalid clause syntax: unexpected character `@`
 #pragma omp parallel private(c/)
-  error 3002: clause conversion failed: Invalid clause syntax: expected expression, found end of input
+  error 3002: clause conversion failed: Invalid clause syntax: expected expression, found `)`
 #pragma omp parallel reduction(+: foo(x))
   error 3002: clause conversion failed: Invalid clause syntax: variable or locator list contains a general expression: `foo(x)`
 #pragma omp parallel firstprivate(foo(x))
-  error 3002: clause conversion failed: Invalid clause syntax: variable or locator list contains a general expression: `foo(x)`
+  error 3002: clause conversion failed: Invalid clause syntax: expected variable, found identifier
 #pragma omp parallel private(value),
   error 3002: clause conversion failed: a directive clause sequence must not end with a comma
 #pragma omp atomic read(use_it)
@@ -877,7 +877,7 @@ entry"
       preceding_separator: 1
       operation: 1
       use_semantics:
-        node 80.2 1:1-1:7
+        node 80.2 1:2-1:8
           name:
             node 90.1
               segments:
@@ -894,7 +894,7 @@ entry"
       preceding_separator: 1
       memory_order: 4
       use_semantics:
-        node 80.2 1:1-1:10
+        node 80.2 1:2-1:11
           name:
             node 90.1
               segments:
@@ -910,7 +910,7 @@ entry"
     clause 86 1:17-1:23
       preceding_separator: 1
       do_not_synchronize:
-        node 80.2 1:1-1:13
+        node 80.2 1:2-1:14
           name:
             node 90.1
               segments:
@@ -926,7 +926,7 @@ entry"
     clause 77 1:22-1:29
       preceding_separator: 1
       do_not_synchronize:
-        node 80.2 1:1-1:11
+        node 80.2 1:2-1:12
           name:
             node 90.1
               segments:
@@ -942,7 +942,7 @@ entry"
     clause 59 1:26-1:34
       preceding_separator: 1
       condition:
-        node 80.2 1:1-1:12
+        node 80.2 1:2-1:13
           name:
             node 90.1
               segments:
@@ -958,7 +958,7 @@ entry"
     clause 93 1:20-1:27
       preceding_separator: 1
       unroll_factor:
-        node 80.1 1:1-1:2
+        node 80.1 1:2-1:3
           literal:
             node 81.3
               base: 10
@@ -974,7 +974,7 @@ entry"
     clause 48 1:20-1:24
       preceding_separator: 1
       fully_unroll:
-        node 80.2 1:1-1:15
+        node 80.2 1:2-1:16
           name:
             node 90.1
               segments:
@@ -990,7 +990,7 @@ entry"
     clause 75 1:18-1:27
       preceding_separator: 1
       can_merge:
-        node 80.2 1:1-1:10
+        node 80.2 1:2-1:11
           name:
             node 90.1
               segments:
@@ -1006,7 +1006,7 @@ entry"
     clause 123 1:18-1:24
       preceding_separator: 1
       can_change_threads:
-        node 80.2 1:1-1:9
+        node 80.2 1:2-1:10
           name:
             node 90.1
               segments:
@@ -1023,7 +1023,7 @@ entry"
       preceding_separator: 1
       extended_atomic_kind: 2
       use_semantics:
-        node 80.2 1:1-1:11
+        node 80.2 1:2-1:12
           name:
             node 90.1
               segments:
@@ -1039,7 +1039,7 @@ entry"
     clause 111 1:21-1:25
       preceding_separator: 1
       apply_to_simd:
-        node 80.2 1:1-1:10
+        node 80.2 1:2-1:11
           name:
             node 90.1
               segments:
@@ -1055,7 +1055,7 @@ entry"
     clause 116 1:21-1:28
       preceding_separator: 1
       apply_to_threads:
-        node 80.2 1:1-1:12
+        node 80.2 1:2-1:13
           name:
             node 90.1
               segments:
@@ -1071,7 +1071,7 @@ entry"
     clause 76 1:22-1:31
       preceding_separator: 1
       condition:
-        node 80.2 1:1-1:13
+        node 80.2 1:2-1:14
           name:
             node 90.1
               segments:
@@ -1087,7 +1087,7 @@ entry"
     clause 84 1:22-1:32
       preceding_separator: 1
       condition:
-        node 80.2 1:1-1:14
+        node 80.2 1:2-1:15
           name:
             node 90.1
               segments:
@@ -1103,7 +1103,7 @@ entry"
     clause 81 1:20-1:34
       preceding_separator: 1
       can_assume:
-        node 80.2 1:1-1:9
+        node 80.2 1:2-1:10
           name:
             node 90.1
               segments:
@@ -1119,7 +1119,7 @@ entry"
     clause 64 1:28-1:36
       preceding_separator: 1
       invoked_by_fptr:
-        node 80.2 1:1-1:12
+        node 80.2 1:2-1:13
           name:
             node 90.1
               segments:
@@ -1135,7 +1135,7 @@ entry"
     clause 102 1:18-1:28
       preceding_separator: 1
       replayable_expression:
-        node 80.2 1:1-1:10
+        node 80.2 1:2-1:11
           name:
             node 90.1
               segments:
@@ -1151,7 +1151,7 @@ entry"
     clause 105 1:22-1:30
       preceding_separator: 1
       width:
-        node 80.1 1:1-1:2
+        node 80.1 1:2-1:3
           literal:
             node 81.3
               base: 10
@@ -1167,7 +1167,7 @@ entry"
     clause 119 1:18-1:29
       preceding_separator: 1
       impex_type:
-        node 80.2 1:1-1:11
+        node 80.2 1:2-1:12
           name:
             node 90.1
               segments:
@@ -1185,7 +1185,7 @@ entry"
       requirement:
         node 3.1
       required:
-        node 80.2 1:1-1:14
+        node 80.2 1:2-1:15
           name:
             node 90.1
               segments:
@@ -1224,7 +1224,7 @@ entry"
     clause 15 1:37-1:45
       preceding_separator: 1
       count:
-        node 80.1 1:1-1:2
+        node 80.1 1:2-1:3
           literal:
             node 81.3
               base: 10
@@ -1434,7 +1434,7 @@ entry"
     clause 112 1:26-1:33
       preceding_separator: 1
       length:
-        node 80.1 1:1-1:2
+        node 80.1 1:2-1:3
           literal:
             node 81.3
               base: 10
@@ -1555,7 +1555,7 @@ entry"
     clause 15 1:30-1:38
       preceding_separator: 1
       count:
-        node 80.1 1:1-1:2
+        node 80.1 1:2-1:3
           literal:
             node 81.3
               base: 10
