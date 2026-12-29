@@ -5,6 +5,7 @@
 //! for names, member access, subscripts, and Fortran section triplets; it does
 //! not copy those nodes into a second array-section model or retain a raw name.
 
+use crate::c_layout::CLayout;
 use std::fmt;
 
 use crate::host::{BinaryOp, Expr, ExprKind, FortranArgument, HostLanguage, UnaryOp};
@@ -21,7 +22,7 @@ pub use crate::host::{Identifier, IdentifierError};
 /// this type.  Fortran application syntax remains a designator because the
 /// language deliberately leaves `a(i)` ambiguous between an array reference
 /// and a function reference until name resolution.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct Variable {
     expression: Expression,
 }
@@ -32,7 +33,7 @@ pub struct Variable {
 /// a C/C++ `depobj` argument also admit dereference expressions (`*pointer`),
 /// while ordinary variable lists do not. Construction validates the typed host
 /// tree and never retains an unchecked source string.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct LValue {
     expression: Expression,
 }

@@ -1,3 +1,4 @@
+use crate::c_layout::CLayout;
 use crate::keyword::Keyword;
 use crate::source::Span;
 use std::fmt;
@@ -7,7 +8,7 @@ use super::types::TypeName;
 pub use crate::version::HostLanguage;
 
 /// A validated source-language identifier.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Identifier(String);
 
 impl Identifier {
@@ -71,14 +72,14 @@ impl std::error::Error for IdentifierError {}
 
 /// A name with its scopes, such as `::ns::Trait<int>::value`. Names of C and
 /// Fortran have one segment without arguments.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct QualifiedName {
     pub root: NameRoot,
     pub segments: Vec<NameSegment>,
 }
 
 /// Where the lookup of a name starts
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum NameRoot {
     /// In the scope around it
     Local,
@@ -110,7 +111,7 @@ impl From<Identifier> for QualifiedName {
 }
 
 /// The part of a name between two `::`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct NameSegment {
     /// `template` before the identifier, as in `T::template get<0>`
     pub has_template_keyword: bool,
@@ -144,7 +145,7 @@ impl From<Identifier> for NameSegment {
 ///
 /// Often only the lookup of names can tell which one is there. That is the
 /// task of the embedding compiler, so the tree keeps both readings.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum TypeOrExpression {
     Type(Box<TypeName>),
     Expression(Box<Expr>),
@@ -158,7 +159,7 @@ pub enum TypeOrExpression {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct Expr {
     pub span: Span,
     pub kind: ExprKind,
@@ -198,7 +199,7 @@ impl PartialEq for Expr {
 
 impl Eq for Expr {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum ExprKind {
     Literal(Literal),
     Name(QualifiedName),
@@ -297,7 +298,7 @@ pub enum ExprKind {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AlignofOperator {
     /// `alignof` or `_Alignof`: the alignment that the type requires
     Required,
@@ -305,14 +306,14 @@ pub enum AlignofOperator {
     Preferred,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct GenericAssociation {
     /// `None` for `default`
     pub type_name: Option<TypeName>,
     pub value: Expr,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CastStyle {
     /// `(T)operand`
     Parenthesized,
@@ -322,39 +323,39 @@ pub enum CastStyle {
     Reinterpret,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum ConstructorArguments {
     Parenthesized(Vec<Expr>),
     Braced(InitializerList),
 }
 
 /// What follows the `=` of a declaration
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum Initializer {
     Expression(Box<Expr>),
     List(InitializerList),
 }
 
 /// `{a, .member = b}`
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct InitializerList {
     pub elements: Vec<InitializerElement>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct InitializerElement {
     /// The path to what the value initializes, as in `.member[2] = value`
     pub designators: Vec<Designator>,
     pub value: Initializer,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum Designator {
     Member(Identifier),
     Index(Box<Expr>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum Literal {
     Boolean(bool),
     NullPointer,
@@ -364,7 +365,7 @@ pub enum Literal {
     String(StringLiteral),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum IntegerBase {
     Binary,
     Octal,
@@ -372,7 +373,7 @@ pub enum IntegerBase {
     Hexadecimal,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(CLayout, Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum CIntegerWidth {
     #[default]
     Default,
@@ -380,54 +381,54 @@ pub enum CIntegerWidth {
     LongLong,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(CLayout, Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct CIntegerSuffix {
     pub unsigned: bool,
     pub width: CIntegerWidth,
     pub size_t: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum FortranKind {
     Numeric(u32),
     Named(Identifier),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum IntegerSuffix {
     None,
     C(CIntegerSuffix),
     Fortran(FortranKind),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub struct IntegerLiteral {
     pub base: IntegerBase,
     pub value: u128,
     pub suffix: IntegerSuffix,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum RealExponentKind {
     E,
     D,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub struct RealExponent {
     pub kind: RealExponentKind,
     pub negative: bool,
     pub magnitude: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CRealSuffix {
     Float,
     Double,
     LongDouble,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum RealSuffix {
     C(CRealSuffix),
     Fortran(Option<FortranKind>),
@@ -436,7 +437,7 @@ pub enum RealSuffix {
 /// An exact decimal real literal.  The mathematical significand is
 /// `coefficient * 10^-fractional_digits`; no source spelling or lossy `f64`
 /// is carried into the AST.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub struct RealLiteral {
     pub coefficient: u128,
     pub fractional_digits: u32,
@@ -444,7 +445,7 @@ pub struct RealLiteral {
     pub suffix: RealSuffix,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CharacterEncoding {
     Ordinary,
     Utf8,
@@ -454,7 +455,7 @@ pub enum CharacterEncoding {
     Fortran,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub struct CharacterLiteral {
     pub encoding: CharacterEncoding,
     /// Authoritative source-language code unit. Numeric C/C++ escapes are
@@ -466,7 +467,7 @@ pub struct CharacterLiteral {
     pub value: char,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub struct StringLiteral {
     pub encoding: CharacterEncoding,
     pub delimiter: StringDelimiter,
@@ -476,7 +477,7 @@ pub struct StringLiteral {
     pub value: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum LiteralCodeUnit {
     Scalar(char),
     NumericEscape {
@@ -485,19 +486,19 @@ pub enum LiteralCodeUnit {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum LiteralEscapeRadix {
     Octal,
     Hexadecimal,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum StringDelimiter {
     SingleQuote,
     DoubleQuote,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum UnaryOp {
     Plus,
     Minus,
@@ -509,13 +510,13 @@ pub enum UnaryOp {
     PreDecrement,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum PostfixOp {
     Increment,
     Decrement,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BinaryOp {
     /// `object.*member`
     MemberPointerDot,
@@ -546,7 +547,7 @@ pub enum BinaryOp {
     Comma,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AssignmentOp {
     Assign,
     AddAssign,
@@ -561,20 +562,20 @@ pub enum AssignmentOp {
     BitwiseOrAssign,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MemberAccess {
     Dot,
     Arrow,
     FortranComponent,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum Subscript {
     Index(Box<Expr>),
     Section(ArraySection),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum SectionSemantics {
     /// C/C++ OpenMP array section: `lower:length[:stride]`.
     CLength,
@@ -582,7 +583,7 @@ pub enum SectionSemantics {
     FortranUpperBound,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct ArraySection {
     pub semantics: SectionSemantics,
     pub lower: Option<Box<Expr>>,
@@ -590,7 +591,7 @@ pub struct ArraySection {
     pub stride: Option<Box<Expr>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum FortranArgument {
     Positional(Expr),
     Keyword { name: Identifier, value: Expr },

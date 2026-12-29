@@ -401,6 +401,7 @@ name = "roup"
 version = "0.8.0"
 dependencies = [
  "criterion",
+ "roup-derive",
 ]
 
 [[package]]
@@ -409,6 +410,10 @@ version = "0.8.0"
 dependencies = [
  "roup",
 ]
+
+[[package]]
+name = "roup-derive"
+version = "0.8.0"
 
 [[package]]
 name = "rustversion"

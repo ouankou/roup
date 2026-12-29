@@ -5,6 +5,7 @@
 //! opaque node, or best-effort fallback.  The tree carries spans of the source
 //! that it was read from, and no text of it.
 
+use crate::c_layout::CLayout;
 use std::fmt;
 
 use crate::host::{self, HostLanguage};
@@ -23,8 +24,9 @@ pub use crate::host::{
 pub const MAX_STRUCTURAL_NESTING_DEPTH: u16 = 32;
 
 /// A fully parsed host-language expression.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct Expression {
+    #[c_layout(skip)]
     profile: HostLanguageProfile,
     ast: host::Expr,
 }

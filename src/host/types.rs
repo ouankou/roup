@@ -5,21 +5,23 @@
 //! is no type; [`super::TypeOrExpression`] keeps both readings where the host
 //! language needs that lookup to tell them apart.
 
+use crate::c_layout::CLayout;
 use crate::source::Span;
 use crate::version::{HostLanguage, HostLanguageProfile};
 
 use super::{Expr, Identifier, QualifiedName, TypeOrExpression};
 
 /// A type that a directive or an expression names.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct TypeName {
     span: Span,
+    #[c_layout(skip)]
     profile: HostLanguageProfile,
     kind: TypeNameKind,
 }
 
 /// The tree of a type. Its variant always fits the language of the profile.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum TypeNameKind {
     /// A type of C or C++.
     C(CType),
@@ -109,7 +111,7 @@ impl PartialEq for TypeName {
 impl Eq for TypeName {}
 
 /// A type of C or C++ with its qualifiers.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct CType {
     pub qualifiers: CQualifiers,
     pub kind: CTypeKind,
@@ -124,7 +126,7 @@ impl From<CTypeKind> for CType {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(CLayout, Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CQualifiers {
     pub is_const: bool,
     pub is_volatile: bool,
@@ -140,7 +142,7 @@ impl CQualifiers {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum CTypeKind {
     Fundamental(FundamentalType),
     /// `double _Complex`
@@ -180,7 +182,7 @@ pub enum CTypeKind {
 }
 
 /// The types that keywords alone name. `signed int` and `int` are the same one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FundamentalType {
     Void,
     Bool,
@@ -210,7 +212,7 @@ pub enum FundamentalType {
 }
 
 /// The keyword that introduces the name of a type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CTypeKeyword {
     Struct,
     Union,
@@ -219,7 +221,7 @@ pub enum CTypeKeyword {
     Typename,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum TypeofOperator {
     Typeof,
     TypeofUnqual,
@@ -227,7 +229,7 @@ pub enum TypeofOperator {
     GnuTypeof,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum CArrayBound {
     /// `T[]`
     Unspecified,
@@ -236,7 +238,7 @@ pub enum CArrayBound {
     Expression(Box<Expr>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct CFunctionType {
     pub result: CType,
     pub parameters: CParameters,
@@ -246,7 +248,7 @@ pub struct CFunctionType {
     pub exceptions: CExceptionSpecification,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum CParameters {
     /// `()` before C23 says nothing about the parameters.
     Unspecified,
@@ -257,13 +259,13 @@ pub enum CParameters {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct CParameter {
     pub parameter_type: CType,
     pub name: Option<Identifier>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CReferenceQualifier {
     /// `&`
     Lvalue,
@@ -271,7 +273,7 @@ pub enum CReferenceQualifier {
     Rvalue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum CExceptionSpecification {
     Unspecified,
     Noexcept,
@@ -280,7 +282,7 @@ pub enum CExceptionSpecification {
 }
 
 /// A type of Fortran.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum FortranType {
     Numeric {
         base: FortranNumericType,
@@ -304,7 +306,7 @@ pub enum FortranType {
 }
 
 /// The intrinsic types that only have a kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FortranNumericType {
     Integer,
     Real,
@@ -312,7 +314,7 @@ pub enum FortranNumericType {
     Logical,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum FortranKindSelector {
     Default,
     /// `(kind=value)`
@@ -321,7 +323,7 @@ pub enum FortranKindSelector {
     Bytes(u32),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum FortranCharacterLength {
     Default,
     /// `(len=value)`
@@ -331,7 +333,7 @@ pub enum FortranCharacterLength {
 }
 
 /// How a derived type is named: OpenMP also takes the bare name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FortranTypeSpecifier {
     Bare,
     /// `type(name)`
@@ -340,13 +342,13 @@ pub enum FortranTypeSpecifier {
     Class,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct FortranTypeParameter {
     pub name: Option<Identifier>,
     pub value: FortranTypeParameterValue,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum FortranTypeParameterValue {
     Expression(Box<Expr>),
     /// `*`

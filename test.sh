@@ -17,7 +17,7 @@ cargo fmt --all --check
 
 cargo check --locked -p roup --all-targets
 cargo check --locked --workspace --all-targets
-cargo package --locked -p roup --allow-dirty
+cargo package --locked -p roup -p roup-derive --allow-dirty
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
 cargo bench --locked --workspace --no-run

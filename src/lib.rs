@@ -6,15 +6,19 @@
 //! introduced after the selected specification version. Parsing never uses a
 //! render-and-reparse path or a string-only expression fallback.
 //!
-//! The optional opaque-handle C ABI lives in the separate `roup-capi` workspace
-//! package. This crate contains no unsafe Rust and can be built and used on its
-//! own as the complete parser implementation.
+//! The C interface lives in the separate `roup-capi` workspace package. This
+//! crate contains no unsafe Rust and can be built and used on its own as the
+//! complete parser implementation.
 
 #![forbid(unsafe_code)]
+
+// `#[derive(CLayout)]` writes paths that work in `roup-capi`, too.
+extern crate self as roup;
 
 pub mod api;
 pub mod ast;
 pub mod availability;
+pub mod c_layout;
 pub mod diagnostic;
 pub mod feature_availability;
 pub mod host;
