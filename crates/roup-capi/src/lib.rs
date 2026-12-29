@@ -19,15 +19,13 @@ mod service;
 /// queryable, exposes node spans and related diagnostic locations, and names
 /// extension dialects explicitly. Older callers are rejected instead of
 /// observing a partially typed schema.
-pub const ROUP_ABI_VERSION: u32 = 3;
+pub const ROUP_ABI_VERSION: u32 = 4;
 
 pub const ROUP_DIALECT_OPENMP: u32 = 1;
 pub const ROUP_DIALECT_OPENACC: u32 = 2;
 
 pub const ROUP_VERSION_ANY: u32 = 0;
 pub const ROUP_VERSION_EXACT: u32 = 1;
-pub const ROUP_PARSER_OMPPARSER_EXTENSIONS: u32 = 1 << 0;
-pub const ROUP_PARSER_ACCPARSER_EXTENSIONS: u32 = 1 << 1;
 
 pub const ROUP_OMP_VERSION_1_0: u32 = 100;
 pub const ROUP_OMP_VERSION_1_1: u32 = 110;
@@ -258,7 +256,6 @@ pub const ROUP_OMP_CLAUSE_ALIAS_DOACROSS_SOURCE_EMPTY: u32 = 8;
 pub const ROUP_OMP_DIRECTIVE_ALIAS_NONE: u32 = 0;
 pub const ROUP_OMP_DIRECTIVE_ALIAS_OPENMP60_UNDERSCORE: u32 = 1;
 pub const ROUP_OMP_DIRECTIVE_ALIAS_FORTRAN_COMPACT: u32 = 2;
-pub const ROUP_OMP_DIRECTIVE_ALIAS_FORTRAN_REDUNDANT_OMP: u32 = 3;
 
 pub const ROUP_OMP_CLAUSE_SEPARATOR_SPACE: u32 = 1;
 pub const ROUP_OMP_CLAUSE_SEPARATOR_COMMA: u32 = 2;
@@ -331,7 +328,6 @@ pub const ROUP_NODE_FAMILY_OMP_SELECTOR_REQUIREMENT: u32 = 66;
 pub const ROUP_NODE_FAMILY_OMP_SELECTOR_CONSTRUCT: u32 = 67;
 pub const ROUP_NODE_FAMILY_OMP_SELECTOR_TRAIT_VALUE: u32 = 68;
 pub const ROUP_NODE_FAMILY_OMP_ARRAY_SHAPING_SUBSCRIPT: u32 = 69;
-pub const ROUP_NODE_FAMILY_OMPX_PAYLOAD_ITEM: u32 = 70;
 pub const ROUP_NODE_FAMILY_HOST_EXPRESSION: u32 = 80;
 pub const ROUP_NODE_FAMILY_HOST_LITERAL: u32 = 81;
 pub const ROUP_NODE_FAMILY_HOST_TYPE_NAME: u32 = 82;
@@ -353,23 +349,19 @@ pub const ROUP_HOST_EXPR_THIS: u32 = 3;
 pub const ROUP_HOST_EXPR_SIZEOF_TYPE: u32 = 4;
 pub const ROUP_HOST_EXPR_SIZEOF_EXPRESSION: u32 = 5;
 pub const ROUP_HOST_EXPR_CPP_TEMPLATE_ID: u32 = 6;
-pub const ROUP_HOST_EXPR_LEGACY_QUALIFIED_INTEGER: u32 = 7;
-pub const ROUP_HOST_EXPR_LEGACY_QUALIFIED_NAME: u32 = 8;
-pub const ROUP_HOST_EXPR_LEGACY_FORTRAN_SUBSCRIPT: u32 = 9;
-pub const ROUP_HOST_EXPR_LEGACY_FORTRAN_UNARY_DESIGNATOR: u32 = 10;
-pub const ROUP_HOST_EXPR_PARENTHESIZED: u32 = 11;
-pub const ROUP_HOST_EXPR_UNARY: u32 = 12;
-pub const ROUP_HOST_EXPR_FORTRAN_DEFINED_UNARY: u32 = 13;
-pub const ROUP_HOST_EXPR_BINARY: u32 = 14;
-pub const ROUP_HOST_EXPR_FORTRAN_DEFINED_BINARY: u32 = 15;
-pub const ROUP_HOST_EXPR_CONDITIONAL: u32 = 16;
-pub const ROUP_HOST_EXPR_ASSIGNMENT: u32 = 17;
-pub const ROUP_HOST_EXPR_CALL: u32 = 18;
-pub const ROUP_HOST_EXPR_SUBSCRIPT: u32 = 19;
-pub const ROUP_HOST_EXPR_MEMBER: u32 = 20;
-pub const ROUP_HOST_EXPR_POSTFIX: u32 = 21;
-pub const ROUP_HOST_EXPR_FORTRAN_APPLY: u32 = 22;
-pub const ROUP_HOST_EXPR_SIZEOF_AMBIGUOUS: u32 = 23;
+pub const ROUP_HOST_EXPR_PARENTHESIZED: u32 = 7;
+pub const ROUP_HOST_EXPR_UNARY: u32 = 8;
+pub const ROUP_HOST_EXPR_FORTRAN_DEFINED_UNARY: u32 = 9;
+pub const ROUP_HOST_EXPR_BINARY: u32 = 10;
+pub const ROUP_HOST_EXPR_FORTRAN_DEFINED_BINARY: u32 = 11;
+pub const ROUP_HOST_EXPR_CONDITIONAL: u32 = 12;
+pub const ROUP_HOST_EXPR_ASSIGNMENT: u32 = 13;
+pub const ROUP_HOST_EXPR_CALL: u32 = 14;
+pub const ROUP_HOST_EXPR_SUBSCRIPT: u32 = 15;
+pub const ROUP_HOST_EXPR_MEMBER: u32 = 16;
+pub const ROUP_HOST_EXPR_POSTFIX: u32 = 17;
+pub const ROUP_HOST_EXPR_FORTRAN_APPLY: u32 = 18;
+pub const ROUP_HOST_EXPR_SIZEOF_AMBIGUOUS: u32 = 19;
 
 pub const ROUP_HOST_LITERAL_BOOLEAN: u32 = 1;
 pub const ROUP_HOST_LITERAL_NULL_POINTER: u32 = 2;
@@ -398,8 +390,6 @@ pub const ROUP_HOST_ARRAY_SECTION: u32 = 1;
 pub const ROUP_HOST_SECTION_C_LENGTH: u32 = 1;
 pub const ROUP_HOST_SECTION_FORTRAN_UPPER_BOUND: u32 = 2;
 
-pub const ROUP_HOST_LEGACY_FORTRAN_UNARY_DEREFERENCE: u32 = 1;
-pub const ROUP_HOST_LEGACY_FORTRAN_UNARY_ADDRESS_OF: u32 = 2;
 pub const ROUP_HOST_UNARY_PLUS: u32 = 1;
 pub const ROUP_HOST_UNARY_MINUS: u32 = 2;
 pub const ROUP_HOST_UNARY_LOGICAL_NOT: u32 = 3;
@@ -604,8 +594,7 @@ pub const ROUP_CLAUSE_ITEM_IDENTIFIER: u32 = 1;
 pub const ROUP_CLAUSE_ITEM_VARIABLE: u32 = 2;
 pub const ROUP_CLAUSE_ITEM_FORTRAN_COMMON_BLOCK: u32 = 3;
 pub const ROUP_CLAUSE_ITEM_EXPRESSION: u32 = 4;
-pub const ROUP_CLAUSE_ITEM_OMPPARSER_TRAILING_SLASH: u32 = 5;
-pub const ROUP_CLAUSE_ITEM_LVALUE: u32 = 6;
+pub const ROUP_CLAUSE_ITEM_LVALUE: u32 = 5;
 
 pub const ROUP_OMP_STORAGE_ITEM_NAME: u32 = 1;
 pub const ROUP_OMP_STORAGE_ITEM_FORTRAN_COMMON_BLOCK: u32 = 2;
@@ -969,10 +958,6 @@ pub const ROUP_OMP_PARAMETER_FLUSH_LIST: u32 = 10;
 pub const ROUP_OMP_PARAMETER_DECLARE_REDUCTION: u32 = 11;
 pub const ROUP_OMP_PARAMETER_DECLARE_SIMD: u32 = 12;
 pub const ROUP_OMP_PARAMETER_DECLARE_INDUCTION: u32 = 13;
-pub const ROUP_OMP_PARAMETER_OMPX: u32 = 14;
-
-pub const ROUP_OMPX_PAYLOAD_IDENTIFIER: u32 = 1;
-pub const ROUP_OMPX_PAYLOAD_INVOCATION: u32 = 2;
 
 pub const ROUP_ACC_PARAMETER_CACHE: u32 = 1;
 pub const ROUP_ACC_PARAMETER_WAIT: u32 = 2;
@@ -1173,8 +1158,6 @@ pub const ROUP_OMP_DIRECTIVE_TILE: u32 = 190;
 pub const ROUP_OMP_DIRECTIVE_UNROLL: u32 = 191;
 pub const ROUP_OMP_DIRECTIVE_WORKDISTRIBUTE: u32 = 192;
 pub const ROUP_OMP_DIRECTIVE_WORKSHARE: u32 = 193;
-pub const ROUP_OMP_DIRECTIVE_END_SECTION: u32 = 194;
-pub const ROUP_OMP_DIRECTIVE_OMPX: u32 = 195;
 
 pub const ROUP_OMP_CLAUSE_ABSENT: u32 = 0;
 pub const ROUP_OMP_CLAUSE_ACQ_REL: u32 = 1;
@@ -1356,26 +1339,25 @@ pub const ROUP_ACC_CLAUSE_GANG: u32 = 21;
 pub const ROUP_ACC_CLAUSE_IF: u32 = 22;
 pub const ROUP_ACC_CLAUSE_IF_PRESENT: u32 = 23;
 pub const ROUP_ACC_CLAUSE_INDEPENDENT: u32 = 24;
-pub const ROUP_ACC_CLAUSE_INDIRECT: u32 = 25;
-pub const ROUP_ACC_CLAUSE_LINK: u32 = 26;
-pub const ROUP_ACC_CLAUSE_NO_CREATE: u32 = 27;
-pub const ROUP_ACC_CLAUSE_NO_HOST: u32 = 28;
-pub const ROUP_ACC_CLAUSE_NUM_GANGS: u32 = 29;
-pub const ROUP_ACC_CLAUSE_NUM_WORKERS: u32 = 30;
-pub const ROUP_ACC_CLAUSE_PRESENT: u32 = 31;
-pub const ROUP_ACC_CLAUSE_PRIVATE: u32 = 32;
-pub const ROUP_ACC_CLAUSE_REDUCTION: u32 = 33;
-pub const ROUP_ACC_CLAUSE_READ: u32 = 34;
-pub const ROUP_ACC_CLAUSE_SELF_CLAUSE: u32 = 35;
-pub const ROUP_ACC_CLAUSE_SEQ: u32 = 36;
-pub const ROUP_ACC_CLAUSE_TILE: u32 = 37;
-pub const ROUP_ACC_CLAUSE_UPDATE: u32 = 38;
-pub const ROUP_ACC_CLAUSE_USE_DEVICE: u32 = 39;
-pub const ROUP_ACC_CLAUSE_VECTOR: u32 = 40;
-pub const ROUP_ACC_CLAUSE_VECTOR_LENGTH: u32 = 41;
-pub const ROUP_ACC_CLAUSE_WAIT: u32 = 42;
-pub const ROUP_ACC_CLAUSE_WORKER: u32 = 43;
-pub const ROUP_ACC_CLAUSE_WRITE: u32 = 44;
+pub const ROUP_ACC_CLAUSE_LINK: u32 = 25;
+pub const ROUP_ACC_CLAUSE_NO_CREATE: u32 = 26;
+pub const ROUP_ACC_CLAUSE_NO_HOST: u32 = 27;
+pub const ROUP_ACC_CLAUSE_NUM_GANGS: u32 = 28;
+pub const ROUP_ACC_CLAUSE_NUM_WORKERS: u32 = 29;
+pub const ROUP_ACC_CLAUSE_PRESENT: u32 = 30;
+pub const ROUP_ACC_CLAUSE_PRIVATE: u32 = 31;
+pub const ROUP_ACC_CLAUSE_REDUCTION: u32 = 32;
+pub const ROUP_ACC_CLAUSE_READ: u32 = 33;
+pub const ROUP_ACC_CLAUSE_SELF_CLAUSE: u32 = 34;
+pub const ROUP_ACC_CLAUSE_SEQ: u32 = 35;
+pub const ROUP_ACC_CLAUSE_TILE: u32 = 36;
+pub const ROUP_ACC_CLAUSE_UPDATE: u32 = 37;
+pub const ROUP_ACC_CLAUSE_USE_DEVICE: u32 = 38;
+pub const ROUP_ACC_CLAUSE_VECTOR: u32 = 39;
+pub const ROUP_ACC_CLAUSE_VECTOR_LENGTH: u32 = 40;
+pub const ROUP_ACC_CLAUSE_WAIT: u32 = 41;
+pub const ROUP_ACC_CLAUSE_WORKER: u32 = 42;
+pub const ROUP_ACC_CLAUSE_WRITE: u32 = 43;
 
 /// Numeric status returned by every fallible C ABI operation.
 ///
@@ -1453,8 +1435,7 @@ pub struct RoupParserOptions {
     pub host_language: u32,
     pub host_standard: u32,
     pub source_form: u32,
-    pub flags: u32,
-    pub reserved: [u32; 3],
+    pub reserved: [u32; 4],
 }
 
 /// Half-open source span. Byte offsets are zero based; lines and columns are
@@ -1727,7 +1708,7 @@ mod tests {
         assert!(result.result.status.is_ok());
         assert!(!result.result.error.is_active());
         assert_eq!(result.value, ROUP_ABI_VERSION);
-        assert_eq!(ROUP_ABI_VERSION, 3);
+        assert_eq!(ROUP_ABI_VERSION, 4);
     }
 
     #[test]

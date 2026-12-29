@@ -301,7 +301,6 @@ openmp_directives! {
     EndTargetParallelLoop => "end target parallel loop",
     EndParallelLoop => "end parallel loop",
     EndTargetLoop => "end target loop",
-    EndSection => "end section",
     EndScope => "end scope",
     Error => "error",
     Flush => "flush",

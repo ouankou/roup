@@ -24,7 +24,6 @@
   ! InvalidClause
 #pragma acc cache(scalar)
   ! UnexpectedToken
-  + cache(scalar)
 #pragma acc cache(values[0:n:2])
   ! InvalidClause
 #pragma acc routine()
@@ -38,19 +37,14 @@
   ! InvalidClause
 #pragma acc routine gang(4)
   ! InvalidClause
-  + routine gang(4)
 #pragma acc routine gang(num: 4)
   ! InvalidClause
-  + routine gang(num: 4)
 #pragma acc routine gang(static: 4)
   ! InvalidClause
-  + routine gang(static: 4)
 #pragma acc routine worker(4)
   ! InvalidClause
-  + routine worker(4)
 #pragma acc routine vector(4)
   ! InvalidClause
-  + routine vector(4)
 #pragma acc routine bind(a + b)
   ! InvalidClause
 #pragma acc routine bind(u8"device_entry")

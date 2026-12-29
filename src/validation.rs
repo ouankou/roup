@@ -5151,8 +5151,7 @@ fn clause_item_names_variable(
         }
         crate::ir::ClauseItem::Variable(item_variable) => item_variable == variable,
         crate::ir::ClauseItem::Expression(expression) => expression == variable.expression(),
-        crate::ir::ClauseItem::FortranCommonBlock(_)
-        | crate::ir::ClauseItem::OmpparserTrailingSlash(_) => false,
+        crate::ir::ClauseItem::FortranCommonBlock(_) => false,
     }
 }
 
@@ -5762,7 +5761,7 @@ fn openacc_clause_allowed(directive: AccDirectiveKind, clause: AccClauseKind) ->
                 | AccDirectiveKind::Kernels
                 | AccDirectiveKind::KernelsLoop
         ),
-        C::Bind | C::Indirect | C::NoHost => directive == AccDirectiveKind::Routine,
+        C::Bind | C::NoHost => directive == AccDirectiveKind::Routine,
         C::DeviceType => {
             compute
                 || loop_directive

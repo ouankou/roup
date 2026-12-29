@@ -1,9 +1,7 @@
-//! Enum-based AST shared between the parser, IR, and compat layers.
+//! The typed tree of a directive.
 //!
-//! This module defines language-specific directive/clause enums plus the
-//! strongly typed payload structures that downstream consumers will rely on.
-//! The goal is to eliminate every post-parse string/number inspection so the
-//! parser becomes the single place that interprets tokens.
+//! The parser is the only place that interprets text. Everything a reader of
+//! the tree needs is an enum or a typed node.
 #![forbid(unsafe_code)]
 
 mod display;
@@ -76,8 +74,6 @@ pub enum OmpDirectiveSourceAlias {
     OpenMp60Underscore,
     /// A Fortran spelling with omitted blanks between adjacent keywords.
     FortranCompact,
-    /// Historical spelling with a second `omp` token after the sentinel.
-    FortranRedundantOmp,
 }
 
 /// Fully structured OpenACC directive.
@@ -631,7 +627,6 @@ pub enum OmpSelectorNameListKind {
 pub struct OmpSelectorNameListTrait {
     kind: OmpSelectorNameListKind,
     properties: Vec<OmpSelectorTraitValue>,
-    score: Option<Expression>,
 }
 
 impl OmpSelectorNameListTrait {
@@ -657,15 +652,7 @@ impl OmpSelectorNameListTrait {
                 "a name-list selector trait cannot repeat a property",
             ));
         }
-        Ok(Self {
-            kind,
-            properties,
-            score: None,
-        })
-    }
-
-    pub(crate) fn set_score(&mut self, score: Option<Expression>) {
-        self.score = score;
+        Ok(Self { kind, properties })
     }
 
     #[must_use]
@@ -676,11 +663,6 @@ impl OmpSelectorNameListTrait {
     #[must_use]
     pub fn properties(&self) -> &[OmpSelectorTraitValue] {
         &self.properties
-    }
-
-    #[must_use]
-    pub const fn score(&self) -> Option<&Expression> {
-        self.score.as_ref()
     }
 }
 
@@ -1070,7 +1052,7 @@ impl OmpSelectorTraitValue {
     }
 
     /// Return the closed device-kind meaning when this open property names a
-    /// standardized kind understood by the compatibility schema.
+    /// standardized kind.
     #[must_use]
     pub fn device_kind(&self) -> Option<OmpSelectorDeviceKind> {
         match self {
@@ -1080,8 +1062,7 @@ impl OmpSelectorTraitValue {
     }
 
     /// Return the closed implementation-vendor meaning when this open
-    /// property names a standardized vendor understood by the compatibility
-    /// schema.
+    /// property names a standardized vendor.
     #[must_use]
     pub fn vendor(&self) -> Option<OmpSelectorVendor> {
         match self {
@@ -1307,56 +1288,6 @@ pub enum OmpDirectiveParameter {
     DeclareReduction(Box<OmpDeclareReduction>),
     DeclareInduction(OmpDeclareInduction),
     DeclareSimd(OmpSimdTarget),
-    Ompx(OmpxPayload),
-}
-
-/// Fully typed payload following an implementation-defined `!$ompx`
-/// sentinel. Only identifiers and invocation records enter this AST; the
-/// upstream parser's raw payload string is not retained.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OmpxPayload {
-    items: Vec<OmpxPayloadItem>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum OmpxPayloadItem {
-    Identifier(OmpIdentifier),
-    Invocation {
-        name: OmpIdentifier,
-        arguments: Vec<Expression>,
-    },
-}
-
-impl OmpxPayload {
-    pub(crate) fn new(items: Vec<OmpxPayloadItem>) -> Result<Self, AstInvariantError> {
-        if items.is_empty() {
-            return Err(AstInvariantError::new("OMPX payload must not be empty"));
-        }
-        Ok(Self { items })
-    }
-
-    #[must_use]
-    pub fn items(&self) -> &[OmpxPayloadItem] {
-        &self.items
-    }
-}
-
-impl fmt::Display for OmpxPayloadItem {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Identifier(identifier) => identifier.fmt(formatter),
-            Self::Invocation { name, arguments } => {
-                write!(formatter, "{name}(")?;
-                for (index, argument) in arguments.iter().enumerate() {
-                    if index != 0 {
-                        formatter.write_str(", ")?;
-                    }
-                    argument.fmt(formatter)?;
-                }
-                formatter.write_str(")")
-            }
-        }
-    }
 }
 
 /// OpenMP constructs accepted by `cancel` / `cancellation point` parameters.
@@ -1861,25 +1792,16 @@ impl OmpDeclareReduction {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpSimdTarget {
     function: OmpIdentifier,
-    hash_prefixed: bool,
 }
 
 impl OmpSimdTarget {
-    pub(crate) const fn new(function: OmpIdentifier, hash_prefixed: bool) -> Self {
-        Self {
-            function,
-            hash_prefixed,
-        }
+    pub(crate) const fn new(function: OmpIdentifier) -> Self {
+        Self { function }
     }
 
     #[must_use]
     pub const fn function(&self) -> &OmpIdentifier {
         &self.function
-    }
-
-    #[must_use]
-    pub const fn hash_prefixed(&self) -> bool {
-        self.hash_prefixed
     }
 }
 
@@ -2084,10 +2006,6 @@ fn acc_cache_designator_shape(
         | ExprKind::This
         | ExprKind::Sizeof(_)
         | ExprKind::CppTemplateId { .. }
-        | ExprKind::LegacyQualifiedInteger { .. }
-        | ExprKind::LegacyQualifiedName { .. }
-        | ExprKind::LegacyFortranSubscript { .. }
-        | ExprKind::LegacyFortranUnaryDesignator { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -2221,7 +2139,6 @@ pub enum AccClausePayload {
         items: Vec<ClauseItem>,
     },
     Bind(AccBindTarget),
-    Indirect(Option<AccBindTarget>),
     Collapse(AccCollapseClause),
     Default(AccDefaultKind),
     Copy(AccCopyClause),
@@ -2730,7 +2647,6 @@ fn omp_parameter_matches_kind(
                 | OmpDirectiveKind::CancellationPoint
                 | OmpDirectiveKind::DeclareReduction
                 | OmpDirectiveKind::DeclareInduction
-                | OmpDirectiveKind::Ompx
         );
     };
     match parameter {
@@ -2763,9 +2679,6 @@ fn omp_parameter_matches_kind(
         OmpDirectiveParameter::DeclareReduction(_) => kind == OmpDirectiveKind::DeclareReduction,
         OmpDirectiveParameter::DeclareInduction(_) => kind == OmpDirectiveKind::DeclareInduction,
         OmpDirectiveParameter::DeclareSimd(_) => kind == OmpDirectiveKind::DeclareSimd,
-        OmpDirectiveParameter::Ompx(payload) => {
-            !payload.items().is_empty() && kind == OmpDirectiveKind::Ompx
-        }
     }
 }
 
@@ -2789,7 +2702,6 @@ fn omp_directive_alias_matches_kind(
     match alias {
         None => true,
         Some(OmpDirectiveSourceAlias::FortranCompact) => kind.as_str().contains(' '),
-        Some(OmpDirectiveSourceAlias::FortranRedundantOmp) => kind == OmpDirectiveKind::Teams,
         Some(OmpDirectiveSourceAlias::OpenMp60Underscore) => matches!(
             kind,
             OmpDirectiveKind::CancellationPoint
@@ -3029,7 +2941,6 @@ fn acc_payload_has_required_contents(payload: &AccClausePayload) -> bool {
         AccClausePayload::Bare { .. }
         | AccClausePayload::Expression { .. }
         | AccClausePayload::Bind(_)
-        | AccClausePayload::Indirect(_)
         | AccClausePayload::Collapse(_)
         | AccClausePayload::Default(_)
         | AccClausePayload::Copy(_)
@@ -3187,7 +3098,6 @@ const fn acc_payload_kind(payload: &AccClausePayload) -> AccClauseKind {
         AccClausePayload::NumGangs(_) => K::NumGangs,
         AccClausePayload::Tile(_) => K::Tile,
         AccClausePayload::Bind(_) => K::Bind,
-        AccClausePayload::Indirect(_) => K::Indirect,
         AccClausePayload::Collapse(_) => K::Collapse,
         AccClausePayload::Default(_) => K::Default,
         AccClausePayload::Copy(copy) => match copy.kind {
@@ -3259,7 +3169,6 @@ macro_rules! define_omp_directive_kind {
                     DirectiveName::ParallelDoCompact => Ok(OmpDirectiveKind::ParallelDo),
                     DirectiveName::EndDoCompact => Ok(OmpDirectiveKind::EndDo),
                     DirectiveName::EndDoSimdCompact => Ok(OmpDirectiveKind::EndDoSimd),
-                    DirectiveName::TeamsWithRedundantOmp => Ok(OmpDirectiveKind::Teams),
                     $( DirectiveName::$variant => Ok(OmpDirectiveKind::$variant), )+
                     other => Err(other),
                 }
@@ -3579,8 +3488,6 @@ define_omp_directive_kind! {
     Unroll => "unroll",
     Workdistribute => "workdistribute",
     Workshare => "workshare",
-    EndSection => "end section",
-    Ompx => "ompx",
 }
 
 define_omp_clause_kind! {
@@ -3768,7 +3675,6 @@ define_acc_clause_kind! {
     If => "if",
     IfPresent => "if_present",
     Independent => "independent",
-    Indirect => "indirect",
     Link => "link",
     NoCreate => "no_create",
     NoHost => "nohost",

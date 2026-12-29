@@ -1203,8 +1203,6 @@ pub enum ClauseItem {
     FortranCommonBlock(Identifier),
     /// Expression (e.g., `n > 100` in `if(n > 100)`)
     Expression(Expression),
-    /// Explicit ompparser extension for an identifier followed by `/`.
-    OmpparserTrailingSlash(Identifier),
 }
 
 impl fmt::Display for ClauseItem {
@@ -1214,7 +1212,6 @@ impl fmt::Display for ClauseItem {
             ClauseItem::Variable(var) => write!(f, "{var}"),
             ClauseItem::FortranCommonBlock(name) => write!(f, "/{name}/"),
             ClauseItem::Expression(expr) => write!(f, "{expr}"),
-            ClauseItem::OmpparserTrailingSlash(identifier) => write!(f, "{identifier}/"),
         }
     }
 }
@@ -1426,7 +1423,7 @@ pub enum OmpLocator {
     /// A host expression whose lvalue/glvalue category depends on type and
     /// symbol information unavailable to the standalone parser.
     PotentialLValue(Expression),
-    /// Historical ompparser distribution-data suffix on a map locator.
+    /// `a[0:n] dist_data(block)`: how the devices share the data, an extension.
     Distributed {
         base: Expression,
         policy: OmpDistDataPolicy,
@@ -1620,9 +1617,7 @@ pub enum ClauseData {
     /// `novariants(do-not-use-variant)`.
     Novariants { condition: Expression },
 
-    /// `uniform(parameter-list)`. Strict parsing requires named parameters;
-    /// source-compatible parsing retains older expression-shaped entries as
-    /// typed clause items.
+    /// `uniform(parameter-list)` with named parameters.
     Uniform { parameters: Vec<ClauseItem> },
 
     /// `use(interop-var)` with exactly one variable.

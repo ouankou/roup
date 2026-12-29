@@ -28,9 +28,8 @@ use crate::lexer::Language as LexerLanguage;
 use crate::parser::{self, AstBuildError};
 use crate::source::Span;
 use crate::validation::{
-    SemanticFactProvider, SemanticFacts, require_openacc_semantic_facts,
-    require_openmp_semantic_facts, validate_openacc, validate_openacc_with_facts, validate_openmp,
-    validate_openmp_with_facts,
+    SemanticFactProvider, SemanticFacts, validate_openacc, validate_openacc_with_facts,
+    validate_openmp, validate_openmp_with_facts,
 };
 use crate::version::{
     HostLanguageProfile, OpenAccVersion, OpenMpVersion, SourceForm, VersionPolicy, VersionSet,
@@ -42,19 +41,6 @@ pub struct OpenMpConfig {
     version_policy: VersionPolicy<OpenMpVersion>,
     host: HostLanguageProfile,
     source_form: SourceForm,
-    syntax_dialect: OpenMpSyntaxDialect,
-}
-
-/// Source grammar accepted by an OpenMP parser.
-///
-/// Extension dialects reproduce a named compatibility frontend while retaining
-/// fully typed structural data. Standard parsing remains strict; compatibility
-/// parsing defers specification-level validation to embedding-compiler facts.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum OpenMpSyntaxDialect {
-    #[default]
-    Standard,
-    OmpparserExtensions,
 }
 
 impl OpenMpConfig {
@@ -65,7 +51,6 @@ impl OpenMpConfig {
             version_policy: VersionPolicy::Any,
             host,
             source_form,
-            syntax_dialect: OpenMpSyntaxDialect::Standard,
         })
     }
 
@@ -104,21 +89,6 @@ impl OpenMpConfig {
         self.source_form
     }
 
-    /// Enable the explicitly modeled ompparser source extensions.
-    ///
-    /// The result remains structurally typed even where the compatibility
-    /// frontend accepts syntax that requires later semantic validation.
-    #[must_use]
-    pub const fn with_ompparser_extensions(mut self) -> Self {
-        self.syntax_dialect = OpenMpSyntaxDialect::OmpparserExtensions;
-        self
-    }
-
-    #[must_use]
-    pub const fn syntax_dialect(self) -> OpenMpSyntaxDialect {
-        self.syntax_dialect
-    }
-
     #[must_use]
     pub const fn parser(self) -> OpenMpParser {
         OpenMpParser { config: self }
@@ -131,15 +101,6 @@ pub struct OpenAccConfig {
     version_policy: VersionPolicy<OpenAccVersion>,
     host: HostLanguageProfile,
     source_form: SourceForm,
-    syntax_dialect: OpenAccSyntaxDialect,
-}
-
-/// Source grammar accepted by an OpenACC parser.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum OpenAccSyntaxDialect {
-    #[default]
-    Standard,
-    AccparserExtensions,
 }
 
 impl OpenAccConfig {
@@ -150,7 +111,6 @@ impl OpenAccConfig {
             version_policy: VersionPolicy::Any,
             host,
             source_form,
-            syntax_dialect: OpenAccSyntaxDialect::Standard,
         })
     }
 
@@ -187,21 +147,6 @@ impl OpenAccConfig {
     #[must_use]
     pub const fn source_form(self) -> SourceForm {
         self.source_form
-    }
-
-    /// Enable the explicitly modeled accparser source extensions.
-    ///
-    /// The result remains structurally typed even where the compatibility
-    /// frontend accepts syntax that requires later semantic validation.
-    #[must_use]
-    pub const fn with_accparser_extensions(mut self) -> Self {
-        self.syntax_dialect = OpenAccSyntaxDialect::AccparserExtensions;
-        self
-    }
-
-    #[must_use]
-    pub const fn syntax_dialect(self) -> OpenAccSyntaxDialect {
-        self.syntax_dialect
     }
 
     #[must_use]
@@ -263,12 +208,8 @@ impl OpenMpParser {
     ) -> Result<ParsedOpenMpDirective, Diagnostic> {
         let parser =
             parser::openmp::parser().with_language(lexer_language(self.config.source_form));
-        let parser_config = parser_config(self.config.host)
-            .with_openmp_version_policy(self.config.version_policy)
-            .with_source_extensions(matches!(
-                self.config.syntax_dialect,
-                OpenMpSyntaxDialect::OmpparserExtensions
-            ));
+        let parser_config =
+            parser_config(self.config.host).with_openmp_version_policy(self.config.version_policy);
         let directive = parser
             .parse_ast(source, &parser_config)
             .map_err(|error| ast_error(error, source))?;
@@ -285,16 +226,6 @@ impl OpenMpParser {
         let mut compatible_versions = match openmp_directive_availability(spelling) {
             Some(availability) => {
                 openmp_compatible_versions(availability, self.config.host.language())
-            }
-            None if matches!(
-                self.config.syntax_dialect,
-                OpenMpSyntaxDialect::OmpparserExtensions
-            ) && matches!(
-                openmp.kind(),
-                crate::ast::OmpDirectiveKind::Ompx | crate::ast::OmpDirectiveKind::EndSection
-            ) =>
-            {
-                VersionSet::empty()
             }
             None => {
                 return Err(uncatalogued_directive(
@@ -315,14 +246,6 @@ impl OpenMpParser {
                         .ok_or_else(|| internal_availability_error("OpenMP", source))?,
                 );
             }
-            FeatureAvailability::Nonstandard { .. }
-                if matches!(
-                    self.config.syntax_dialect,
-                    OpenMpSyntaxDialect::OmpparserExtensions
-                ) =>
-            {
-                compatible_versions = VersionSet::empty();
-            }
             FeatureAvailability::Nonstandard { reason } => {
                 return Err(nonstandard_directive("OpenMP", spelling, reason, source));
             }
@@ -341,14 +264,6 @@ impl OpenMpParser {
                             .ok_or_else(|| internal_availability_error("OpenMP", source))?,
                     );
                 }
-                FeatureAvailability::Nonstandard { .. }
-                    if matches!(
-                        self.config.syntax_dialect,
-                        OpenMpSyntaxDialect::OmpparserExtensions
-                    ) =>
-                {
-                    compatible_versions = VersionSet::empty();
-                }
                 FeatureAvailability::Nonstandard { reason } => {
                     return Err(nonstandard_clause(
                         "OpenMP",
@@ -359,42 +274,19 @@ impl OpenMpParser {
                 }
             }
         }
-        if !matches!(
-            self.config.syntax_dialect,
-            OpenMpSyntaxDialect::OmpparserExtensions
-        ) || matches!(self.config.version_policy, VersionPolicy::Exact(_))
-        {
-            enforce_openmp_policy(
-                self.config.version_policy,
-                spelling,
-                compatible_versions,
-                source,
-            )?;
-        }
+        enforce_openmp_policy(
+            self.config.version_policy,
+            spelling,
+            compatible_versions,
+            source,
+        )?;
         match facts {
-            Some(facts)
-                if matches!(
-                    self.config.syntax_dialect,
-                    OpenMpSyntaxDialect::OmpparserExtensions
-                ) =>
-            {
-                require_openmp_semantic_facts(
-                    &openmp,
-                    self.config.version_policy,
-                    Span::entire(source),
-                    facts,
-                )?
-            }
             Some(facts) => validate_openmp_with_facts(
                 &openmp,
                 self.config.version_policy,
                 Span::entire(source),
                 facts,
             )?,
-            None if matches!(
-                self.config.syntax_dialect,
-                OpenMpSyntaxDialect::OmpparserExtensions
-            ) => {}
             None => validate_openmp(&openmp, self.config.version_policy, Span::entire(source))?,
         }
 
@@ -453,10 +345,7 @@ impl OpenAccParser {
     ) -> Result<ParsedOpenAccDirective, Diagnostic> {
         let parser =
             parser::openacc::parser().with_language(lexer_language(self.config.source_form));
-        let parser_config = parser_config(self.config.host).with_source_extensions(matches!(
-            self.config.syntax_dialect,
-            OpenAccSyntaxDialect::AccparserExtensions
-        ));
+        let parser_config = parser_config(self.config.host);
         let directive = parser
             .parse_ast(source, &parser_config)
             .map_err(|error| ast_error(error, source))?;
@@ -489,14 +378,6 @@ impl OpenAccParser {
                         .ok_or_else(|| internal_availability_error("OpenACC", source))?,
                 );
             }
-            FeatureAvailability::Nonstandard { .. }
-                if matches!(
-                    self.config.syntax_dialect,
-                    OpenAccSyntaxDialect::AccparserExtensions
-                ) =>
-            {
-                compatible_versions = VersionSet::empty();
-            }
             FeatureAvailability::Nonstandard { reason } => {
                 return Err(nonstandard_directive("OpenACC", spelling, reason, source));
             }
@@ -511,14 +392,6 @@ impl OpenAccParser {
                             .ok_or_else(|| internal_availability_error("OpenACC", source))?,
                     );
                 }
-                FeatureAvailability::Nonstandard { .. }
-                    if matches!(
-                        self.config.syntax_dialect,
-                        OpenAccSyntaxDialect::AccparserExtensions
-                    ) =>
-                {
-                    compatible_versions = VersionSet::empty();
-                }
                 FeatureAvailability::Nonstandard { reason } => {
                     return Err(nonstandard_clause(
                         "OpenACC",
@@ -529,37 +402,19 @@ impl OpenAccParser {
                 }
             }
         }
-        if !matches!(
-            self.config.syntax_dialect,
-            OpenAccSyntaxDialect::AccparserExtensions
-        ) || matches!(self.config.version_policy, VersionPolicy::Exact(_))
-        {
-            enforce_openacc_policy(
-                self.config.version_policy,
-                spelling,
-                compatible_versions,
-                source,
-            )?;
-        }
+        enforce_openacc_policy(
+            self.config.version_policy,
+            spelling,
+            compatible_versions,
+            source,
+        )?;
         match facts {
-            Some(facts)
-                if matches!(
-                    self.config.syntax_dialect,
-                    OpenAccSyntaxDialect::AccparserExtensions
-                ) =>
-            {
-                require_openacc_semantic_facts(&openacc, Span::entire(source), facts)?
-            }
             Some(facts) => validate_openacc_with_facts(
                 &openacc,
                 self.config.version_policy,
                 Span::entire(source),
                 facts,
             )?,
-            None if matches!(
-                self.config.syntax_dialect,
-                OpenAccSyntaxDialect::AccparserExtensions
-            ) => {}
             None => validate_openacc(&openacc, self.config.version_policy, Span::entire(source))?,
         }
 
@@ -571,8 +426,7 @@ impl OpenAccParser {
 }
 
 /// OpenMP parse result with the standardized compatibility set for all syntax
-/// in the directive. The set is empty when source-compatibility mode accepts a
-/// nonstandard extension.
+/// in the directive.
 #[derive(Debug)]
 pub struct ParsedOpenMpDirective {
     directive: OmpDirective,
@@ -597,8 +451,7 @@ impl ParsedOpenMpDirective {
 }
 
 /// OpenACC parse result with the standardized compatibility set for all syntax
-/// in the directive. The set is empty when source-compatibility mode accepts a
-/// nonstandard extension.
+/// in the directive.
 #[derive(Debug)]
 pub struct ParsedOpenAccDirective {
     directive: AccDirective,
@@ -925,7 +778,6 @@ mod tests {
         for source in [
             "#pragma omp target data composite",
             "#pragma omp end target enter data",
-            "#pragma omp end section",
         ] {
             let error = parser
                 .parse(source)

@@ -23,11 +23,9 @@
 #pragma omp taskwait
 #pragma omp begin declare variant match(device={kind(host)})
   ! ClauseNotAllowed
-  + begin declare variant match(device={kind(host)})
 #pragma omp end declare variant
 #pragma omp begin declare variant match(device={kind(nohost)})
   ! ClauseNotAllowed
-  + begin declare variant match(device={kind(nohost)})
 #pragma omp parallel num_threads(omp_get_num_procs())
 #pragma omp parallel num_threads( omp_get_num_procs() )
 #pragma omp parallel num_threads( omp_get_num_procs()/2 )
@@ -120,11 +118,7 @@
 #pragma omp target data map(a[0:nx*(ny+2)])
 #pragma omp target
 #pragma omp target update from( (([nx][ny+2])a)[0:nx][1], (([nx][ny+2])a)[0:nx][ny] )
-  ! InvalidClause
-  + target update from((([nx][ny + 2])a)[0:nx][1], (([nx][ny + 2])a)[0:nx][ny])
 #pragma omp target update to( (([nx][ny+2])a)[0:nx][0], (([nx][ny+2])a)[0:nx][ny+1] )
-  ! InvalidClause
-  + target update to((([nx][ny + 2])a)[0:nx][0], (([nx][ny + 2])a)[0:nx][ny + 1])
 #pragma omp task shared(Z)
 #pragma omp target map(Z[C:1000000])
 #pragma omp parallel for
@@ -336,16 +330,12 @@
 #pragma omp parallel for simd simdlen(16) aligned(x,y:64)
 #pragma omp begin declare variant match(implementation={vendor(nvidia)})
   ! ClauseNotAllowed
-  + begin declare variant match(implementation={vendor(nvidia)})
 #pragma omp begin declare variant match(device={isa(sm_70)})
   ! ClauseNotAllowed
-  + begin declare variant match(device={isa(sm_70)})
 #pragma omp begin declare variant match(device={isa(sm_80)})
   ! ClauseNotAllowed
-  + begin declare variant match(device={isa(sm_80)})
 #pragma omp begin declare variant match(implementation={vendor(amd)})
   ! ClauseNotAllowed
-  + begin declare variant match(implementation={vendor(amd)})
 #pragma omp target map(tofrom: array[0:64])
 #pragma omp declare variant(foo_variant1) match(user={condition(foo_sub)})
 #pragma omp declare variant(foo_variant2) match(construct={dispatch},user={condition(foo_sub)})
@@ -427,8 +417,6 @@
 #pragma omp for ordered(2)
 #pragma omp ordered doacross(sink: i-1,j) doacross(sink: i,j-1)
 #pragma omp ordered doacross(source:)
-  ! InvalidClause
-  + ordered doacross(source:)
 #pragma omp parallel for ordered(2) private(i,j,k)
 #pragma omp ordered doacross(sink: i-1,j) doacross(sink: i+1,j) doacross(sink: i,j-1) doacross(sink: i,j+1)
 #pragma omp for collapse(2) ordered(2)
@@ -503,11 +491,9 @@
 #pragma omp parallel for induction(step(Separation), next : P)
 #pragma omp begin declare variant match(device={kind(host)})
   ! ClauseNotAllowed
-  + begin declare variant match(device={kind(host)})
 #pragma omp end declare variant
 #pragma omp begin declare variant match(device={kind(nohost)})
   ! ClauseNotAllowed
-  + begin declare variant match(device={kind(nohost)})
 #pragma omp for reduction(original(private),+: sum_v)
 #pragma omp parallel
 #pragma omp for
@@ -899,10 +885,8 @@
 !$omp   declare target
 !$omp     declare mapper( left_id: dzmat_t :: v) map( v%r_m(N,  1:N/2),v%i_m(N, 1:N/2))
   ! InvalidClause
-  + declare mapper(left_id: dzmat_t :: v) map(v%r_m(n, 1:n / 2), v%i_m(n, 1:n / 2))
 !$omp     declare mapper(right_id: dzmat_t :: v) map( v%r_m(N,N/2+1:N),v%i_m(N,N/2+1:N))
   ! InvalidClause
-  + declare mapper(right_id: dzmat_t :: v) map(v%r_m(n, n / 2 + 1:n), v%i_m(n, n / 2 + 1:n))
 !$omp   target map(mapper( left_id), tofrom: a,b) device(0) firstprivate(is,ie) nowait
 !$omp   target map(mapper(right_id), tofrom: a,b) device(1) firstprivate(is,ie) nowait
 !$omp    declare mapper(myvec_t :: v) map(v, v%data(:))
@@ -970,7 +954,6 @@
 !$omp     reverse
 !$omp     for collapse(2)
   ! NotAvailableInVersion
-  + for collapse(2)
 !$omp     tile sizes(16,16) apply(grid: interchange,reverse)
 !$omp    do collapse(2)
 !$omp    interchange
@@ -1242,8 +1225,6 @@
 !$omp   do ordered(2)
 !$omp     ordered doacross(sink: j-1,i) doacross(sink: j,i-1)
 !$omp     ordered doacross(source:)
-  ! InvalidClause
-  + ordered doacross(source:)
 !$omp parallel do ordered(2) private(i,j,k,tmp1,tmp2,tmp3)
 !$omp     ordered doacross(sink: i-1,j) doacross(sink: i+1,j) doacross(sink: i,j-1) doacross(sink: i,j+1)
 !$omp   do collapse(2) ordered(2)

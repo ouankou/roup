@@ -14,7 +14,6 @@ mod type_name;
 
 pub use ast::*;
 pub use lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind, Word};
-pub(crate) use parser::parse_extension_expression_with_profile;
 pub use parser::{
     ParseError, ParseErrorKind, Parser, parse_expression, parse_expression_with_profile,
 };

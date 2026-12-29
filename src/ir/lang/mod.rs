@@ -31,18 +31,7 @@ pub fn parse_clause_item_list(
             continue;
         }
 
-        if config.source_extensions()
-            && let Some(identifier) = trimmed.strip_suffix('/')
-            && !identifier.is_empty()
-            && !identifier.contains('/')
-        {
-            items.push(ClauseItem::OmpparserTrailingSlash(Identifier::new(
-                identifier,
-            )?));
-            continue;
-        }
-
-        let expression = Expression::new_with_legacy_qualified_value(trimmed, config)?;
+        let expression = Expression::new(trimmed, config)?;
         items.push(classify_clause_item(expression)?);
     }
 

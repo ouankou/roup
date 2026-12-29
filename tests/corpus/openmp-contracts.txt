@@ -25,16 +25,12 @@
   ! InvalidClause
 #pragma omp parallel private(c/)
   ! InvalidClause
-  + parallel private(c/)
 #pragma omp parallel reduction(+: foo(x))
   ! InvalidClause
-  + parallel reduction(+: foo(x))
 #pragma omp parallel firstprivate(foo(x))
   ! InvalidClause
-  + parallel firstprivate(foo(x))
 #pragma omp parallel private(value),
   ! InvalidClause
-  + parallel private(value)
 #pragma omp atomic read(use_it)
 #pragma omp atomic acquire(use_order)
 #pragma omp for nowait(skip_barrier)
@@ -67,13 +63,10 @@
   ! UnexpectedToken
 #pragma omp target map(to: obj.dist_data(x))
   ! InvalidClause
-  + target map(to: obj.dist_data(x))
 #pragma omp target map(to: foo(a, dist_data(b)))
   ! InvalidClause
-  + target map(to: foo(a, dist_data(b)))
 #pragma omp target map(to: foo + dist_data(duplicate))
   ! InvalidClause
-  + target map(to: foo + dist_data(duplicate))
 [C++]
 #pragma omp allocate(::ns::value, Type::storage)
 #pragma omp target map(this->values[0:count])
@@ -85,7 +78,6 @@
 !$omp declare reduction(.add. : dt) combiner(omp_out=omp_out.add.omp_in) initializer(dt_init(omp_priv))
 !$omp omp teams num_teams(4)
   ! InvalidDirective
-  + omp teams num_teams(4)
 !$omp end allocators
 !$omp end dispatch
 !$omp parallel do private(i) collapse(2)

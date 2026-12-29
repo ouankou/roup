@@ -153,54 +153,6 @@ impl Parser {
         input: &str,
         parser_config: &ParserConfig,
     ) -> Result<RoupDirective, AstBuildError> {
-        if self.dialect == Dialect::OpenMp
-            && parser_config.source_extensions()
-            && matches!(
-                self.language,
-                Language::FortranFree | Language::FortranFixed
-            )
-        {
-            let sentinel = match self.language {
-                Language::FortranFree => {
-                    lexer::lex_fortran_free_sentinel_with_prefix(input, "ompx")
-                }
-                Language::FortranFixed => {
-                    lexer::lex_fortran_fixed_sentinel_with_prefix(input, "ompx")
-                }
-                Language::C => unreachable!(),
-            };
-            if sentinel.is_ok() {
-                let logical = lexer::LogicalSource::new(input, self.language, "ompx")
-                    .map_err(|error| AstBuildError::ParseFailure(error.to_string()))?;
-                let (remaining, sentinel_source) = match self.language {
-                    Language::FortranFree => {
-                        lexer::lex_fortran_free_sentinel_with_prefix(logical.text(), "ompx")
-                    }
-                    Language::FortranFixed => {
-                        lexer::lex_fortran_fixed_sentinel_with_prefix(logical.text(), "ompx")
-                    }
-                    Language::C => unreachable!(),
-                }
-                .map_err(|error| AstBuildError::ParseFailure(format!("{error:?}")))?;
-                if !remaining.chars().next().is_some_and(char::is_whitespace) {
-                    return Err(AstBuildError::ParseFailure(
-                        "OMPX sentinel must be followed by whitespace and a payload".to_string(),
-                    ));
-                }
-                let payload = remaining.trim();
-                if payload.is_empty() {
-                    return Err(AstBuildError::ParseFailure(
-                        "OMPX sentinel requires a non-empty typed payload".to_string(),
-                    ));
-                }
-                return ast_builder::build_ompx_directive(
-                    payload,
-                    sentinel_source,
-                    parser_config,
-                    &logical,
-                );
-            }
-        }
         let ir_language = parser_config.language();
         let logical = lexer::LogicalSource::new(input, self.language, self.dialect.keyword())
             .map_err(|error| AstBuildError::ParseFailure(error.to_string()))?;
@@ -314,12 +266,7 @@ impl Parser {
                     "construct selector property list must not be empty".to_string(),
                 ));
             }
-            let (score, property_source) = if parser_config.source_extensions() {
-                semantic::parse_scored_value(property_source, parser_config)
-                    .map_err(|error| AstBuildError::ParseFailure(error.to_string()))?
-            } else {
-                (None, property_source)
-            };
+            let (score, property_source) = (None, property_source);
             let (rest, clauses) = self
                 .clause_registry
                 .parse_sequence(property_source)
@@ -346,10 +293,7 @@ impl Parser {
                 "construct selector produced a non-OpenMP directive".to_string(),
             ));
         };
-        if !parser_config.source_extensions()
-            && directive.kind() != OmpDirectiveKind::Simd
-            && !directive.clauses().is_empty()
-        {
+        if directive.kind() != OmpDirectiveKind::Simd && !directive.clauses().is_empty() {
             return Err(AstBuildError::ParseFailure(
                 "only the simd construct selector trait accepts clause properties".to_string(),
             ));
