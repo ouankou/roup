@@ -7,9 +7,9 @@
 
 use std::fmt;
 
-use crate::host::{Expr, ExprKind, FortranArgument, HostLanguage, QualifiedName, UnaryOp};
+use crate::host::{Expr, ExprKind, FortranArgument, HostLanguage, UnaryOp};
 
-use super::{Expression, ExpressionError, ParserConfig};
+use super::{ClauseItem, Expression, ExpressionError, ParserConfig};
 
 pub use crate::host::{Identifier, IdentifierError};
 
@@ -47,7 +47,7 @@ impl LValue {
     pub fn from_expression(expression: Expression) -> Result<Self, LValueError> {
         let valid = match expression.language() {
             HostLanguage::C | HostLanguage::Cpp => is_c_or_cpp_lvalue(expression.ast()),
-            HostLanguage::Fortran => Variable::is_designator_expression(&expression),
+            HostLanguage::Fortran => is_designator(expression.ast()),
         };
         if valid {
             Ok(Self { expression })
@@ -60,6 +60,10 @@ impl LValue {
     #[must_use]
     pub const fn expression(&self) -> &Expression {
         &self.expression
+    }
+
+    pub(crate) fn into_expression(self) -> Expression {
+        self.expression
     }
 
     /// The authoritative host-language syntax tree.
@@ -123,7 +127,6 @@ fn is_c_or_cpp_lvalue(expression: &Expr) -> bool {
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
-        | ExprKind::CppTemplateId { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -144,16 +147,11 @@ impl Variable {
 
     /// Validate an expression that has already been parsed.
     pub fn from_expression(expression: Expression) -> Result<Self, VariableError> {
-        if Self::is_designator_expression(&expression) {
+        if is_designator(expression.ast()) {
             Ok(Self { expression })
         } else {
             Err(VariableError::NotDesignator)
         }
-    }
-
-    #[must_use]
-    pub(crate) fn is_designator_expression(expression: &Expression) -> bool {
-        is_designator(expression.ast())
     }
 
     /// The authoritative parsed expression.
@@ -171,14 +169,7 @@ impl Variable {
     /// Return the identifier for an unqualified, unsubscripted name.
     #[must_use]
     pub fn simple_identifier(&self) -> Option<&Identifier> {
-        let ExprKind::Name(QualifiedName {
-            global: false,
-            segments,
-        }) = &self.ast().kind
-        else {
-            return None;
-        };
-        (segments.len() == 1).then(|| &segments[0])
+        self.ast().simple_identifier()
     }
 
     /// The unqualified base identifier of this designator.
@@ -208,6 +199,19 @@ impl Variable {
     #[must_use]
     pub fn has_array_section(&self) -> bool {
         designator_has_array_section(self.ast())
+    }
+}
+
+impl From<Expression> for ClauseItem {
+    /// The most specific kind of item that the expression is
+    fn from(expression: Expression) -> Self {
+        if let Some(identifier) = expression.ast().simple_identifier() {
+            Self::Identifier(identifier.clone())
+        } else if is_designator(expression.ast()) {
+            Self::Variable(Variable { expression })
+        } else {
+            Self::Expression(expression)
+        }
     }
 }
 
@@ -268,7 +272,6 @@ fn is_designator(expression: &Expr) -> bool {
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
-        | ExprKind::CppTemplateId { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -315,7 +318,6 @@ fn designator_has_array_section(expression: &Expr) -> bool {
         ExprKind::Name(_) | ExprKind::This => false,
         ExprKind::Literal(_)
         | ExprKind::Sizeof(_)
-        | ExprKind::CppTemplateId { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -329,10 +331,7 @@ fn designator_has_array_section(expression: &Expr) -> bool {
 
 fn designator_root(expression: &Expr) -> Option<&Identifier> {
     match &expression.kind {
-        ExprKind::Name(QualifiedName {
-            global: false,
-            segments,
-        }) if segments.len() == 1 => segments.first(),
+        ExprKind::Name(name) => name.simple_identifier(),
         ExprKind::Parenthesized(inner)
         | ExprKind::Member { base: inner, .. }
         | ExprKind::Subscript { base: inner, .. }

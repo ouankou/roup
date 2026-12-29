@@ -275,6 +275,37 @@ impl Span {
         self.start.byte_offset <= byte_offset && byte_offset <= self.end.byte_offset
     }
 
+    /// Joins two spans of one source of which `last` does not end before
+    /// `self` starts.
+    pub(crate) fn through(self, last: Self) -> Self {
+        debug_assert!(self.source_id == last.source_id);
+        debug_assert!(self.start.byte_offset <= last.end.byte_offset);
+        Self {
+            end: last.end,
+            ..self
+        }
+    }
+
+    /// Splits the span of a token such as `>>` after its first character,
+    /// which is an ASCII one.
+    pub(crate) const fn split_after_first(self) -> (Self, Self) {
+        let middle = SourceLocation {
+            byte_offset: self.start.byte_offset + 1,
+            line: self.start.line,
+            column: self.start.column + 1,
+        };
+        (
+            Self {
+                end: middle,
+                ..self
+            },
+            Self {
+                start: middle,
+                ..self
+            },
+        )
+    }
+
     /// Checks that this span's offsets and positions describe `source`.
     pub fn validate_for(self, source: &str) -> Result<(), SourceError> {
         let actual_source_id = source_id(source);

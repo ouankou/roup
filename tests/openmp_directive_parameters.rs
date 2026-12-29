@@ -1,7 +1,5 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
-use roup::ast::{
-    OmpDeclareTargetListItem, OmpDirectiveParameter, OmpFunctionName, OmpStorageListItem,
-};
+use roup::ast::{OmpDeclareTargetListItem, OmpDirectiveParameter, OmpStorageListItem};
 use roup::diagnostic::Diagnostic;
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
@@ -201,7 +199,7 @@ fn declare_variant_accepts_historical_cpp_template_ids_cumulatively() {
             parsed.directive().parameter(),
             Some(OmpDirectiveParameter::DeclareVariant(target))
                 if target.base().is_none()
-                    && matches!(target.variant(), OmpFunctionName::CppTemplateId(_))
+                    && target.variant().segments.last().is_some_and(|name| name.template_arguments.is_some())
         ));
     }
 
@@ -211,7 +209,7 @@ fn declare_variant_accepts_historical_cpp_template_ids_cumulatively() {
     assert!(matches!(
         qualified.directive().parameter(),
         Some(OmpDirectiveParameter::DeclareVariant(target))
-            if matches!(target.variant(), OmpFunctionName::CppTemplateId(_))
+            if target.variant().segments.last().is_some_and(|name| name.template_arguments.is_some())
     ));
 }
 
@@ -224,11 +222,7 @@ fn declare_variant_keeps_base_and_variant_as_separate_typed_fields() {
         panic!("declare variant must have a typed target");
     };
     assert_eq!(target.base().map(|name| name.as_str()), Some("base"));
-    assert!(matches!(
-        target.variant(),
-        OmpFunctionName::CppTemplateId(template_id)
-            if template_id.to_string() == "ns::fast<long>"
-    ));
+    assert_eq!(target.variant().to_string(), "ns::fast<long>");
 
     for source in [
         "#pragma omp declare variant() match(construct={parallel})",

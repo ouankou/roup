@@ -4,7 +4,7 @@ use roup::ast::{
     OmpSelectorDeviceTrait, OmpSelectorEntry,
 };
 use roup::diagnostic::DiagnosticCode;
-use roup::host::{BinaryOp, ExprKind, MemberAccess, SizeofOperand, UnaryOp};
+use roup::host::{BinaryOp, ExprKind, MemberAccess, TypeOrExpression, UnaryOp};
 use roup::ir::{
     ClauseData, Expression, OmpArrayShapingSubscript, OmpDependence, OmpDistDataPolicy, OmpLocator,
     OriginalSharing, ReductionModifier,
@@ -43,7 +43,7 @@ fn assert_cpp_this_member(expression: &Expression, expected_member: &str) {
         panic!("expected a typed C++ member expression");
     };
     assert_eq!(*access, MemberAccess::Arrow);
-    assert_eq!(member.as_str(), expected_member);
+    assert_eq!(member.to_string(), expected_member);
     assert!(matches!(base.kind, ExprKind::This));
 }
 
@@ -278,7 +278,7 @@ fn standard_cpp_selector_expressions_use_typed_keyword_nodes() {
     let score = traits[0].score().expect("expected a typed selector score");
     assert!(matches!(
         &score.ast().kind,
-        ExprKind::Sizeof(SizeofOperand::Type(_))
+        ExprKind::Sizeof(TypeOrExpression::Type(_))
     ));
 
     let target = cpp()

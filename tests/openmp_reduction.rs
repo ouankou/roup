@@ -81,10 +81,7 @@ fn user_defined_reduction_identifiers_are_validated_identifiers() {
         assert!(matches!(
             operator,
             OmpReductionIdentifier::Name(identifier)
-                if identifier.qualified_name().is_some_and(|name|
-                    !name.global
-                        && name.segments.len() == 1
-                        && name.segments[0].as_str() == expected_operator)
+                if identifier.to_string() == expected_operator
         ));
         assert_eq!(
             items.iter().map(item_name).collect::<Vec<_>>(),

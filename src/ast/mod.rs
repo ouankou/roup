@@ -9,7 +9,7 @@ mod display;
 use std::convert::TryFrom;
 use std::fmt;
 
-use crate::host::TypeName;
+use crate::host::{NameRoot, NameSegment, QualifiedName, TypeName};
 use crate::ir::{ClauseData, ClauseItem, Expression, Identifier, Variable};
 use crate::parser::ClauseName;
 use crate::parser::directive_kind::DirectiveName;
@@ -1156,14 +1156,14 @@ impl fmt::Display for OmpFlushListItem {
 /// distinct typed cases.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OmpStorageListItem {
-    Name(crate::host::QualifiedName),
+    Name(QualifiedName),
     FortranCommonBlock(OmpIdentifier),
 }
 
 impl fmt::Display for OmpStorageListItem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Name(name) => format_qualified_name(formatter, name),
+            Self::Name(name) => name.fmt(formatter),
             Self::FortranCommonBlock(name) => write!(formatter, "/{name}/"),
         }
     }
@@ -1176,7 +1176,7 @@ impl fmt::Display for OmpStorageListItem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OmpDeclareTargetListItem {
     /// A whole variable or procedure name.
-    Name(crate::host::QualifiedName),
+    Name(QualifiedName),
     /// A Fortran named common block.
     FortranCommonBlock(OmpIdentifier),
 }
@@ -1184,51 +1184,9 @@ pub enum OmpDeclareTargetListItem {
 impl fmt::Display for OmpDeclareTargetListItem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Name(name) => format_qualified_name(formatter, name),
+            Self::Name(name) => name.fmt(formatter),
             Self::FortranCommonBlock(name) => write!(formatter, "/{name}/"),
         }
-    }
-}
-
-/// A fully typed function name used by `declare variant`.
-#[derive(Debug, Clone, PartialEq)]
-pub enum OmpFunctionName {
-    Name(crate::host::QualifiedName),
-    /// The C++ template-id form standardized before OpenMP 5.2.
-    CppTemplateId(OmpCppTemplateId),
-}
-
-impl fmt::Display for OmpFunctionName {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Name(name) => format_qualified_name(formatter, name),
-            Self::CppTemplateId(template_id) => template_id.fmt(formatter),
-        }
-    }
-}
-
-/// A lexed, delimiter-balanced C++ template-id.
-///
-/// [`TypeName`] supplies the existing typed host token storage and profile
-/// checks. Construction is private to the parser, which additionally validates
-/// the function-name prefix and the outer template argument list.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OmpCppTemplateId(TypeName);
-
-impl OmpCppTemplateId {
-    pub(crate) const fn new(syntax: TypeName) -> Self {
-        Self(syntax)
-    }
-
-    #[must_use]
-    pub fn tokens(&self) -> &[crate::host::TokenKind] {
-        self.0.tokens()
-    }
-}
-
-impl fmt::Display for OmpCppTemplateId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
     }
 }
 
@@ -1236,11 +1194,11 @@ impl fmt::Display for OmpCppTemplateId {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpDeclareVariantTarget {
     base: Option<OmpIdentifier>,
-    variant: OmpFunctionName,
+    variant: QualifiedName,
 }
 
 impl OmpDeclareVariantTarget {
-    pub(crate) const fn new(base: Option<OmpIdentifier>, variant: OmpFunctionName) -> Self {
+    pub(crate) const fn new(base: Option<OmpIdentifier>, variant: QualifiedName) -> Self {
         Self { base, variant }
     }
 
@@ -1250,25 +1208,9 @@ impl OmpDeclareVariantTarget {
     }
 
     #[must_use]
-    pub const fn variant(&self) -> &OmpFunctionName {
+    pub const fn variant(&self) -> &QualifiedName {
         &self.variant
     }
-}
-
-fn format_qualified_name(
-    formatter: &mut fmt::Formatter<'_>,
-    name: &crate::host::QualifiedName,
-) -> fmt::Result {
-    if name.global {
-        formatter.write_str("::")?;
-    }
-    for (index, segment) in name.segments.iter().enumerate() {
-        if index > 0 {
-            formatter.write_str("::")?;
-        }
-        write!(formatter, "{segment}")?;
-    }
-    Ok(())
 }
 
 /// Additional syntax carried by OpenMP directives that accept custom
@@ -1318,20 +1260,19 @@ pub enum OmpDeclareReductionSyntax {
     CombinerClause,
 }
 
-/// A base-language id-expression used as an OpenMP identifier.
-#[derive(Debug, Clone, PartialEq)]
+/// The name of a reduction or an induction
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OmpIdExpression {
-    Name(crate::host::QualifiedName),
-    CppTemplateId(OmpCppTemplateId),
+    Name(QualifiedName),
     CppOperatorFunction(OmpCppOperatorFunctionId),
 }
 
 impl OmpIdExpression {
     #[must_use]
-    pub const fn qualified_name(&self) -> Option<&crate::host::QualifiedName> {
+    pub const fn qualified_name(&self) -> Option<&QualifiedName> {
         match self {
             Self::Name(name) => Some(name),
-            Self::CppTemplateId(_) | Self::CppOperatorFunction(_) => None,
+            Self::CppOperatorFunction(_) => None,
         }
     }
 }
@@ -1339,42 +1280,42 @@ impl OmpIdExpression {
 impl fmt::Display for OmpIdExpression {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Name(name) => format_qualified_name(formatter, name),
-            Self::CppTemplateId(name) => name.fmt(formatter),
+            Self::Name(name) => name.fmt(formatter),
             Self::CppOperatorFunction(name) => name.fmt(formatter),
         }
     }
 }
 
-/// A validated qualified C++ operator-function-id.
-#[derive(Debug, Clone, PartialEq)]
+/// The name of an operator function in C++, such as `::ns::operator+`
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OmpCppOperatorFunctionId {
-    global: bool,
-    qualifier: Option<OmpCppOperatorQualifier>,
+    root: NameRoot,
+    scope: Vec<NameSegment>,
     operator: OmpCppReductionOperator,
 }
 
 impl OmpCppOperatorFunctionId {
     pub(crate) const fn new(
-        global: bool,
-        qualifier: Option<OmpCppOperatorQualifier>,
+        root: NameRoot,
+        scope: Vec<NameSegment>,
         operator: OmpCppReductionOperator,
     ) -> Self {
         Self {
-            global,
-            qualifier,
+            root,
+            scope,
             operator,
         }
     }
 
     #[must_use]
-    pub const fn qualifier(&self) -> Option<&OmpCppOperatorQualifier> {
-        self.qualifier.as_ref()
+    pub const fn root(&self) -> &NameRoot {
+        &self.root
     }
 
+    /// The segments before `operator`. A global operator has none.
     #[must_use]
-    pub const fn is_global(&self) -> bool {
-        self.global
+    pub fn scope(&self) -> &[NameSegment] {
+        &self.scope
     }
 
     #[must_use]
@@ -1385,30 +1326,11 @@ impl OmpCppOperatorFunctionId {
 
 impl fmt::Display for OmpCppOperatorFunctionId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.global {
-            formatter.write_str("::")?;
-        }
-        if let Some(qualifier) = &self.qualifier {
-            qualifier.fmt(formatter)?;
-            formatter.write_str("::")?;
+        self.root.fmt(formatter)?;
+        for segment in &self.scope {
+            write!(formatter, "{segment}::")?;
         }
         write!(formatter, "operator{}", self.operator)
-    }
-}
-
-/// Qualifier of a C++ operator-function-id.
-#[derive(Debug, Clone, PartialEq)]
-pub enum OmpCppOperatorQualifier {
-    Name(crate::host::QualifiedName),
-    TemplateId(OmpCppTemplateId),
-}
-
-impl fmt::Display for OmpCppOperatorQualifier {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Name(name) => format_qualified_name(formatter, name),
-            Self::TemplateId(name) => name.fmt(formatter),
-        }
     }
 }
 
@@ -1710,19 +1632,14 @@ pub struct OmpDeclareInduction {
 }
 
 impl OmpDeclareInduction {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         identifier: OmpInductionIdentifier,
         type_specifiers: Vec<OmpInductionTypeSpecifier>,
-    ) -> Result<Self, AstInvariantError> {
-        if type_specifiers.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenMP declare induction requires at least one type specifier",
-            ));
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             identifier,
             type_specifiers,
-        })
+        }
     }
 
     #[must_use]
@@ -1737,25 +1654,20 @@ impl OmpDeclareInduction {
 }
 
 impl OmpDeclareReduction {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         identifier: OmpReductionIdentifier,
         type_names: Vec<TypeName>,
         combiner: OmpReductionCombiner,
         initializer: Option<OmpReductionInitializer>,
         source_syntax: OmpDeclareReductionSyntax,
-    ) -> Result<Self, AstInvariantError> {
-        if type_names.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenMP declare reduction requires at least one type name",
-            ));
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             identifier,
             type_names,
             combiner,
             initializer,
             source_syntax,
-        })
+        }
     }
 
     #[must_use]
@@ -1816,29 +1728,18 @@ pub struct OmpDeclareMapper {
     identifier: Option<OmpMapperId>,
     type_name: TypeName,
     variable: Identifier,
-    declarator_separator: OmpDeclaratorSeparator,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum OmpDeclaratorSeparator {
-    Adjacent,
-    Space,
-    /// `::` between the type and the variable in Fortran.
-    DoubleColon,
 }
 
 impl OmpDeclareMapper {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         identifier: Option<OmpMapperId>,
         type_name: TypeName,
         variable: Identifier,
-        declarator_separator: OmpDeclaratorSeparator,
     ) -> Self {
         Self {
             identifier,
             type_name,
             variable,
-            declarator_separator,
         }
     }
 
@@ -1855,13 +1756,6 @@ impl OmpDeclareMapper {
     #[must_use]
     pub const fn variable(&self) -> &Identifier {
         &self.variable
-    }
-
-    /// Whether the mapper variable attaches directly to a trailing C/C++
-    /// pointer or reference declarator token.
-    #[must_use]
-    pub fn variable_is_attached(&self) -> bool {
-        self.declarator_separator == OmpDeclaratorSeparator::Adjacent
     }
 }
 
@@ -2005,7 +1899,6 @@ fn acc_cache_designator_shape(
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
-        | ExprKind::CppTemplateId { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }

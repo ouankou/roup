@@ -994,14 +994,50 @@ mod tests {
             .expect("field of the node")
     }
 
+    fn node_field(node: RoupNodeHandle, expected_id: u32) -> RoupNodeHandle {
+        let field = roup_node_field_node(node, node_field_index(node, expected_id), 0);
+        assert!(field.result.status.is_ok());
+        field.value
+    }
+
+    fn assert_node_kind(node: RoupNodeHandle, family: u32, variant: u32) {
+        assert_eq!(roup_node_kind(node).value, RoupNodeKind { family, variant });
+    }
+
     /// The name that an expression without a scope consists of.
     fn host_name(node: RoupNodeHandle) -> String {
-        let kind = roup_node_kind(node);
-        assert_eq!(kind.value.family, crate::ROUP_NODE_FAMILY_HOST_EXPRESSION);
-        assert_eq!(kind.value.variant, crate::ROUP_HOST_EXPR_NAME);
-        let segments = node_field_index(node, crate::ROUP_FIELD_VALUES);
-        assert_eq!(roup_node_field_info(node, segments).value.count, 1);
-        node_string(node, segments, 0)
+        assert_node_kind(
+            node,
+            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION,
+            crate::ROUP_HOST_EXPR_NAME,
+        );
+        let name = node_field(node, crate::ROUP_FIELD_NAME);
+        let spelling = unscoped_name(name);
+        assert!(roup_node_release(name).status.is_ok());
+        spelling
+    }
+
+    fn unscoped_name(name: RoupNodeHandle) -> String {
+        assert_node_kind(
+            name,
+            crate::ROUP_NODE_FAMILY_HOST_NAME,
+            crate::ROUP_HOST_NAME_LOCAL,
+        );
+        let segments = node_field_index(name, crate::ROUP_FIELD_SEGMENTS);
+        assert_eq!(roup_node_field_info(name, segments).value.count, 1);
+        let segment = node_field(name, crate::ROUP_FIELD_SEGMENTS);
+        assert_node_kind(
+            segment,
+            crate::ROUP_NODE_FAMILY_HOST_NAME_SEGMENT,
+            crate::ROUP_HOST_NAME_SEGMENT_IDENTIFIER,
+        );
+        let spelling = node_string(
+            segment,
+            node_field_index(segment, crate::ROUP_FIELD_NAME),
+            0,
+        );
+        assert!(roup_node_release(segment).status.is_ok());
+        spelling
     }
 
     fn host_node_spelling(node: RoupNodeHandle) -> String {
@@ -1009,7 +1045,9 @@ mod tests {
         assert!(kind.result.status.is_ok());
         assert!(matches!(
             kind.value.family,
-            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION | crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
+            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION
+                | crate::ROUP_NODE_FAMILY_HOST_NAME
+                | crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
         ));
         let count = roup_node_field_count(node);
         assert!(count.result.status.is_ok());
@@ -1668,14 +1706,7 @@ mod tests {
         assert_eq!(function_info.value.id, crate::ROUP_FIELD_FUNCTION);
         assert_eq!(function_info.value.value_kind, crate::ROUP_FIELD_VALUE_NODE);
         let function = roup_directive_parameter_field_node(directive.value, 1, 0);
-        assert_eq!(
-            roup_node_kind(function.value).value,
-            RoupNodeKind {
-                family: crate::ROUP_NODE_FAMILY_OMP_ID_EXPRESSION,
-                variant: crate::ROUP_OMP_ID_EXPRESSION_NAME,
-            }
-        );
-        assert_eq!(node_string(function.value, 0, 0), "fast");
+        assert_eq!(unscoped_name(function.value), "fast");
         assert!(roup_node_release(function.value).status.is_ok());
         assert!(roup_directive_release(directive.value).status.is_ok());
         assert!(roup_parser_release(parser.value).status.is_ok());
@@ -2030,10 +2061,28 @@ mod tests {
             roup_node_kind(id_expression.value).value,
             RoupNodeKind {
                 family: crate::ROUP_NODE_FAMILY_OMP_ID_EXPRESSION,
-                variant: crate::ROUP_OMP_ID_EXPRESSION_CPP_TEMPLATE_ID,
+                variant: crate::ROUP_OMP_ID_EXPRESSION_NAME,
             }
         );
-        assert_eq!(node_string(id_expression.value, 0, 0), "ns::step<int>");
+        let name = node_field(id_expression.value, crate::ROUP_FIELD_NAME);
+        assert_eq!(host_node_spelling(name), "ns::step<int>");
+        let segments = node_field_index(name, crate::ROUP_FIELD_SEGMENTS);
+        assert_eq!(roup_node_field_info(name, segments).value.count, 2);
+        let step = roup_node_field_node(name, segments, 1);
+        assert_node_kind(
+            step.value,
+            crate::ROUP_NODE_FAMILY_HOST_NAME_SEGMENT,
+            crate::ROUP_HOST_NAME_SEGMENT_TEMPLATE_ID,
+        );
+        let argument = node_field(step.value, crate::ROUP_FIELD_ARGUMENTS);
+        assert_node_kind(
+            argument,
+            crate::ROUP_NODE_FAMILY_HOST_TYPE_OR_EXPRESSION,
+            crate::ROUP_HOST_TYPE_OR_EXPRESSION_TYPE,
+        );
+        for node in [name, step.value, argument] {
+            assert!(roup_node_release(node).status.is_ok());
+        }
         let type_info = roup_directive_parameter_field_info(directive, 1);
         assert_eq!(type_info.value.id, crate::ROUP_FIELD_TYPE_SPECIFIERS);
         assert_eq!(
@@ -2480,53 +2529,63 @@ mod tests {
         assert!(roup_parser_release(parser.value).status.is_ok());
     }
 
+    /// The operand of the `sizeof` that is the argument of `num_threads`.
+    fn sizeof_operand(parser: RoupParserHandle, source: &str, variant: u32) -> RoupNodeHandle {
+        let directive = parse_success(parser, source);
+        let values = clause_field_index(directive, 0, crate::ROUP_FIELD_VALUES);
+        let expression = roup_clause_field_node(directive, 0, values, 0);
+        assert!(expression.result.status.is_ok());
+        assert_node_kind(
+            expression.value,
+            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION,
+            crate::ROUP_HOST_EXPR_SIZEOF,
+        );
+        let operand = node_field(expression.value, crate::ROUP_FIELD_OPERAND);
+        assert_node_kind(
+            operand,
+            crate::ROUP_NODE_FAMILY_HOST_TYPE_OR_EXPRESSION,
+            variant,
+        );
+        assert!(roup_node_release(expression.value).status.is_ok());
+        assert!(roup_directive_release(directive).status.is_ok());
+        operand
+    }
+
     #[test]
     fn ambiguous_sizeof_operand_exposes_both_typed_interpretations() {
         let parser = roup_parser_create(openmp_options());
         assert!(parser.result.status.is_ok());
-        let directive = parse_success(parser.value, "#pragma omp parallel num_threads(sizeof(n))");
-        let values = clause_field_index(directive, 0, crate::ROUP_FIELD_VALUES);
-        let expression = roup_clause_field_node(directive, 0, values, 0);
-        assert!(expression.result.status.is_ok());
-        assert_eq!(
-            roup_node_kind(expression.value).value,
-            RoupNodeKind {
-                family: crate::ROUP_NODE_FAMILY_HOST_EXPRESSION,
-                variant: crate::ROUP_HOST_EXPR_SIZEOF_AMBIGUOUS,
-            }
+        let name_or_type = sizeof_operand(
+            parser.value,
+            "#pragma omp parallel num_threads(sizeof(n))",
+            crate::ROUP_HOST_TYPE_OR_EXPRESSION_NAME,
         );
+        let name = node_field(name_or_type, crate::ROUP_FIELD_NAME);
+        assert_eq!(unscoped_name(name), "n");
 
-        let type_name_index = (0..roup_node_field_count(expression.value).value)
-            .find(|index| {
-                roup_node_field_info(expression.value, *index).value.id
-                    == crate::ROUP_FIELD_TYPE_NAME
-            })
-            .expect("ambiguous sizeof type-name field");
-        let operand_index = (0..roup_node_field_count(expression.value).value)
-            .find(|index| {
-                roup_node_field_info(expression.value, *index).value.id == crate::ROUP_FIELD_OPERAND
-            })
-            .expect("ambiguous sizeof expression field");
-        let type_name = roup_node_field_node(expression.value, type_name_index, 0);
-        let operand = roup_node_field_node(expression.value, operand_index, 0);
-        assert_eq!(
-            roup_node_kind(type_name.value).value.family,
-            crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
+        let ambiguous = sizeof_operand(
+            parser.value,
+            "#pragma omp parallel num_threads(sizeof(n[4]))",
+            crate::ROUP_HOST_TYPE_OR_EXPRESSION_AMBIGUOUS,
         );
-        assert_eq!(
-            roup_node_kind(operand.value).value,
-            RoupNodeKind {
-                family: crate::ROUP_NODE_FAMILY_HOST_EXPRESSION,
-                variant: crate::ROUP_HOST_EXPR_NAME,
-            }
+        let type_name = node_field(ambiguous, crate::ROUP_FIELD_TYPE_NAME);
+        let array = node_field(type_name, crate::ROUP_FIELD_TYPE);
+        assert_node_kind(
+            array,
+            crate::ROUP_NODE_FAMILY_HOST_C_TYPE,
+            crate::ROUP_HOST_C_TYPE_ARRAY,
         );
-        assert_eq!(host_node_spelling(type_name.value), "n");
-        assert_eq!(host_name(operand.value), "n");
+        let expression = node_field(ambiguous, crate::ROUP_FIELD_VALUE);
+        assert_node_kind(
+            expression,
+            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION,
+            crate::ROUP_HOST_EXPR_SUBSCRIPT,
+        );
+        assert_eq!(host_node_spelling(type_name), "n[4]");
 
-        assert!(roup_node_release(type_name.value).status.is_ok());
-        assert!(roup_node_release(operand.value).status.is_ok());
-        assert!(roup_node_release(expression.value).status.is_ok());
-        assert!(roup_directive_release(directive).status.is_ok());
+        for node in [name_or_type, name, ambiguous, type_name, array, expression] {
+            assert!(roup_node_release(node).status.is_ok());
+        }
         assert!(roup_parser_release(parser.value).status.is_ok());
     }
 
@@ -2543,7 +2602,7 @@ mod tests {
         assert!(expression.result.status.is_ok());
         assert_eq!(
             roup_node_kind(expression.value).value.variant,
-            crate::ROUP_HOST_EXPR_SIZEOF_TYPE
+            crate::ROUP_HOST_EXPR_SIZEOF
         );
         let spelling_index = (0..roup_node_field_count(expression.value).value)
             .find(|index| {
@@ -2557,6 +2616,66 @@ mod tests {
         );
 
         assert!(roup_node_release(expression.value).status.is_ok());
+        assert!(roup_directive_release(directive).status.is_ok());
+        assert!(roup_parser_release(parser.value).status.is_ok());
+    }
+
+    #[test]
+    fn types_cross_the_c_abi_as_trees() {
+        let parser = roup_parser_create(openmp_options());
+        assert!(parser.result.status.is_ok());
+        let directive = parse_success(
+            parser.value,
+            "#pragma omp declare mapper(const struct point *restrict p) map(p[0:1])",
+        );
+        let type_name = (0..roup_directive_parameter_field_count(directive).value)
+            .find(|index| {
+                roup_directive_parameter_field_info(directive, *index)
+                    .value
+                    .id
+                    == crate::ROUP_FIELD_TYPE_NAME
+            })
+            .map(|index| roup_directive_parameter_field_node(directive, index, 0).value)
+            .expect("type of the mapper");
+        assert_node_kind(
+            type_name,
+            crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME,
+            crate::ROUP_HOST_TYPE_NAME_C,
+        );
+        let qualifier = |node| {
+            let qualifiers = node_field_index(node, crate::ROUP_FIELD_QUALIFIERS);
+            assert_eq!(roup_node_field_info(node, qualifiers).value.count, 1);
+            roup_node_field_u32(node, qualifiers, 0).value
+        };
+        let pointer = node_field(type_name, crate::ROUP_FIELD_TYPE);
+        assert_node_kind(
+            pointer,
+            crate::ROUP_NODE_FAMILY_HOST_C_TYPE,
+            crate::ROUP_HOST_C_TYPE_POINTER,
+        );
+        assert_eq!(qualifier(pointer), crate::ROUP_HOST_C_QUALIFIER_RESTRICT);
+        let pointee = node_field(pointer, crate::ROUP_FIELD_TYPE);
+        assert_node_kind(
+            pointee,
+            crate::ROUP_NODE_FAMILY_HOST_C_TYPE,
+            crate::ROUP_HOST_C_TYPE_NAMED,
+        );
+        assert_eq!(qualifier(pointee), crate::ROUP_HOST_C_QUALIFIER_CONST);
+        assert_eq!(
+            roup_node_field_u32(
+                pointee,
+                node_field_index(pointee, crate::ROUP_FIELD_KEYWORD),
+                0
+            )
+            .value,
+            crate::ROUP_HOST_C_KEYWORD_STRUCT
+        );
+        let name = node_field(pointee, crate::ROUP_FIELD_NAME);
+        assert_eq!(unscoped_name(name), "point");
+
+        for node in [name, pointee, pointer, type_name] {
+            assert!(roup_node_release(node).status.is_ok());
+        }
         assert!(roup_directive_release(directive).status.is_ok());
         assert!(roup_parser_release(parser.value).status.is_ok());
     }

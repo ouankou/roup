@@ -14,6 +14,7 @@ use crate::ast::{
     OmpSelectorNameListKind, OmpSelectorNameListTrait, OmpSelectorRequirement,
     OmpSelectorTraitValue,
 };
+use crate::host::parser::{Parser, parse_all};
 use crate::host::{BinaryOp, ExprKind, HostLanguage, Literal, UnaryOp};
 use crate::ir::{
     AdjustArgsModifier, AllocateSourceSyntax, AtKind, AtomicOp, BindModifier, ClauseData,
@@ -272,8 +273,9 @@ fn convert_parser_reduction_operator(
                         "user-defined reduction operator is missing its identifier".to_string(),
                     )
                 })?;
-            super::ast_builder::parse_reduction_identifier(identifier, config)
-                .map_err(|error| ConversionError::InvalidClauseSyntax(error.to_string()))?
+            parse_all(identifier, config.profile(), |parser| {
+                parser.reduction_identifier()
+            })?
         }
     })
 }
@@ -287,10 +289,7 @@ fn named_or_fortran_intrinsic_reduction(
         return Ok(OmpReductionIdentifier::FortranIntrinsic(intrinsic));
     }
     Ok(OmpReductionIdentifier::Name(OmpIdExpression::Name(
-        crate::host::QualifiedName {
-            global: false,
-            segments: vec![Identifier::new(name)?],
-        },
+        Identifier::new(name)?.into(),
     )))
 }
 
@@ -797,16 +796,6 @@ fn parse_omp_locator_list_with_reserved(
             | ExprKind::Unary { operand: inner, .. }
             | ExprKind::FortranDefinedUnary { operand: inner, .. }
             | ExprKind::Postfix { operand: inner, .. } => contains_fortran_apply(inner),
-            ExprKind::CppTemplateId {
-                template,
-                arguments,
-            } => {
-                contains_fortran_apply(template)
-                    || arguments
-                        .iter()
-                        .filter_map(crate::host::CppTemplateArgument::expression)
-                        .any(contains_fortran_apply)
-            }
             ExprKind::Binary { left, right, .. } => {
                 contains_fortran_apply(left) || contains_fortran_apply(right)
             }
@@ -1335,99 +1324,13 @@ pub(crate) fn extract_iterator_block<'a>(
     Ok(Some((inner, remainder)))
 }
 
-fn parse_iterator_definition(
-    def: &str,
-    config: &ParserConfig,
-) -> Result<DependIterator, ConversionError> {
-    let (lhs, rhs) = lang::split_once_top_level(def, '=')?.ok_or_else(|| {
-        ConversionError::InvalidClauseSyntax("iterator definition missing '='".into())
-    })?;
-
-    let lhs = lhs.trim();
-    if lhs.is_empty() {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator definition missing variable name".into(),
-        ));
-    }
-
-    let Some(name) = lhs.split_whitespace().last() else {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator definition missing variable name".into(),
-        ));
-    };
-    let name_start = lhs.rfind(name).ok_or_else(|| {
-        ConversionError::InvalidClauseSyntax("iterator variable name is not in its source".into())
-    })?;
-    let type_source = lhs[..name_start].trim();
-    let type_name = if type_source.is_empty() {
-        None
-    } else {
-        Some(crate::host::TypeName::parse_with_profile(
-            type_source,
-            config.profile(),
-        )?)
-    };
-
-    let range = rhs.trim();
-    let Some((start_str, end_and_step)) = lang::split_once_top_level(range, ':')? else {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator missing end expression".into(),
-        ));
-    };
-    let (end_str, step_str) = match lang::split_once_top_level(end_and_step, ':')? {
-        Some((end, step)) => (end, Some(step)),
-        None => (end_and_step, None),
-    };
-    if step_str
-        .map(|step| lang::split_once_top_level(step, ':'))
-        .transpose()?
-        .flatten()
-        .is_some()
-    {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator has too many ':' separators".into(),
-        ));
-    }
-
-    if start_str.trim().is_empty() {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator missing start expression".into(),
-        ));
-    }
-    if end_str.trim().is_empty() {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator missing end expression".into(),
-        ));
-    }
-    if step_str.is_some_and(|step| step.trim().is_empty()) {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "iterator missing step expression".into(),
-        ));
-    }
-
-    let start = Expression::new(start_str, config)?;
-    let end = Expression::new(end_str, config)?;
-    let step = step_str
-        .map(|source| Expression::new(source, config))
-        .transpose()?;
-
-    Ok(DependIterator::new(
-        type_name,
-        Identifier::new(name)?,
-        start,
-        end,
-        step,
-    ))
-}
-
 pub(crate) fn parse_iterator_block(
     block: &str,
     config: &ParserConfig,
 ) -> Result<Vec<DependIterator>, ConversionError> {
-    split_top_level_items(block)?
-        .into_iter()
-        .map(|definition| parse_iterator_definition(definition.trim(), config))
-        .collect()
+    Ok(parse_all(block, config.profile(), |parser| {
+        parser.list(Parser::iterator)
+    })?)
 }
 
 pub(crate) fn parse_apply_clause(
@@ -1885,10 +1788,9 @@ pub(crate) fn parse_induction_clause(
                 "induction requires exactly one induction identifier".to_string(),
             ));
         }
-        identifier = Some(
-            crate::parser::ast_builder::parse_induction_identifier(entry, config)
-                .map_err(|error| ConversionError::InvalidClauseSyntax(error.to_string()))?,
-        );
+        identifier = Some(parse_all(entry, config.profile(), |parser| {
+            parser.induction_identifier()
+        })?);
     }
 
     let step = step.ok_or_else(|| {
@@ -2945,15 +2847,15 @@ fn parse_selector_trait_value(
 ) -> Result<OmpSelectorTraitValue, ConversionError> {
     let expression = Expression::new(input, config)?;
     match &expression.ast().kind {
-        crate::host::ExprKind::Name(name) if !name.global && name.segments.len() == 1 => {
-            Ok(OmpSelectorTraitValue::Identifier(name.segments[0].clone()))
-        }
         crate::host::ExprKind::Literal(crate::host::Literal::String(literal)) => {
             Ok(OmpSelectorTraitValue::StringLiteral(literal.clone()))
         }
-        _ => Err(ConversionError::InvalidClauseSyntax(format!(
-            "selector trait value must be an identifier or string literal: {input}"
-        ))),
+        _ => match expression.ast().simple_identifier() {
+            Some(name) => Ok(OmpSelectorTraitValue::Identifier(name.clone())),
+            None => Err(ConversionError::InvalidClauseSyntax(format!(
+                "selector trait value must be an identifier or string literal: {input}"
+            ))),
+        },
     }
 }
 
@@ -3806,33 +3708,15 @@ fn parse_depend_objects(
     Ok(objects)
 }
 
-fn simple_expression_identifier(expression: &crate::host::Expr) -> Option<&Identifier> {
-    match &expression.kind {
-        ExprKind::Parenthesized(inner) => simple_expression_identifier(inner),
-        ExprKind::Name(crate::host::QualifiedName {
-            global: false,
-            segments,
-        }) if segments.len() == 1 => segments.first(),
-        _ => None,
-    }
-}
-
-fn unparenthesized_expression(mut expression: &crate::host::Expr) -> &crate::host::Expr {
-    while let ExprKind::Parenthesized(inner) = &expression.kind {
-        expression = inner;
-    }
-    expression
-}
-
 fn parse_doacross_vector_item(
     source: &str,
     config: &ParserConfig,
 ) -> Result<OmpDoacrossVectorItem, ConversionError> {
     let expression = Expression::new(source.trim(), config)?;
-    let root = unparenthesized_expression(expression.ast());
+    let root = expression.ast().without_parentheses();
     let (variable, offset) = match &root.kind {
-        ExprKind::Name(_) => {
-            let variable = simple_expression_identifier(root).ok_or_else(|| {
+        ExprKind::Name(name) => {
+            let variable = name.simple_identifier().ok_or_else(|| {
                 ConversionError::InvalidClauseSyntax(
                     "doacross vector entries require one loop-iteration variable".to_string(),
                 )
@@ -3842,11 +3726,14 @@ fn parse_doacross_vector_item(
         ExprKind::Binary { op, left, right }
             if matches!(op, BinaryOp::Add | BinaryOp::Subtract) =>
         {
-            let variable = simple_expression_identifier(left).ok_or_else(|| {
-                ConversionError::InvalidClauseSyntax(
-                    "doacross vector offsets must follow a loop-iteration variable".to_string(),
-                )
-            })?;
+            let variable = left
+                .without_parentheses()
+                .simple_identifier()
+                .ok_or_else(|| {
+                    ConversionError::InvalidClauseSyntax(
+                        "doacross vector offsets must follow a loop-iteration variable".to_string(),
+                    )
+                })?;
             let offset_expression = expression.subtree(right);
             match obvious_integer_value(&offset_expression) {
                 ObviousIntegerValue::Negative | ObviousIntegerValue::NonIntegerLiteral => {
@@ -3905,7 +3792,10 @@ fn parse_doacross_iteration(
     let entries = split_top_level_items(source)?;
     if entries.len() == 1 {
         let expression = Expression::new(entries[0].trim(), config)?;
-        if simple_expression_identifier(expression.ast())
+        if expression
+            .ast()
+            .without_parentheses()
+            .simple_identifier()
             .is_some_and(|name| payload_keyword_eq(name.as_str(), "omp_cur_iteration", config))
         {
             return if kind == DoacrossType::Source {
@@ -3920,8 +3810,10 @@ fn parse_doacross_iteration(
             op: BinaryOp::Subtract,
             left,
             right,
-        } = &unparenthesized_expression(expression.ast()).kind
-            && simple_expression_identifier(left)
+        } = &expression.ast().without_parentheses().kind
+            && left
+                .without_parentheses()
+                .simple_identifier()
                 .is_some_and(|name| payload_keyword_eq(name.as_str(), "omp_cur_iteration", config))
             && matches!(
                 obvious_integer_value(&expression.subtree(right)),
@@ -5010,13 +4902,7 @@ fn parse_nonrecursive_clause_data<'a>(
                     ));
                 }
                 Ok(ClauseData::Inductor {
-                    expression: super::ast_builder::parse_inductor_expression(
-                        content.as_ref().trim(),
-                        config,
-                    )
-                    .map_err(|error| {
-                        ConversionError::InvalidClauseSyntax(error.to_string())
-                    })?,
+                    expression: parse_all(content, config.profile(), |parser| parser.inductor())?,
                 })
             } else {
                 Err(ConversionError::InvalidClauseSyntax(

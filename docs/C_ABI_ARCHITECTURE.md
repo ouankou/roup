@@ -44,16 +44,19 @@ or `u32`-list fields with named constants. Structured alternatives use tagged
 child nodes. Boolean fields use explicit `*_field_bool` getters returning only
 zero or one; they are never exposed through a generic integer-width getter.
 Strings are reserved for genuinely open lexical leaves such as identifiers and
-literal text projections. Host expressions, variables, lvalues, and type names
-are recursive nodes. Expression nodes expose a closed variant, closed operator
-tags with public named constants, typed children, exact host-language and
-standard fields, an exact source span, and an explicit source-spelling
-provenance field. Type names retain their exact validated spelling separately
-from semantic equality and expose their delimiter/template syntax tree as well
-as typed token nodes with named variants. Integer and real suffixes, literal
-escape radices, and array-section semantics are tagged nodes or closed values,
-not positional number bags. Legacy adapters may copy provenance spelling only
-at their final upstream-IR boundary; semantic consumers inspect the tree.
+literal text projections. Host expressions, names, and types are
+recursive nodes. Expression nodes expose a closed variant, closed operator
+tags with public named constants, typed children, and an exact source span. The
+root of an expression and every type name also have their host language and
+standard and a canonical spelling, which is written from the tree. Names
+consist of the place where their lookup starts and of segments with typed
+template arguments. A C or C++ type is a tree of derived types with closed
+qualifiers and fundamental types, so a declarator never has to be parsed again;
+Fortran types have their own family. The host language can only tell some types
+and expressions apart after a lookup of their names. `sizeof(n)` therefore has
+the name itself as its operand, and `sizeof(n[4])` has both readings. Integer
+and real suffixes, literal escape radices, and array-section semantics are
+tagged nodes or closed values, not positional number bags.
 
 OpenMP directive-parameter tags follow their actual grammar: `allocate`,
 `threadprivate`, `groupprivate`, and historical `declare target` lists have

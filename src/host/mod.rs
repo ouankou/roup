@@ -8,14 +8,15 @@
 
 mod ast;
 mod lexer;
-mod parser;
+pub(crate) mod parser;
 mod render;
-mod type_name;
+mod render_types;
+mod types;
 
 pub use ast::*;
 pub use lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind, Word};
 pub use parser::{
-    ParseError, ParseErrorKind, Parser, parse_expression, parse_expression_with_profile,
+    ParseError, ParseErrorKind, TypeError, parse_expression, parse_expression_with_profile,
 };
 pub use render::CanonicalDisplay;
-pub use type_name::{Delimiter as TypeNameDelimiter, TypeName, TypeNameError, TypeSyntax};
+pub use types::*;

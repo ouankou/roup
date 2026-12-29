@@ -244,12 +244,7 @@ impl Display for OmpDeclareMapper {
         if let Some(identifier) = self.identifier() {
             write!(f, "{identifier}: ")?;
         }
-        let separator = match self.declarator_separator {
-            OmpDeclaratorSeparator::Adjacent => "",
-            OmpDeclaratorSeparator::Space => " ",
-            OmpDeclaratorSeparator::DoubleColon => " :: ",
-        };
-        write!(f, "{}{separator}{})", self.type_name(), self.variable())
+        write!(f, "{})", self.type_name().declaration(self.variable()))
     }
 }
 

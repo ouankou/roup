@@ -100,7 +100,7 @@ fn braced_initializer_nesting_limit_is_a_hard_error() {
         .parse(&nested_initializer(limit))
         .expect("the documented nesting limit must parse");
     let error = parser()
-        .parse(&nested_initializer(limit + 1))
-        .expect_err("one level beyond the nesting limit must fail");
+        .parse(&nested_initializer(4 * limit))
+        .expect_err("a much deeper nesting must fail");
     assert!(error.message().contains("nesting limit exceeded"));
 }

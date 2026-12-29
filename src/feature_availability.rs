@@ -16,6 +16,7 @@ use crate::ast::{
     OmpSelectorImplementationTraitKind,
 };
 use crate::availability::openmp_directive_availability;
+use crate::host::QualifiedName;
 use crate::ir::{
     AdjustArgsModifier, AllocateSourceSyntax, ClauseData, ClauseItem, DefaultKind,
     DefaultmapBehavior, DefaultmapCategory, DependType, DeviceModifier, LastprivateModifier,
@@ -23,6 +24,7 @@ use crate::ir::{
     OmpDependence, OmpLocator, OmpParameterListItem, ProcBind, ReductionModifier, RequireModifier,
     ScheduleKind, UsesAllocatorSourceSyntax,
 };
+use crate::keyword::Keyword;
 use crate::version::{DirectiveVersion, HostLanguage, OpenAccVersion, OpenMpVersion, VersionSet};
 
 /// Availability classification for one typed syntax feature.
@@ -392,11 +394,12 @@ pub fn openmp_clause_syntax_availability(
                 match operator {
                     OmpReductionIdentifier::Name(name)
                         if !matches!(host_language, HostLanguage::Fortran)
-                            && name.qualified_name().is_some_and(|name| {
-                                !name.global
-                                    && name.segments.len() == 1
-                                    && matches!(name.segments[0].as_str(), "min" | "max")
-                            }) =>
+                            && name
+                                .qualified_name()
+                                .and_then(QualifiedName::simple_identifier)
+                                .is_some_and(|name| {
+                                    name.is(Keyword::Min) || name.is(Keyword::Max)
+                                }) =>
                     {
                         require(V::V3_1)
                     }

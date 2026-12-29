@@ -8,7 +8,7 @@ use crate::source::{SourceError, Span};
 use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 use std::fmt;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Token {
     pub kind: TokenKind,
     pub span: Span,
@@ -54,7 +54,7 @@ impl Word {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenKind {
     Word(Word),
     Integer(IntegerLiteral),
@@ -67,11 +67,14 @@ pub enum TokenKind {
     RightParen,
     LeftBracket,
     RightBracket,
+    LeftBrace,
+    RightBrace,
     Comma,
     Question,
     Colon,
     Scope,
     Dot,
+    Ellipsis,
     Percent,
     Arrow,
     Plus,
@@ -147,11 +150,14 @@ impl TokenKind {
             TokenKind::RightParen => "`)`",
             TokenKind::LeftBracket => "`[`",
             TokenKind::RightBracket => "`]`",
+            TokenKind::LeftBrace => "`{`",
+            TokenKind::RightBrace => "`}`",
             TokenKind::Comma => "`,`",
             TokenKind::Question => "`?`",
             TokenKind::Colon => "`:`",
             TokenKind::Scope => "`::`",
             TokenKind::Dot => "`.`",
+            TokenKind::Ellipsis => "`...`",
             TokenKind::Percent => "`%`",
             TokenKind::Arrow => "`->`",
             TokenKind::Plus => "`+`",
@@ -1293,6 +1299,7 @@ impl<'a> Lexer<'a> {
             symbol!("<<", TokenKind::ShiftLeft);
             symbol!(">>", TokenKind::ShiftRight);
             symbol!("::", TokenKind::Scope);
+            symbol!("...", TokenKind::Ellipsis);
         }
 
         let Some(ch) = self.advance_char() else {
@@ -1319,6 +1326,8 @@ impl<'a> Lexer<'a> {
             ')' => TokenKind::RightParen,
             '[' => TokenKind::LeftBracket,
             ']' => TokenKind::RightBracket,
+            '{' => TokenKind::LeftBrace,
+            '}' => TokenKind::RightBrace,
             ',' => TokenKind::Comma,
             '?' if self.language != HostLanguage::Fortran => TokenKind::Question,
             ':' => TokenKind::Colon,

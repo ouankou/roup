@@ -1,7 +1,8 @@
+use crate::keyword::Keyword;
 use crate::source::Span;
 use std::fmt;
 
-use super::type_name::TypeName;
+use super::types::TypeName;
 
 pub use crate::version::HostLanguage;
 
@@ -31,6 +32,11 @@ impl Identifier {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Whether it is the word, although the word is not reserved.
+    pub(crate) fn is(&self, word: Keyword) -> bool {
+        self.0 == word.as_str()
     }
 }
 
@@ -63,20 +69,93 @@ impl fmt::Display for IdentifierError {
 
 impl std::error::Error for IdentifierError {}
 
-/// C++-style qualified name.  C and Fortran parsers produce one segment.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// A name with its scopes, such as `::ns::Trait<int>::value`. Names of C and
+/// Fortran have one segment without arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QualifiedName {
-    pub global: bool,
-    pub segments: Vec<Identifier>,
+    pub root: NameRoot,
+    pub segments: Vec<NameSegment>,
+}
+
+/// Where the lookup of a name starts
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameRoot {
+    /// In the scope around it
+    Local,
+    /// `::name`
+    Global,
+    /// `decltype(expression)::name`
+    Decltype(Box<Expr>),
 }
 
 impl QualifiedName {
-    pub fn unqualified(identifier: Identifier) -> Self {
-        Self {
-            global: false,
-            segments: vec![identifier],
+    /// The identifier that the name consists of, if it has no scope and no
+    /// template arguments.
+    #[must_use]
+    pub fn simple_identifier(&self) -> Option<&Identifier> {
+        match self.segments.as_slice() {
+            [segment] if self.root == NameRoot::Local => segment.simple_identifier(),
+            _ => None,
         }
     }
+}
+
+impl From<Identifier> for QualifiedName {
+    fn from(identifier: Identifier) -> Self {
+        Self {
+            root: NameRoot::Local,
+            segments: vec![identifier.into()],
+        }
+    }
+}
+
+/// The part of a name between two `::`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameSegment {
+    /// `template` before the identifier, as in `T::template get<0>`
+    pub has_template_keyword: bool,
+    pub identifier: Identifier,
+    pub template_arguments: Option<Vec<TypeOrExpression>>,
+}
+
+impl NameSegment {
+    /// The identifier that the segment consists of, if it has no template
+    /// arguments.
+    #[must_use]
+    pub fn simple_identifier(&self) -> Option<&Identifier> {
+        match self.template_arguments {
+            None => Some(&self.identifier),
+            Some(_) => None,
+        }
+    }
+}
+
+impl From<Identifier> for NameSegment {
+    fn from(identifier: Identifier) -> Self {
+        Self {
+            has_template_keyword: false,
+            identifier,
+            template_arguments: None,
+        }
+    }
+}
+
+/// What `sizeof`, `typeof` and a template take: a type or an expression.
+///
+/// Often only the lookup of names can tell which one is there. That is the
+/// task of the embedding compiler, so the tree keeps both readings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeOrExpression {
+    Type(Box<TypeName>),
+    Expression(Box<Expr>),
+    /// The name of a type or of a value
+    Name(QualifiedName),
+    /// Something else with two readings: `T(U)` is a function type or a call,
+    /// `T[n]` an array type or an element.
+    Ambiguous {
+        type_name: Box<TypeName>,
+        expression: Box<Expr>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +168,24 @@ impl Expr {
     pub fn new(span: Span, kind: ExprKind) -> Self {
         Self { span, kind }
     }
+
+    /// The identifier that the expression consists of, if it is nothing else.
+    #[must_use]
+    pub fn simple_identifier(&self) -> Option<&Identifier> {
+        match &self.kind {
+            ExprKind::Name(name) => name.simple_identifier(),
+            _ => None,
+        }
+    }
+
+    /// The expression without the parentheses around it
+    #[must_use]
+    pub fn without_parentheses(&self) -> &Self {
+        match &self.kind {
+            ExprKind::Parenthesized(inner) => inner.without_parentheses(),
+            _ => self,
+        }
+    }
 }
 
 /// Expression equality is structural. Source spans identify where a tree came
@@ -99,52 +196,15 @@ impl PartialEq for Expr {
     }
 }
 
-/// A typed C++ template argument.
-///
-/// Whether a syntactically valid identifier denotes a type or a value depends
-/// on C++ name lookup, which is deliberately outside this parser. When both
-/// interpretations are valid, the AST retains both instead of guessing.
-#[derive(Debug, Clone, PartialEq)]
-pub enum CppTemplateArgument {
-    Type(TypeName),
-    Expression(Box<Expr>),
-    Ambiguous {
-        type_name: TypeName,
-        expression: Box<Expr>,
-    },
-}
+impl Eq for Expr {}
 
-impl CppTemplateArgument {
-    /// Returns the type-name interpretation when one is syntactically valid.
-    pub fn type_name(&self) -> Option<&TypeName> {
-        match self {
-            Self::Type(type_name) | Self::Ambiguous { type_name, .. } => Some(type_name),
-            Self::Expression(_) => None,
-        }
-    }
-
-    /// Returns the expression interpretation when one is syntactically valid.
-    pub fn expression(&self) -> Option<&Expr> {
-        match self {
-            Self::Expression(expression) | Self::Ambiguous { expression, .. } => Some(expression),
-            Self::Type(_) => None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExprKind {
     Literal(Literal),
     Name(QualifiedName),
     /// The C++ `this` expression. It is never represented as an identifier.
     This,
-    /// C/C++ `sizeof`, retaining whether its operand is a type-id or expression.
-    Sizeof(SizeofOperand),
-    /// A C++ template-id used as an expression designator.
-    CppTemplateId {
-        template: Box<Expr>,
-        arguments: Vec<CppTemplateArgument>,
-    },
+    Sizeof(TypeOrExpression),
     Parenthesized(Box<Expr>),
     Unary {
         op: UnaryOp,
@@ -187,7 +247,7 @@ pub enum ExprKind {
     Member {
         base: Box<Expr>,
         access: MemberAccess,
-        member: Identifier,
+        member: QualifiedName,
     },
     Postfix {
         op: PostfixOp,
@@ -202,19 +262,7 @@ pub enum ExprKind {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum SizeofOperand {
-    Type(TypeName),
-    Expression(Box<Expr>),
-    /// Parenthesized spelling that is valid as both a type-name and an
-    /// expression until embedding-compiler name lookup classifies it.
-    Ambiguous {
-        type_name: TypeName,
-        expression: Box<Expr>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Literal {
     Boolean(bool),
     NullPointer,
@@ -421,11 +469,10 @@ pub enum AssignmentOp {
 pub enum MemberAccess {
     Dot,
     Arrow,
-    Scope,
     FortranComponent,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Subscript {
     Index(Box<Expr>),
     Section(ArraySection),
@@ -439,7 +486,7 @@ pub enum SectionSemantics {
     FortranUpperBound,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArraySection {
     pub semantics: SectionSemantics,
     pub lower: Option<Box<Expr>>,
@@ -447,7 +494,7 @@ pub struct ArraySection {
     pub stride: Option<Box<Expr>>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FortranArgument {
     Positional(Expr),
     Keyword { name: Identifier, value: Expr },

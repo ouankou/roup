@@ -27,20 +27,9 @@ use roup::version::{
 };
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-fn qualified_name_leaf(name: &roup::host::QualifiedName) -> String {
-    let mut result = if name.global {
-        "::".to_string()
-    } else {
-        String::new()
-    };
-    for (index, segment) in name.segments.iter().enumerate() {
-        if index != 0 {
-            result.push_str("::");
-        }
-        result.push_str(segment.as_str());
-    }
-    result
-}
+mod host_type;
+
+use host_type::{host_name_node, host_scope_node, host_type_name_node, type_or_expression_node};
 
 #[derive(Clone, Copy, Debug)]
 enum ParserRecord {
@@ -135,7 +124,15 @@ macro_rules! impl_display_abi_leaf {
     };
 }
 
-impl_display_abi_leaf!(roup::ir::Identifier, roup::ast::OmpCppTemplateId,);
+impl_display_abi_leaf!(roup::ir::Identifier);
+
+impl AbiStringLeaf for roup::host::QualifiedName {
+    const IS_NODE: bool = true;
+
+    fn render_node(&self) -> NodeRecord {
+        host_name_node(self)
+    }
+}
 
 impl AbiStringLeaf for roup::ir::Expression {
     const IS_NODE: bool = true;
@@ -2254,11 +2251,6 @@ fn parameter_fields(body: &RoupDirective) -> UnrecordedResult<Vec<ClauseField>> 
                         "variable",
                         mapper.variable(),
                     ));
-                    fields.push(ClauseField::boolean(
-                        crate::ROUP_FIELD_DECLARATOR_ATTACHED,
-                        "declarator_attached",
-                        mapper.variable_is_attached(),
-                    ));
                 }
                 roup::ast::OmpDirectiveParameter::DeclareVariant(target) => {
                     push_optional_string(
@@ -2267,10 +2259,10 @@ fn parameter_fields(body: &RoupDirective) -> UnrecordedResult<Vec<ClauseField>> 
                         "base",
                         target.base(),
                     );
-                    fields.push(ClauseField::node(
+                    fields.push(ClauseField::string(
                         crate::ROUP_FIELD_FUNCTION,
                         "function",
-                        omp_function_name_node(target.variant()),
+                        target.variant(),
                     ));
                 }
                 roup::ast::OmpDirectiveParameter::Construct(construct) => {
@@ -3795,7 +3787,7 @@ fn profile_fields(profile: HostLanguageProfile) -> [ClauseField; 2] {
 }
 
 fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
-    use roup::host::{CppTemplateArgument as T, ExprKind as E, SizeofOperand};
+    use roup::host::ExprKind as E;
 
     let child = |expression: &roup::host::Expr| host_expr_node(expression);
     let mut fields = Vec::new();
@@ -3809,107 +3801,17 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
             crate::ROUP_HOST_EXPR_LITERAL
         }
         E::Name(name) => {
-            fields.push(ClauseField::boolean(
-                crate::ROUP_FIELD_GLOBAL,
-                "global",
-                name.global,
-            ));
-            fields.push(ClauseField::strings(
-                crate::ROUP_FIELD_VALUES,
-                "segments",
-                &name.segments,
-            ));
+            fields.push(ClauseField::string(crate::ROUP_FIELD_NAME, "name", name));
             crate::ROUP_HOST_EXPR_NAME
         }
         E::This => crate::ROUP_HOST_EXPR_THIS,
-        E::Sizeof(SizeofOperand::Type(type_name)) => {
-            fields.push(ClauseField::type_name(
-                crate::ROUP_FIELD_TYPE_NAME,
-                "type_name",
-                type_name,
-            ));
-            crate::ROUP_HOST_EXPR_SIZEOF_TYPE
-        }
-        E::Sizeof(SizeofOperand::Expression(operand)) => {
+        E::Sizeof(operand) => {
             fields.push(ClauseField::node(
                 crate::ROUP_FIELD_OPERAND,
                 "operand",
-                child(operand),
+                type_or_expression_node(operand),
             ));
-            crate::ROUP_HOST_EXPR_SIZEOF_EXPRESSION
-        }
-        E::Sizeof(SizeofOperand::Ambiguous {
-            type_name,
-            expression,
-        }) => {
-            fields.push(ClauseField::type_name(
-                crate::ROUP_FIELD_TYPE_NAME,
-                "type_name",
-                type_name,
-            ));
-            fields.push(ClauseField::node(
-                crate::ROUP_FIELD_OPERAND,
-                "expression",
-                child(expression),
-            ));
-            crate::ROUP_HOST_EXPR_SIZEOF_AMBIGUOUS
-        }
-        E::CppTemplateId {
-            template,
-            arguments,
-        } => {
-            fields.push(ClauseField::node(
-                crate::ROUP_FIELD_BASE,
-                "template",
-                child(template),
-            ));
-            fields.push(ClauseField::nodes(
-                crate::ROUP_FIELD_ARGUMENTS,
-                "arguments",
-                arguments
-                    .iter()
-                    .map(|argument| match argument {
-                        T::Type(type_name) => semantic_node(
-                            crate::ROUP_NODE_FAMILY_HOST_TEMPLATE_ARGUMENT,
-                            crate::ROUP_HOST_TEMPLATE_ARGUMENT_TYPE,
-                            vec![ClauseField::type_name(
-                                crate::ROUP_FIELD_TYPE_NAME,
-                                "type_name",
-                                type_name,
-                            )],
-                        ),
-                        T::Expression(expression) => semantic_node(
-                            crate::ROUP_NODE_FAMILY_HOST_TEMPLATE_ARGUMENT,
-                            crate::ROUP_HOST_TEMPLATE_ARGUMENT_EXPRESSION,
-                            vec![ClauseField::node(
-                                crate::ROUP_FIELD_VALUE,
-                                "expression",
-                                child(expression),
-                            )],
-                        ),
-                        T::Ambiguous {
-                            type_name,
-                            expression,
-                        } => semantic_node(
-                            crate::ROUP_NODE_FAMILY_HOST_TEMPLATE_ARGUMENT,
-                            crate::ROUP_HOST_TEMPLATE_ARGUMENT_AMBIGUOUS,
-                            vec![
-                                ClauseField::type_name(
-                                    crate::ROUP_FIELD_TYPE_NAME,
-                                    "type_name",
-                                    type_name,
-                                ),
-                                ClauseField::node(
-                                    crate::ROUP_FIELD_VALUE,
-                                    "expression",
-                                    child(expression),
-                                ),
-                            ],
-                        ),
-                    })
-                    .collect(),
-            ));
-            crate::ROUP_HOST_EXPR_CPP_TEMPLATE_ID
+            crate::ROUP_HOST_EXPR_SIZEOF
         }
         E::Parenthesized(operand) => {
             fields.push(ClauseField::node(
@@ -4067,7 +3969,6 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
                 match access {
                     roup::host::MemberAccess::Dot => crate::ROUP_HOST_MEMBER_DOT,
                     roup::host::MemberAccess::Arrow => crate::ROUP_HOST_MEMBER_ARROW,
-                    roup::host::MemberAccess::Scope => crate::ROUP_HOST_MEMBER_SCOPE,
                     roup::host::MemberAccess::FortranComponent => {
                         crate::ROUP_HOST_MEMBER_FORTRAN_COMPONENT
                     }
@@ -4360,213 +4261,6 @@ fn host_fortran_argument_node(argument: &roup::host::FortranArgument) -> NodeRec
         variant,
         fields,
     )
-}
-
-fn host_type_name_node(type_name: &roup::host::TypeName) -> NodeRecord {
-    semantic_node(
-        crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME,
-        1,
-        vec![
-            ClauseField::u32(
-                crate::ROUP_FIELD_PROFILE,
-                "host_profile",
-                host_profile_standard(type_name.profile()),
-            ),
-            ClauseField::u32(
-                crate::ROUP_FIELD_LANGUAGE,
-                "host_language",
-                host_profile_language(type_name.profile()),
-            ),
-            ClauseField::string(
-                crate::ROUP_FIELD_CANONICAL_SPELLING,
-                "canonical_spelling",
-                type_name.to_string().as_str(),
-            ),
-            ClauseField::nodes(
-                crate::ROUP_FIELD_TOKENS,
-                "tokens",
-                type_name
-                    .tokens()
-                    .iter()
-                    .map(host_type_token_node)
-                    .collect(),
-            ),
-            ClauseField::nodes(
-                crate::ROUP_FIELD_SYNTAX,
-                "syntax",
-                type_name
-                    .syntax()
-                    .iter()
-                    .map(host_type_syntax_node)
-                    .collect(),
-            ),
-        ],
-    )
-}
-
-fn host_type_syntax_node(syntax: &roup::host::TypeSyntax) -> NodeRecord {
-    use roup::host::TypeSyntax as S;
-    let (variant, fields) = match syntax {
-        S::Token(token) => (
-            crate::ROUP_HOST_TYPE_SYNTAX_TOKEN,
-            vec![ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "token",
-                host_type_token_node(token),
-            )],
-        ),
-        S::Parenthesized(items) => (
-            crate::ROUP_HOST_TYPE_SYNTAX_PARENTHESIZED,
-            vec![ClauseField::nodes(
-                crate::ROUP_FIELD_ITEMS,
-                "items",
-                items.iter().map(host_type_syntax_node).collect(),
-            )],
-        ),
-        S::Bracketed(items) => (
-            crate::ROUP_HOST_TYPE_SYNTAX_BRACKETED,
-            vec![ClauseField::nodes(
-                crate::ROUP_FIELD_ITEMS,
-                "items",
-                items.iter().map(host_type_syntax_node).collect(),
-            )],
-        ),
-        S::TemplateArguments(arguments) => (
-            crate::ROUP_HOST_TYPE_SYNTAX_TEMPLATE_ARGUMENTS,
-            vec![ClauseField::nodes(
-                crate::ROUP_FIELD_ARGUMENTS,
-                "arguments",
-                arguments
-                    .iter()
-                    .map(|argument| {
-                        semantic_node(
-                            crate::ROUP_NODE_FAMILY_HOST_TYPE_SYNTAX,
-                            crate::ROUP_HOST_TYPE_SYNTAX_TEMPLATE_ARGUMENT,
-                            vec![ClauseField::nodes(
-                                crate::ROUP_FIELD_ITEMS,
-                                "items",
-                                argument.iter().map(host_type_syntax_node).collect(),
-                            )],
-                        )
-                    })
-                    .collect(),
-            )],
-        ),
-    };
-    semantic_node(crate::ROUP_NODE_FAMILY_HOST_TYPE_SYNTAX, variant, fields)
-}
-
-fn host_type_token_node(token: &roup::host::TokenKind) -> NodeRecord {
-    use roup::host::TokenKind as T;
-    let (variant, fields) = match token {
-        T::Word(word) => (
-            if word.is_reserved() {
-                crate::ROUP_HOST_TYPE_TOKEN_RESERVED_KEYWORD
-            } else {
-                crate::ROUP_HOST_TYPE_TOKEN_IDENTIFIER
-            },
-            vec![ClauseField::string(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                word.identifier(),
-            )],
-        ),
-        T::Integer(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_INTEGER,
-            vec![ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                host_literal_node(&roup::host::Literal::Integer(value.clone())),
-            )],
-        ),
-        T::Real(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_REAL,
-            vec![ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                host_literal_node(&roup::host::Literal::Real(value.clone())),
-            )],
-        ),
-        T::Character(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_CHARACTER,
-            vec![ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                host_literal_node(&roup::host::Literal::Character(value.clone())),
-            )],
-        ),
-        T::String(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_STRING,
-            vec![ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                host_literal_node(&roup::host::Literal::String(value.clone())),
-            )],
-        ),
-        T::Boolean(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_BOOLEAN,
-            vec![ClauseField::boolean(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                *value,
-            )],
-        ),
-        T::NullPointer => (crate::ROUP_HOST_TYPE_TOKEN_NULL_POINTER, Vec::new()),
-        T::LeftParen => (crate::ROUP_HOST_TYPE_TOKEN_LEFT_PAREN, Vec::new()),
-        T::RightParen => (crate::ROUP_HOST_TYPE_TOKEN_RIGHT_PAREN, Vec::new()),
-        T::LeftBracket => (crate::ROUP_HOST_TYPE_TOKEN_LEFT_BRACKET, Vec::new()),
-        T::RightBracket => (crate::ROUP_HOST_TYPE_TOKEN_RIGHT_BRACKET, Vec::new()),
-        T::Comma => (crate::ROUP_HOST_TYPE_TOKEN_COMMA, Vec::new()),
-        T::Question => (crate::ROUP_HOST_TYPE_TOKEN_QUESTION, Vec::new()),
-        T::Colon => (crate::ROUP_HOST_TYPE_TOKEN_COLON, Vec::new()),
-        T::Scope => (crate::ROUP_HOST_TYPE_TOKEN_SCOPE, Vec::new()),
-        T::Dot => (crate::ROUP_HOST_TYPE_TOKEN_DOT, Vec::new()),
-        T::Percent => (crate::ROUP_HOST_TYPE_TOKEN_PERCENT, Vec::new()),
-        T::Arrow => (crate::ROUP_HOST_TYPE_TOKEN_ARROW, Vec::new()),
-        T::Plus => (crate::ROUP_HOST_TYPE_TOKEN_PLUS, Vec::new()),
-        T::Minus => (crate::ROUP_HOST_TYPE_TOKEN_MINUS, Vec::new()),
-        T::Star => (crate::ROUP_HOST_TYPE_TOKEN_STAR, Vec::new()),
-        T::Slash => (crate::ROUP_HOST_TYPE_TOKEN_SLASH, Vec::new()),
-        T::Power => (crate::ROUP_HOST_TYPE_TOKEN_POWER, Vec::new()),
-        T::Concat => (crate::ROUP_HOST_TYPE_TOKEN_CONCAT, Vec::new()),
-        T::Remainder => (crate::ROUP_HOST_TYPE_TOKEN_REMAINDER, Vec::new()),
-        T::LogicalNot => (crate::ROUP_HOST_TYPE_TOKEN_LOGICAL_NOT, Vec::new()),
-        T::BitwiseNot => (crate::ROUP_HOST_TYPE_TOKEN_BITWISE_NOT, Vec::new()),
-        T::Ampersand => (crate::ROUP_HOST_TYPE_TOKEN_AMPERSAND, Vec::new()),
-        T::Pipe => (crate::ROUP_HOST_TYPE_TOKEN_PIPE, Vec::new()),
-        T::Caret => (crate::ROUP_HOST_TYPE_TOKEN_CARET, Vec::new()),
-        T::LogicalAnd => (crate::ROUP_HOST_TYPE_TOKEN_LOGICAL_AND, Vec::new()),
-        T::LogicalOr => (crate::ROUP_HOST_TYPE_TOKEN_LOGICAL_OR, Vec::new()),
-        T::LogicalEqv => (crate::ROUP_HOST_TYPE_TOKEN_LOGICAL_EQV, Vec::new()),
-        T::LogicalNeqv => (crate::ROUP_HOST_TYPE_TOKEN_LOGICAL_NEQV, Vec::new()),
-        T::FortranDefinedOperator(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_FORTRAN_DEFINED_OPERATOR,
-            vec![ClauseField::string(crate::ROUP_FIELD_VALUE, "value", value)],
-        ),
-        T::Equal => (crate::ROUP_HOST_TYPE_TOKEN_EQUAL, Vec::new()),
-        T::EqualEqual => (crate::ROUP_HOST_TYPE_TOKEN_EQUAL_EQUAL, Vec::new()),
-        T::NotEqual => (crate::ROUP_HOST_TYPE_TOKEN_NOT_EQUAL, Vec::new()),
-        T::Less => (crate::ROUP_HOST_TYPE_TOKEN_LESS, Vec::new()),
-        T::LessEqual => (crate::ROUP_HOST_TYPE_TOKEN_LESS_EQUAL, Vec::new()),
-        T::Greater => (crate::ROUP_HOST_TYPE_TOKEN_GREATER, Vec::new()),
-        T::GreaterEqual => (crate::ROUP_HOST_TYPE_TOKEN_GREATER_EQUAL, Vec::new()),
-        T::ShiftLeft => (crate::ROUP_HOST_TYPE_TOKEN_SHIFT_LEFT, Vec::new()),
-        T::ShiftRight => (crate::ROUP_HOST_TYPE_TOKEN_SHIFT_RIGHT, Vec::new()),
-        T::PlusPlus => (crate::ROUP_HOST_TYPE_TOKEN_PLUS_PLUS, Vec::new()),
-        T::MinusMinus => (crate::ROUP_HOST_TYPE_TOKEN_MINUS_MINUS, Vec::new()),
-        T::PlusEqual => (crate::ROUP_HOST_TYPE_TOKEN_PLUS_EQUAL, Vec::new()),
-        T::MinusEqual => (crate::ROUP_HOST_TYPE_TOKEN_MINUS_EQUAL, Vec::new()),
-        T::StarEqual => (crate::ROUP_HOST_TYPE_TOKEN_STAR_EQUAL, Vec::new()),
-        T::SlashEqual => (crate::ROUP_HOST_TYPE_TOKEN_SLASH_EQUAL, Vec::new()),
-        T::RemainderEqual => (crate::ROUP_HOST_TYPE_TOKEN_REMAINDER_EQUAL, Vec::new()),
-        T::AmpersandEqual => (crate::ROUP_HOST_TYPE_TOKEN_AMPERSAND_EQUAL, Vec::new()),
-        T::PipeEqual => (crate::ROUP_HOST_TYPE_TOKEN_PIPE_EQUAL, Vec::new()),
-        T::CaretEqual => (crate::ROUP_HOST_TYPE_TOKEN_CARET_EQUAL, Vec::new()),
-        T::ShiftLeftEqual => (crate::ROUP_HOST_TYPE_TOKEN_SHIFT_LEFT_EQUAL, Vec::new()),
-        T::ShiftRightEqual => (crate::ROUP_HOST_TYPE_TOKEN_SHIFT_RIGHT_EQUAL, Vec::new()),
-        T::End => (crate::ROUP_HOST_TYPE_TOKEN_END, Vec::new()),
-    };
-    semantic_node(crate::ROUP_NODE_FAMILY_HOST_TYPE_TOKEN, variant, fields)
 }
 
 fn host_profile_standard(profile: HostLanguageProfile) -> u32 {
@@ -5069,11 +4763,7 @@ fn omp_storage_item_node(item: &roup::ast::OmpStorageListItem) -> NodeRecord {
     let (variant, field) = match item {
         roup::ast::OmpStorageListItem::Name(name) => (
             crate::ROUP_OMP_STORAGE_ITEM_NAME,
-            ClauseField::string(
-                crate::ROUP_FIELD_NAME,
-                "name",
-                qualified_name_leaf(name).as_str(),
-            ),
+            ClauseField::string(crate::ROUP_FIELD_NAME, "name", name),
         ),
         roup::ast::OmpStorageListItem::FortranCommonBlock(name) => (
             crate::ROUP_OMP_STORAGE_ITEM_FORTRAN_COMMON_BLOCK,
@@ -5091,11 +4781,7 @@ fn omp_declare_target_item_node(item: &roup::ast::OmpDeclareTargetListItem) -> N
     let (variant, field) = match item {
         roup::ast::OmpDeclareTargetListItem::Name(name) => (
             crate::ROUP_OMP_DECLARE_TARGET_ITEM_NAME,
-            ClauseField::string(
-                crate::ROUP_FIELD_NAME,
-                "name",
-                qualified_name_leaf(name).as_str(),
-            ),
+            ClauseField::string(crate::ROUP_FIELD_NAME, "name", name),
         ),
         roup::ast::OmpDeclareTargetListItem::FortranCommonBlock(name) => (
             crate::ROUP_OMP_DECLARE_TARGET_ITEM_FORTRAN_COMMON_BLOCK,
@@ -5142,93 +4828,30 @@ fn omp_mapper_id_node(identifier: &roup::ast::OmpMapperId) -> NodeRecord {
     semantic_node(crate::ROUP_NODE_FAMILY_OMP_MAPPER_ID, variant, fields)
 }
 
-fn omp_function_name_node(name: &roup::ast::OmpFunctionName) -> NodeRecord {
-    let (variant, spelling) = match name {
-        roup::ast::OmpFunctionName::Name(name) => (
-            crate::ROUP_OMP_ID_EXPRESSION_NAME,
-            qualified_name_leaf(name),
-        ),
-        roup::ast::OmpFunctionName::CppTemplateId(template_id) => (
-            crate::ROUP_OMP_ID_EXPRESSION_CPP_TEMPLATE_ID,
-            template_id.render_string(),
-        ),
-    };
-    semantic_node(
-        crate::ROUP_NODE_FAMILY_OMP_ID_EXPRESSION,
-        variant,
-        vec![ClauseField::string(
-            crate::ROUP_FIELD_NAME,
-            "spelling",
-            spelling.as_str(),
-        )],
-    )
-}
-
 fn omp_id_expression_node(expression: &roup::ast::OmpIdExpression) -> NodeRecord {
     match expression {
         roup::ast::OmpIdExpression::Name(name) => semantic_node(
             crate::ROUP_NODE_FAMILY_OMP_ID_EXPRESSION,
             crate::ROUP_OMP_ID_EXPRESSION_NAME,
-            vec![ClauseField::string(
-                crate::ROUP_FIELD_NAME,
-                "spelling",
-                qualified_name_leaf(name).as_str(),
-            )],
+            vec![ClauseField::string(crate::ROUP_FIELD_NAME, "name", name)],
         ),
-        roup::ast::OmpIdExpression::CppTemplateId(name) => semantic_node(
+        roup::ast::OmpIdExpression::CppOperatorFunction(function) => semantic_node(
             crate::ROUP_NODE_FAMILY_OMP_ID_EXPRESSION,
-            crate::ROUP_OMP_ID_EXPRESSION_CPP_TEMPLATE_ID,
-            vec![ClauseField::string(
-                crate::ROUP_FIELD_NAME,
-                "spelling",
-                name,
-            )],
-        ),
-        roup::ast::OmpIdExpression::CppOperatorFunction(operator) => {
-            let mut fields = vec![
-                ClauseField::boolean(crate::ROUP_FIELD_GLOBAL, "global", operator.is_global()),
+            crate::ROUP_OMP_ID_EXPRESSION_CPP_OPERATOR_FUNCTION,
+            vec![
                 ClauseField::u32(
                     crate::ROUP_FIELD_OPERATOR,
                     "operator",
-                    omp_cpp_reduction_operator(operator.operator()),
+                    omp_cpp_reduction_operator(function.operator()),
                 ),
-            ];
-            if let Some(qualifier) = operator.qualifier() {
-                fields.push(ClauseField::node(
-                    crate::ROUP_FIELD_QUALIFIER,
-                    "qualifier",
-                    omp_cpp_operator_qualifier_node(qualifier),
-                ));
-            }
-            semantic_node(
-                crate::ROUP_NODE_FAMILY_OMP_ID_EXPRESSION,
-                crate::ROUP_OMP_ID_EXPRESSION_CPP_OPERATOR_FUNCTION,
-                fields,
-            )
-        }
+                ClauseField::node(
+                    crate::ROUP_FIELD_SCOPE,
+                    "scope",
+                    host_scope_node(function.root(), function.scope()),
+                ),
+            ],
+        ),
     }
-}
-
-fn omp_cpp_operator_qualifier_node(qualifier: &roup::ast::OmpCppOperatorQualifier) -> NodeRecord {
-    let (variant, spelling) = match qualifier {
-        roup::ast::OmpCppOperatorQualifier::Name(name) => (
-            crate::ROUP_OMP_CPP_OPERATOR_QUALIFIER_NAME,
-            qualified_name_leaf(name),
-        ),
-        roup::ast::OmpCppOperatorQualifier::TemplateId(template_id) => (
-            crate::ROUP_OMP_CPP_OPERATOR_QUALIFIER_TEMPLATE_ID,
-            template_id.render_string(),
-        ),
-    };
-    semantic_node(
-        crate::ROUP_NODE_FAMILY_OMP_CPP_OPERATOR_QUALIFIER,
-        variant,
-        vec![ClauseField::string(
-            crate::ROUP_FIELD_NAME,
-            "spelling",
-            spelling.as_str(),
-        )],
-    )
 }
 
 fn omp_cpp_reduction_operator(operator: roup::ast::OmpCppReductionOperator) -> u32 {
@@ -7034,15 +6657,28 @@ mod tests {
                 variant: crate::ROUP_HOST_EXPR_NAME,
             }
         );
-        assert!(matches!(
-            only_field(&expression.fields, crate::ROUP_FIELD_GLOBAL),
-            FieldValue::Bool(false)
-        ));
-        assert!(matches!(
-            only_field(&expression.fields, crate::ROUP_FIELD_VALUES),
-            FieldValue::Strings(segments)
-                if segments.iter().map(String::as_str).eq(["ns", "x"])
-        ));
+        let FieldValue::Node(name) = only_field(&expression.fields, crate::ROUP_FIELD_NAME) else {
+            panic!("the name of a variable must be a node");
+        };
+        assert_eq!(
+            name.kind,
+            RoupNodeKind {
+                family: crate::ROUP_NODE_FAMILY_HOST_NAME,
+                variant: crate::ROUP_HOST_NAME_LOCAL,
+            }
+        );
+        let FieldValue::Nodes(segments) = only_field(&name.fields, crate::ROUP_FIELD_SEGMENTS)
+        else {
+            panic!("the parts of a name must be nodes");
+        };
+        let identifiers = segments.iter().map(|segment| {
+            let FieldValue::String(name) = only_field(&segment.fields, crate::ROUP_FIELD_NAME)
+            else {
+                panic!("the identifier of a part must be a string");
+            };
+            name.as_str()
+        });
+        assert!(identifiers.eq(["ns", "x"]));
     }
 
     #[test]
