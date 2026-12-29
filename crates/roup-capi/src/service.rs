@@ -4859,19 +4859,15 @@ fn omp_locator_node(locator: &roup::ir::OmpLocator) -> NodeRecord {
                 value,
             )],
         ),
-        roup::ir::OmpLocator::Distributed { base, policy } => semantic_node(
+        roup::ir::OmpLocator::Distributed { base, policies } => semantic_node(
             crate::ROUP_NODE_FAMILY_OMP_LOCATOR,
             crate::ROUP_OMP_LOCATOR_DISTRIBUTED,
             vec![
                 ClauseField::string(crate::ROUP_FIELD_VALUE, "base", base),
-                ClauseField::u32(
-                    crate::ROUP_FIELD_KIND,
-                    "policy",
-                    match policy {
-                        roup::ir::OmpDistDataPolicy::Duplicate => {
-                            crate::ROUP_OMP_DIST_DATA_DUPLICATE
-                        }
-                    },
+                ClauseField::nodes(
+                    crate::ROUP_FIELD_ITEMS,
+                    "policies",
+                    policies.iter().map(omp_dist_data_policy_node).collect(),
                 ),
             ],
         ),
@@ -4901,6 +4897,25 @@ fn omp_locator_node(locator: &roup::ir::OmpLocator) -> NodeRecord {
             vec![ClauseField::string(crate::ROUP_FIELD_NAME, "name", name)],
         ),
     }
+}
+
+fn omp_dist_data_policy_node(policy: &roup::ir::OmpDistDataPolicy) -> NodeRecord {
+    let mut fields = Vec::new();
+    push_optional_string(
+        &mut fields,
+        crate::ROUP_FIELD_VALUE,
+        "size",
+        policy.size.as_ref(),
+    );
+    semantic_node(
+        crate::ROUP_NODE_FAMILY_OMP_DIST_DATA_POLICY,
+        match policy.kind {
+            roup::ir::OmpDistDataPolicyKind::Duplicate => crate::ROUP_OMP_DIST_DATA_DUPLICATE,
+            roup::ir::OmpDistDataPolicyKind::Block => crate::ROUP_OMP_DIST_DATA_BLOCK,
+            roup::ir::OmpDistDataPolicyKind::Cyclic => crate::ROUP_OMP_DIST_DATA_CYCLIC,
+        },
+        fields,
+    )
 }
 
 fn omp_array_shaping_subscript_node(subscript: &roup::ir::OmpArrayShapingSubscript) -> NodeRecord {

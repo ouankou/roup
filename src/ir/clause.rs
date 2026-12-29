@@ -1415,10 +1415,11 @@ pub enum OmpLocator {
     /// A host expression whose lvalue/glvalue category depends on type and
     /// symbol information unavailable to the standalone parser.
     PotentialLValue(Expression),
-    /// `a[0:n] dist_data(block)`: how the devices share the data, an extension.
+    /// `a[0:n][0:m] dist_data(block, duplicate)`: how the devices share each
+    /// dimension of the data, an extension.
     Distributed {
         base: Expression,
-        policy: OmpDistDataPolicy,
+        policies: Vec<OmpDistDataPolicy>,
     },
     /// OpenMP C/C++ array-shaping cast followed by zero or more locator
     /// subscripts, for example `(([n][m])ptr)[0:n][1]`.
@@ -1441,8 +1442,28 @@ pub enum OmpArrayShapingSubscript {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum OmpDistDataPolicy {
+pub enum OmpDistDataPolicyKind {
     Duplicate,
+    Block,
+    Cyclic,
+}
+
+/// `duplicate`, `block`, `block(size)`, `cyclic` or `cyclic(size)`
+#[derive(Debug, Clone, PartialEq)]
+pub struct OmpDistDataPolicy {
+    pub kind: OmpDistDataPolicyKind,
+    pub size: Option<Expression>,
+}
+
+impl OmpLocator {
+    /// Whether only the declarations of the program tell if it denotes storage
+    pub(crate) fn is_potential(&self) -> bool {
+        match self {
+            Self::PotentialLValue(_) => true,
+            Self::Distributed { base, .. } => can_be_lvalue(base.ast(), base.language()),
+            _ => false,
+        }
+    }
 }
 
 impl TryFrom<Expression> for OmpLocator {
@@ -1463,8 +1484,13 @@ impl fmt::Display for OmpLocator {
             Self::AllMemory => formatter.write_str("omp_all_memory"),
             Self::LValue(value) => value.fmt(formatter),
             Self::PotentialLValue(value) => value.fmt(formatter),
-            Self::Distributed { base, policy } => {
-                write!(formatter, "{base} dist_data({policy})")
+            Self::Distributed { base, policies } => {
+                write!(formatter, "{base} dist_data(")?;
+                for (index, policy) in policies.iter().enumerate() {
+                    let comma = if index == 0 { "" } else { ", " };
+                    write!(formatter, "{comma}{policy}")?;
+                }
+                formatter.write_str(")")
             }
             Self::ArrayShaping {
                 dimensions,
@@ -1513,8 +1539,14 @@ impl fmt::Display for OmpArrayShapingSubscript {
 
 impl fmt::Display for OmpDistDataPolicy {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Duplicate => formatter.write_str("duplicate"),
+        formatter.write_str(match self.kind {
+            OmpDistDataPolicyKind::Duplicate => "duplicate",
+            OmpDistDataPolicyKind::Block => "block",
+            OmpDistDataPolicyKind::Cyclic => "cyclic",
+        })?;
+        match &self.size {
+            Some(size) => write!(formatter, "({size})"),
+            None => Ok(()),
         }
     }
 }

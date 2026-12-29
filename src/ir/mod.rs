@@ -15,13 +15,13 @@ pub use clause::{
     FirstprivateModifier, GrainsizeModifier, LastprivateModifier, LinearModifier,
     LinearSourceSyntax, MapModifier, MapRefKind, MapType, MapTypeSpelling, MemoryOrder,
     MemscopeKind, NumTasksModifier, OmpAppendOperation, OmpApplyLoopKind, OmpApplyLoopModifier,
-    OmpArrayShapingSubscript, OmpCount, OmpDependence, OmpDistDataPolicy, OmpDoacrossIteration,
-    OmpDoacrossOffset, OmpDoacrossVectorItem, OmpForeignRuntimeIdentifier, OmpInductionModifier,
-    OmpInteropInitModifiers, OmpInteropType, OmpLocator, OmpMemorySpace, OmpParameterListItem,
-    OmpParameterRange, OmpPreferenceSelector, OmpPreferenceSpecification, OrderKind, OrderModifier,
-    OriginalSharing, ProcBind, ReductionModifier, RequireModifier, ScanClauseMode, ScheduleKind,
-    ScheduleModifier, SeverityKind, ThreadsetKind, UsesAllocatorBuiltin, UsesAllocatorKind,
-    UsesAllocatorSourceSyntax, UsesAllocatorSpec,
+    OmpArrayShapingSubscript, OmpCount, OmpDependence, OmpDistDataPolicy, OmpDistDataPolicyKind,
+    OmpDoacrossIteration, OmpDoacrossOffset, OmpDoacrossVectorItem, OmpForeignRuntimeIdentifier,
+    OmpInductionModifier, OmpInteropInitModifiers, OmpInteropType, OmpLocator, OmpMemorySpace,
+    OmpParameterListItem, OmpParameterRange, OmpPreferenceSelector, OmpPreferenceSpecification,
+    OrderKind, OrderModifier, OriginalSharing, ProcBind, ReductionModifier, RequireModifier,
+    ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
+    UsesAllocatorBuiltin, UsesAllocatorKind, UsesAllocatorSourceSyntax, UsesAllocatorSpec,
 };
 pub use error::{ClauseError, ConversionError, IntegerRange};
 pub use expression::{

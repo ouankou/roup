@@ -8,7 +8,8 @@ use crate::host::{BinaryOp, ExprKind, HostLanguage, ParseError, Subscript, Token
 use crate::ir::{
     ClauseData, ClauseError, DependIterator, DependType, DoacrossType, IntegerRange, LValue,
     MapModifier, MapRefKind, MapType, MapTypeSpelling, OmpArrayShapingSubscript, OmpDependence,
-    OmpDistDataPolicy, OmpDoacrossIteration, OmpDoacrossOffset, OmpDoacrossVectorItem, OmpLocator,
+    OmpDistDataPolicy, OmpDistDataPolicyKind, OmpDoacrossIteration, OmpDoacrossOffset,
+    OmpDoacrossVectorItem, OmpLocator,
 };
 use crate::keyword::Keyword;
 
@@ -360,18 +361,40 @@ impl Parser<'_> {
             return Ok(shaped);
         }
         let error = self.unexpected("lvalue");
-        let base = self.value()?;
-        if self.kind().keyword() == Some(Keyword::DistData) {
-            self.advance();
-            let policy = self.parenthesized(|parser| {
-                parser.choice(
-                    "`duplicate`",
-                    &[(Keyword::Duplicate, OmpDistDataPolicy::Duplicate)],
-                )
-            })?;
-            return Ok(OmpLocator::Distributed { base, policy });
-        }
-        OmpLocator::try_from(base).map_err(|_| error)
+        let value = self.value()?;
+        let has_policies = self.kind().keyword() == Some(Keyword::DistData);
+        let base = match OmpLocator::try_from(value).map_err(|_| error)? {
+            OmpLocator::LValue(base) if has_policies => base.into_expression(),
+            OmpLocator::PotentialLValue(base) if has_policies => base,
+            locator => return Ok(locator),
+        };
+        self.advance();
+        Ok(OmpLocator::Distributed {
+            base,
+            policies: self.parenthesized(|parser| parser.list(Self::policy))?,
+        })
+    }
+
+    /// `block`, `cyclic(2)` or `duplicate`, in C and C++ also in capitals
+    fn policy(&mut self) -> Result<OmpDistDataPolicy, ParseError> {
+        use OmpDistDataPolicyKind as Kind;
+
+        let kind = self.choice(
+            "`block`, `cyclic` or `duplicate`",
+            &[
+                (Keyword::Block, Kind::Block),
+                (Keyword::BlockUpper, Kind::Block),
+                (Keyword::Cyclic, Kind::Cyclic),
+                (Keyword::CyclicUpper, Kind::Cyclic),
+                (Keyword::Duplicate, Kind::Duplicate),
+                (Keyword::DuplicateUpper, Kind::Duplicate),
+            ],
+        )?;
+        let has_size = kind != Kind::Duplicate && self.at(&TokenKind::LeftParen);
+        let size = has_size
+            .then(|| self.parenthesized(|parser| parser.integer(IntegerRange::Positive)))
+            .transpose()?;
+        Ok(OmpDistDataPolicy { kind, size })
     }
 
     /// `([n][m])pointer` or, with subscripts, `(([n][m])pointer)[0:n][1]`
