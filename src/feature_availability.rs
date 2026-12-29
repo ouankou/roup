@@ -53,13 +53,7 @@ impl<V: DirectiveVersion> FeatureAvailability<V> {
         let Self::Standardized { introduced } = self else {
             return None;
         };
-        Some(
-            V::ALL
-                .iter()
-                .copied()
-                .filter(|version| *version >= introduced)
-                .collect(),
-        )
+        Some(VersionSet::since(introduced))
     }
 
     /// Explains why syntax is classified as nonstandard.
@@ -269,12 +263,7 @@ pub fn openmp_directive_spelling_availability(
 ) -> FeatureAvailability<OpenMpVersion> {
     use OpenMpVersion as V;
 
-    let Some(canonical) = openmp_directive_availability(directive.kind().as_str()) else {
-        return FeatureAvailability::Nonstandard {
-            reason: "directive has no standardized OpenMP availability entry",
-        };
-    };
-    let base = omp(canonical.introduced());
+    let base = omp(openmp_directive_availability(directive.kind()).introduced());
     let spelling = match directive.source_alias() {
         Some(OmpDirectiveSourceAlias::OpenMp60Underscore) => base.intersect(omp(V::V6_0)),
         Some(OmpDirectiveSourceAlias::FortranCompact) | None => base,
@@ -807,11 +796,7 @@ fn openmp_nested_directive_availability(
     directive: &OmpDirective,
     host_language: HostLanguage,
 ) -> FeatureAvailability<OpenMpVersion> {
-    let Some(availability) = openmp_directive_availability(directive.kind().as_str()) else {
-        return FeatureAvailability::Nonstandard {
-            reason: "nested directive has no standardized OpenMP availability entry",
-        };
-    };
+    let availability = openmp_directive_availability(directive.kind());
     if !availability.languages().supports(host_language) {
         return FeatureAvailability::Nonstandard {
             reason: "nested directive is not standardized for the configured host language",

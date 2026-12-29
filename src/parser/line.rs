@@ -6,10 +6,9 @@
 
 use std::borrow::Cow;
 
-use super::Dialect;
 use crate::host::{Lexer, ParseError, ParseErrorKind};
 use crate::source::{Locator, Piece};
-use crate::version::{HostLanguageProfile, SourceForm};
+use crate::version::{Dialect, HostLanguageProfile, SourceForm};
 
 /// A directive on a single line.
 #[derive(Debug)]
