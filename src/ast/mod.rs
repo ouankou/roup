@@ -6,7 +6,6 @@
 
 mod display;
 
-use std::convert::TryFrom;
 use std::fmt;
 
 use crate::host::{
@@ -14,8 +13,6 @@ use crate::host::{
 };
 use crate::ir::{ClauseData, ClauseItem, Expression, Identifier, Variable};
 use crate::keyword::{Keyword, Words};
-use crate::parser::ClauseName;
-use crate::parser::directive_kind::DirectiveName;
 use crate::source::Span;
 
 /// Re-export the typed OpenMP clause payload primitives from the semantic IR.
@@ -404,20 +401,6 @@ impl AccClause {
         if acc_payload_kind(&payload) != kind {
             return Err(AstInvariantError::new(
                 "OpenACC clause kind does not match its typed payload",
-            ));
-        }
-        if matches!(kind, AccClauseKind::DevicePtr | AccClauseKind::Present)
-            && matches!(
-                &payload,
-                AccClausePayload::ItemList { items, .. }
-                    if items.iter().any(|item| matches!(
-                        item,
-                        ClauseItem::FortranCommonBlock(_)
-                    ))
-            )
-        {
-            return Err(AstInvariantError::new(
-                "OpenACC deviceptr and present clauses do not accept common block names",
             ));
         }
         if !acc_payload_has_required_contents(&payload) {
@@ -1525,13 +1508,8 @@ pub struct AccCacheDirective {
 }
 
 impl AccCacheDirective {
-    pub(crate) fn new(readonly: bool, items: Vec<AccCacheItem>) -> Result<Self, AstInvariantError> {
-        if items.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC cache directive requires at least one cache item",
-            ));
-        }
-        Ok(Self { readonly, items })
+    pub(crate) const fn new(readonly: bool, items: Vec<AccCacheItem>) -> Self {
+        Self { readonly, items }
     }
 
     #[must_use]
@@ -1622,21 +1600,16 @@ pub struct AccWaitDirective {
 }
 
 impl AccWaitDirective {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         devnum: Option<Expression>,
         queues: Vec<Expression>,
         queues_keyword: bool,
-    ) -> Result<Self, AstInvariantError> {
-        if queues.is_empty() {
-            return Err(AstInvariantError::new(
-                "parenthesized OpenACC wait directive requires at least one queue",
-            ));
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             devnum,
             queues,
             queues_keyword,
-        })
+        }
     }
 
     #[must_use]
@@ -1703,17 +1676,29 @@ impl AccEndKind {
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {
+        self.directive().as_str()
+    }
+
+    pub(crate) fn from_words(words: &[Keyword]) -> Option<Self> {
+        let directive = AccDirectiveKind::from_words(words)?;
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|kind| kind.directive() == directive)
+    }
+
+    const fn directive(self) -> AccDirectiveKind {
         match self {
-            Self::Atomic => "atomic",
-            Self::Data => "data",
-            Self::HostData => "host_data",
-            Self::Kernels => "kernels",
-            Self::KernelsLoop => "kernels loop",
-            Self::Loop => "loop",
-            Self::Parallel => "parallel",
-            Self::ParallelLoop => "parallel loop",
-            Self::Serial => "serial",
-            Self::SerialLoop => "serial loop",
+            Self::Atomic => AccDirectiveKind::Atomic,
+            Self::Data => AccDirectiveKind::Data,
+            Self::HostData => AccDirectiveKind::HostData,
+            Self::Kernels => AccDirectiveKind::Kernels,
+            Self::KernelsLoop => AccDirectiveKind::KernelsLoop,
+            Self::Loop => AccDirectiveKind::Loop,
+            Self::Parallel => AccDirectiveKind::Parallel,
+            Self::ParallelLoop => AccDirectiveKind::ParallelLoop,
+            Self::Serial => AccDirectiveKind::Serial,
+            Self::SerialLoop => AccDirectiveKind::SerialLoop,
         }
     }
 }
@@ -1831,21 +1816,16 @@ pub struct AccCopyClause {
 }
 
 impl AccCopyClause {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         kind: AccCopyKind,
         modifiers: Vec<AccDataModifier>,
         variables: Vec<ClauseItem>,
-    ) -> Result<Self, AstInvariantError> {
-        if variables.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC copy clause requires at least one variable",
-            ));
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             kind,
             modifiers,
             variables,
-        })
+        }
     }
 
     #[must_use]
@@ -1873,21 +1853,16 @@ pub struct AccCreateClause {
 }
 
 impl AccCreateClause {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         kind: AccCreateKind,
         modifiers: Vec<AccDataModifier>,
         variables: Vec<ClauseItem>,
-    ) -> Result<Self, AstInvariantError> {
-        if variables.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC create clause requires at least one variable",
-            ));
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             kind,
             modifiers,
             variables,
-        })
+        }
     }
 
     #[must_use]
@@ -1914,16 +1889,8 @@ pub struct AccDataClause {
 }
 
 impl AccDataClause {
-    pub(crate) fn new(
-        kind: AccDataKind,
-        variables: Vec<ClauseItem>,
-    ) -> Result<Self, AstInvariantError> {
-        if variables.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC data clause requires at least one variable",
-            ));
-        }
-        Ok(Self { kind, variables })
+    pub(crate) const fn new(kind: AccDataKind, variables: Vec<ClauseItem>) -> Self {
+        Self { kind, variables }
     }
 
     #[must_use]
@@ -2067,26 +2034,16 @@ pub struct AccWaitClause {
 }
 
 impl AccWaitClause {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         devnum: Option<Expression>,
         queues: Vec<Expression>,
         queues_keyword: bool,
-    ) -> Result<Self, AstInvariantError> {
-        if devnum.is_some() && queues.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC wait devnum modifier requires at least one queue",
-            ));
-        }
-        if queues_keyword && queues.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC wait queues modifier requires at least one queue",
-            ));
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             devnum,
             queues,
             queues_keyword,
-        })
+        }
     }
 
     #[must_use]
@@ -2113,27 +2070,11 @@ pub struct AccReductionClause {
 }
 
 impl AccReductionClause {
-    pub(crate) fn new(
-        operator: AccReductionOperator,
-        variables: Vec<ClauseItem>,
-    ) -> Result<Self, AstInvariantError> {
-        if variables.is_empty() {
-            return Err(AstInvariantError::new(
-                "OpenACC reduction clause requires at least one variable",
-            ));
-        }
-        if variables
-            .iter()
-            .any(|item| matches!(item, ClauseItem::FortranCommonBlock(_)))
-        {
-            return Err(AstInvariantError::new(
-                "OpenACC reduction clauses do not accept common block names",
-            ));
-        }
-        Ok(Self {
+    pub(crate) const fn new(operator: AccReductionOperator, variables: Vec<ClauseItem>) -> Self {
+        Self {
             operator,
             variables,
-        })
+        }
     }
 
     #[must_use]
@@ -2232,6 +2173,15 @@ impl OmpDirectiveKind {
         parts.sort_unstable();
         parts.dedup();
         Keyword::split(name, &parts)
+    }
+}
+
+impl AccDirectiveKind {
+    pub(crate) fn from_words(words: &[Keyword]) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|kind| kind.words().as_slice() == words)
     }
 }
 
@@ -2564,19 +2514,22 @@ fn acc_payload_has_required_contents(payload: &AccClausePayload) -> bool {
         AccClausePayload::Tile(sizes) => !sizes.is_empty(),
         AccClausePayload::ItemList { items, .. } => !items.is_empty(),
         AccClausePayload::DeviceType(device_types) => !device_types.is_empty(),
+        AccClausePayload::Copy(copy) => !copy.variables().is_empty(),
+        AccClausePayload::Create(create) => !create.variables().is_empty(),
+        AccClausePayload::Data(data) => !data.variables().is_empty(),
+        AccClausePayload::Reduction(reduction) => !reduction.variables().is_empty(),
+        // Without an argument, `wait` waits for all queues.
+        AccClausePayload::Wait(wait) => {
+            !wait.queues().is_empty() || (wait.devnum().is_none() && !wait.has_queues_keyword())
+        }
         AccClausePayload::Bare { .. }
         | AccClausePayload::Expression { .. }
         | AccClausePayload::Bind(_)
         | AccClausePayload::Collapse(_)
         | AccClausePayload::Default(_)
-        | AccClausePayload::Copy(_)
-        | AccClausePayload::Create(_)
-        | AccClausePayload::Data(_)
         | AccClausePayload::Gang(_)
         | AccClausePayload::Worker(_)
-        | AccClausePayload::Vector(_)
-        | AccClausePayload::Wait(_)
-        | AccClausePayload::Reduction(_) => true,
+        | AccClausePayload::Vector(_) => true,
     }
 }
 
@@ -2776,36 +2729,6 @@ macro_rules! define_omp_directive_kind {
                 }
             }
         }
-
-        impl From<OmpDirectiveKind> for DirectiveName {
-            fn from(kind: OmpDirectiveKind) -> Self {
-                match kind {
-                    $( OmpDirectiveKind::$variant => DirectiveName::$variant, )+
-                }
-            }
-        }
-
-        impl TryFrom<DirectiveName> for OmpDirectiveKind {
-            type Error = DirectiveName;
-
-            fn try_from(value: DirectiveName) -> Result<Self, DirectiveName> {
-                match value {
-                    DirectiveName::BeginDeclareTargetUnderscore => {
-                        Ok(OmpDirectiveKind::BeginDeclareTarget)
-                    }
-                    DirectiveName::DeclareTargetUnderscore => Ok(OmpDirectiveKind::DeclareTarget),
-                    DirectiveName::EndDeclareTargetUnderscore => {
-                        Ok(OmpDirectiveKind::EndDeclareTarget)
-                    }
-                    DirectiveName::TargetDataUnderscore => Ok(OmpDirectiveKind::TargetData),
-                    DirectiveName::ParallelDoCompact => Ok(OmpDirectiveKind::ParallelDo),
-                    DirectiveName::EndDoCompact => Ok(OmpDirectiveKind::EndDo),
-                    DirectiveName::EndDoSimdCompact => Ok(OmpDirectiveKind::EndDoSimd),
-                    $( DirectiveName::$variant => Ok(OmpDirectiveKind::$variant), )+
-                    other => Err(other),
-                }
-            }
-        }
     };
 }
 
@@ -2836,25 +2759,6 @@ macro_rules! define_omp_clause_kind {
                 })
             }
         }
-
-        impl From<OmpClauseKind> for ClauseName {
-            fn from(kind: OmpClauseKind) -> Self {
-                match kind {
-                    $( OmpClauseKind::$variant => ClauseName::$variant, )+
-                }
-            }
-        }
-
-        impl TryFrom<ClauseName> for OmpClauseKind {
-            type Error = ClauseName;
-
-            fn try_from(value: ClauseName) -> Result<Self, ClauseName> {
-                match value {
-                    $( ClauseName::$variant => Ok(OmpClauseKind::$variant), )+
-                    other => Err(other),
-                }
-            }
-        }
     };
 }
 
@@ -2873,23 +2777,10 @@ macro_rules! define_acc_directive_kind {
                     $( AccDirectiveKind::$variant => $name, )+
                 }
             }
-        }
 
-        impl From<AccDirectiveKind> for DirectiveName {
-            fn from(kind: AccDirectiveKind) -> Self {
-                match kind {
-                    $( AccDirectiveKind::$variant => DirectiveName::$variant, )+
-                }
-            }
-        }
-
-        impl TryFrom<DirectiveName> for AccDirectiveKind {
-            type Error = DirectiveName;
-
-            fn try_from(value: DirectiveName) -> Result<Self, DirectiveName> {
-                match value {
-                    $( DirectiveName::$variant => Ok(AccDirectiveKind::$variant), )+
-                    other => Err(other),
+            const fn words(self) -> Words {
+                match self {
+                    $( AccDirectiveKind::$variant => const { Words::new($name) }, )+
                 }
             }
         }
@@ -2911,24 +2802,14 @@ macro_rules! define_acc_clause_kind {
                     $( AccClauseKind::$variant => $name, )+
                 }
             }
-        }
 
-        impl From<AccClauseKind> for ClauseName {
-            fn from(kind: AccClauseKind) -> Self {
-                match kind {
-                    $( AccClauseKind::$variant => ClauseName::$variant, )+
-                }
-            }
-        }
-
-        impl TryFrom<ClauseName> for AccClauseKind {
-            type Error = ClauseName;
-
-            fn try_from(value: ClauseName) -> Result<Self, ClauseName> {
-                match value {
-                    $( ClauseName::$variant => Ok(AccClauseKind::$variant), )+
-                    other => Err(other),
-                }
+            pub(crate) fn from_keyword(keyword: Keyword) -> Option<Self> {
+                Self::ALL.iter().copied().find(|kind| {
+                    let name = match kind {
+                        $( Self::$variant => const { Keyword::find($name) }, )+
+                    };
+                    name == Some(keyword)
+                })
             }
         }
     };
@@ -3344,20 +3225,26 @@ mod tests {
     use crate::host::HostLanguage;
 
     #[test]
-    fn omp_directive_conversion_round_trip() {
+    fn every_name_belongs_to_one_kind() {
         for kind in OmpDirectiveKind::ALL {
-            let dn: DirectiveName = (*kind).into();
-            let back = OmpDirectiveKind::try_from(dn.clone()).expect("should convert");
-            assert_eq!(*kind, back);
+            assert_eq!(
+                OmpDirectiveKind::from_words(kind.words().as_slice()),
+                Some(*kind)
+            );
         }
-    }
-
-    #[test]
-    fn acc_clause_conversion_round_trip() {
+        for kind in AccDirectiveKind::ALL {
+            assert_eq!(
+                AccDirectiveKind::from_words(kind.words().as_slice()),
+                Some(*kind)
+            );
+        }
+        for kind in AccEndKind::ALL {
+            let words = kind.directive().words();
+            assert_eq!(AccEndKind::from_words(words.as_slice()), Some(*kind));
+        }
         for kind in AccClauseKind::ALL {
-            let cn: ClauseName = (*kind).into();
-            let back = AccClauseKind::try_from(cn.clone()).expect("should convert");
-            assert_eq!(*kind, back);
+            let name = Keyword::from_text(kind.as_str()).unwrap();
+            assert_eq!(AccClauseKind::from_keyword(name), Some(*kind));
         }
     }
 
@@ -3432,29 +3319,16 @@ mod tests {
     }
 
     #[test]
-    fn openacc_payload_constructors_preserve_typed_data_modifiers() {
-        let item = ClauseItem::Identifier(Identifier::new("value").unwrap());
-        assert!(
-            AccCopyClause::new(
-                AccCopyKind::CopyIn,
-                vec![AccDataModifier::Zero],
-                vec![item.clone()],
-            )
-            .is_ok()
-        );
-        assert!(
-            AccCreateClause::new(
-                AccCreateKind::Create,
-                vec![AccDataModifier::Zero, AccDataModifier::Zero],
-                vec![item],
-            )
-            .is_ok()
-        );
-    }
-
-    #[test]
     fn openacc_payload_constructors_reject_unrepresentable_states() {
-        assert!(AccWaitClause::new(None, Vec::new(), true).is_err());
+        let devnum = Expression::parse("device", HostLanguage::C).unwrap();
+        for wait in [
+            AccWaitClause::new(None, Vec::new(), true),
+            AccWaitClause::new(Some(devnum), Vec::new(), false),
+        ] {
+            let payload = AccClausePayload::Wait(wait);
+            let span = Span::entire("wait");
+            assert!(AccClause::new(AccClauseKind::Wait, payload, None, span).is_err());
+        }
 
         assert!(
             AccClause::new(

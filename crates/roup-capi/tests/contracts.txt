@@ -8,9 +8,9 @@
           name: "a"
         node 18.2
           variable:
-            node 80.13 1:4-1:10
+            node 80.13 1:50-1:56
               base:
-                node 80.2 1:4-1:5
+                node 80.2 1:50-1:51
                   name:
                     node 90.1
                       segments:
@@ -24,7 +24,7 @@
                     node 85.1
                       semantics: 1
                       lower_bound:
-                        node 80.1 1:6-1:7
+                        node 80.1 1:52-1:53
                           literal:
                             node 81.3
                               base: 10
@@ -33,7 +33,7 @@
                               suffix:
                                 node 88.1
                       upper_or_length:
-                        node 80.2 1:8-1:9
+                        node 80.2 1:54-1:55
                           name:
                             node 90.1
                               segments:
@@ -66,7 +66,7 @@
     clause 5 1:27-1:35
       force: true
       count:
-        node 80.1 1:1-1:2
+        node 80.1 1:43-1:44
           literal:
             node 81.3
               base: 10
@@ -83,7 +83,7 @@
           value:
             node 13.2
               value:
-                node 80.1 1:1-1:2
+                node 80.1 1:51-1:52
                   literal:
                     node 81.3
                       base: 10
@@ -98,7 +98,7 @@
           value:
             node 13.2
               value:
-                node 80.1 1:1-1:2
+                node 80.1 1:59-1:60
                   literal:
                     node 81.3
                       base: 10
@@ -115,7 +115,7 @@
     clause 42 1:73-1:79
       modifier: 1
       value:
-        node 80.1 1:1-1:2
+        node 80.1 1:85-1:86
           literal:
             node 81.3
               base: 10
@@ -129,7 +129,7 @@
     clause 39 1:88-1:94
       modifier: 1
       value:
-        node 80.1 1:1-1:3
+        node 80.1 1:103-1:105
           literal:
             node 81.3
               base: 10
@@ -144,7 +144,7 @@
       sizes:
         node 13.2
           value:
-            node 80.1 1:1-1:2
+            node 80.1 1:112-1:113
               literal:
                 node 81.3
                   base: 10
@@ -180,7 +180,7 @@
   directive 20 1:13-1:17
     parameter 2
       device_num:
-        node 80.2 1:1-1:7
+        node 80.2 1:26-1:32
           name:
             node 90.1
               segments:
@@ -192,7 +192,7 @@
           host_profile: 23
           host_language: 1
       queues:
-        node 80.2 1:1-1:6
+        node 80.2 1:42-1:47
           name:
             node 90.1
               segments:
@@ -203,7 +203,7 @@
           canonical_spelling: "first"
           host_profile: 23
           host_language: 1
-        node 80.2 1:1-1:7
+        node 80.2 1:49-1:55
           name:
             node 90.1
               segments:
@@ -222,9 +222,9 @@
       items:
         node 15.1
           variable:
-            node 80.13 1:1-1:14
+            node 80.13 1:29-1:42
               base:
-                node 80.2 1:1-1:7
+                node 80.2 1:29-1:35
                   name:
                     node 90.1
                       segments:
@@ -235,7 +235,7 @@
               subscript:
                 node 84.1
                   index:
-                    node 80.2 1:8-1:13
+                    node 80.2 1:36-1:41
                       name:
                         node 90.1
                           segments:
@@ -248,9 +248,9 @@
               host_language: 1
         node 15.2
           variable:
-            node 80.13 1:16-1:25
+            node 80.13 1:44-1:53
               base:
-                node 80.2 1:16-1:20
+                node 80.2 1:44-1:48
                   name:
                     node 90.1
                       segments:
@@ -264,7 +264,7 @@
                     node 85.1
                       semantics: 1
                       lower_bound:
-                        node 80.1 1:21-1:22
+                        node 80.1 1:49-1:50
                           literal:
                             node 81.3
                               base: 10
@@ -273,7 +273,7 @@
                               suffix:
                                 node 88.1
                       upper_or_length:
-                        node 80.2 1:23-1:24
+                        node 80.2 1:51-1:52
                           name:
                             node 90.1
                               segments:
@@ -350,21 +350,21 @@ entry"
         node 18.1
           name: "b"
 #pragma acc parallel copy()
-  error 3002: clause conversion failed: OpenACC data clause requires a non-empty variable list
+  error 3002: expected expression, found `)`
 #pragma acc parallel typo_clause(value)
-  error 2001: parse failed: Failure(Error { input: "(value)", code: Fail })
+  error 3002: expected clause, found identifier
 #pragma acc parallel bind()
-  error 3002: clause conversion failed: OpenACC bind parentheses require a name or string literal
+  error 3002: expected name or string, found `)`
 #pragma acc cache(scalar)
-  error 2001: parse failed: OpenACC cache item must be an array element or contiguous subarray, not scalar `scalar`
+  error 2001: OpenACC cache item must be an array element or contiguous subarray
 #pragma acc cache(values[0:n:2])
-  error 3002: clause conversion failed: OpenACC cache item must not contain a stride or keyword subscript
+  error 2001: OpenACC cache item must not contain a stride or keyword subscript
 #pragma acc routine()
-  error 2001: parse failed: OpenACC routine parentheses require a routine name
+  error 2001: expected name of a routine, found `)`
 #pragma acc loop worker(first, second)
-  error 3002: clause conversion failed: OpenACC worker clause requires exactly one expression
+  error 3002: expected `)`, found `,`
 #pragma acc loop vector(length: first, second)
-  error 3002: clause conversion failed: OpenACC vector length modifier requires exactly one expression
+  error 3002: expected `)`, found `,`
 #pragma acc loop device_type(gpu, host)
   directive 11 1:13-1:17
     clause 17 1:18-1:29
@@ -373,7 +373,7 @@ entry"
           name: "gpu"
         node 28.1
 #pragma acc loop device_type(host, host)
-  error 3002: clause conversion failed: OpenACC device_type list must not contain duplicates
+  error 3002: OpenACC device_type list must not contain duplicates
 #pragma acc routine gang(4)
   error 3002: OpenACC clause Gang has a payload that is not standardized on routine
 #pragma acc routine gang(num: 4)
@@ -385,7 +385,7 @@ entry"
 #pragma acc routine vector(4)
   error 3002: OpenACC clause Vector has a payload that is not standardized on routine
 #pragma acc routine bind(a + b)
-  error 3002: clause conversion failed: OpenACC bind target must be one host-language name or string literal
+  error 3002: expected `)`, found `+`
 #pragma acc routine bind(u8"device_entry")
   directive 14 1:13-1:20
     clause 3 1:21-1:25
@@ -398,7 +398,7 @@ entry"
   directive 12 1:13-1:21
     clause 22 1:22-1:24
       value:
-        node 80.2 1:1-1:10
+        node 80.2 1:25-1:34
           name:
             node 90.1
               segments:
@@ -418,7 +418,7 @@ entry"
   directive 12 1:7-1:15
     clause 22 1:16-1:18
       value:
-        node 80.2 1:1-1:5
+        node 80.2 1:19-1:23
           name:
             node 90.1
               segments:
@@ -451,7 +451,7 @@ entry"
       kind:
         node 16.8
 !$acc end WAIT
-  error 2001: parse failed: OpenACC end directive cannot pair with: WAIT
+  error 2001: expected name of a directive with an end, found identifier
 #pragma omp declare variant(base:fast<int>) match(construct={parallel})
   error 2001: expected `)`, found `<`
 #pragma omp parallel private(value, array[0:length])

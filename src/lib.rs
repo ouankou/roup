@@ -15,13 +15,11 @@
 pub mod api;
 pub mod ast;
 pub mod availability;
-mod delimiter;
 pub mod diagnostic;
 pub mod feature_availability;
 pub mod host;
 pub mod ir;
 pub mod keyword;
-mod lexer;
 mod openmp_rules;
 mod parser;
 pub mod source;

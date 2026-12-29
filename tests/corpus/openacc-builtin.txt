@@ -14,23 +14,23 @@
 #pragma acc data copyin( readonly :m , n)
 #pragma acc data copyin( readonly :m , n , readonly)
 #pragma acc data copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data default(present)
 #pragma acc data device_type(x, y, z)
 #pragma acc data deviceptr(a, b, c)
@@ -40,19 +40,19 @@
 #pragma acc data present(a, b, c)
 #pragma acc data copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc data copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc data copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc data copyin( x, y, z) copyin( a, b, c)
 #pragma acc data copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc data copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc data copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc data copyout( x, y, z) copyout( a, b, c)
 #pragma acc data create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc data create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc data create( x, y, z) create( zero : a, b, c)
 #pragma acc data create( zero : x, y, z) create( a, b, c)
 #pragma acc data create( x, y, z) create( a, b, c)
@@ -62,17 +62,17 @@
 #pragma acc declare copyin( readonly :m , n)
 #pragma acc declare copyin( readonly :m , n , readonly)
 #pragma acc declare copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc declare copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc declare copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc declare copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc declare copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc declare copyin( x, y, z) copyin( a, b, c)
 #pragma acc declare copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc declare create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc declare present(a, b, c)
 #pragma acc declare deviceptr(a, b, c)
 #pragma acc declare device_resident(a, b, c)
@@ -82,18 +82,18 @@
 #pragma acc enter data copyin( x, y )
 #pragma acc enter data copyin( x, y, z) copyin( a, b, c)
 #pragma acc enter data create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc enter data create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc enter data create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc enter data create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc enter data if(5)
 #pragma acc enter data if(x==3)
 #pragma acc enter data create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc enter data create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc enter data create( x, y, z) create( zero : a, b, c)
 #pragma acc enter data create( zero : x, y, z) create( a, b, c)
 #pragma acc enter data create( x, y, z) create( a, b, c)
@@ -140,11 +140,11 @@
 #pragma acc host_data use_device(a, b, c) if(5) if_present
 #pragma acc host_data use_device(a, b, c) use_device(a, b, c, d) if(5) if_present if_present
 #pragma acc routine indirect
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc routine indirect(foo)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc routine indirect("foo")
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc init device_type(a, b, c)
 #pragma acc init if(5)
 #pragma acc init if(x==3)
@@ -156,7 +156,7 @@
 #pragma acc kernels copyin( readonly :m , n)
 #pragma acc kernels copyin( readonly :m , n , readonly)
 #pragma acc kernels copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels default(present)
 #pragma acc kernels deviceptr(a, b, c)
 #pragma acc kernels no_create(a, b, c)
@@ -165,21 +165,21 @@
 #pragma acc kernels vector_length(512)
 #pragma acc kernels wait(12, 23, 34)
 #pragma acc kernels copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels if(5)
 #pragma acc kernels if(x==3)
 #pragma acc kernels self(5)
@@ -187,19 +187,19 @@
 #pragma acc kernels device_type(x, y, z)
 #pragma acc kernels copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc kernels copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc kernels copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc kernels copyin( x, y, z) copyin( a, b, c)
 #pragma acc kernels copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc kernels copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc kernels copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc kernels copyout( x, y, z) copyout( a, b, c)
 #pragma acc kernels create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc kernels create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels create( x, y, z) create( zero : a, b, c)
 #pragma acc kernels create( zero : x, y, z) create( a, b, c)
 #pragma acc kernels create( x, y, z) create( a, b, c)
@@ -225,7 +225,7 @@
 #pragma acc kernels loop copyin( readonly :m , n)
 #pragma acc kernels loop copyin( readonly :m , n , readonly)
 #pragma acc kernels loop copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop default(present)
 #pragma acc kernels loop deviceptr(a, b, c)
 #pragma acc kernels loop no_create(a, b, c)
@@ -234,21 +234,21 @@
 #pragma acc kernels loop vector_length(512)
 #pragma acc kernels loop wait(12, 23, 34)
 #pragma acc kernels loop copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop if(5)
 #pragma acc kernels loop if(x==3)
 #pragma acc kernels loop self(5)
@@ -256,19 +256,19 @@
 #pragma acc kernels loop device_type(x, y, z)
 #pragma acc kernels loop copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc kernels loop copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc kernels loop copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc kernels loop copyin( x, y, z) copyin( a, b, c)
 #pragma acc kernels loop copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc kernels loop copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc kernels loop copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc kernels loop copyout( x, y, z) copyout( a, b, c)
 #pragma acc kernels loop create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc kernels loop create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop create( x, y, z) create( zero : a, b, c)
 #pragma acc kernels loop create( zero : x, y, z) create( a, b, c)
 #pragma acc kernels loop create( x, y, z) create( a, b, c)
@@ -337,16 +337,16 @@
 #pragma acc kernels loop reduction( max : x, y, max)
 #pragma acc kernels loop reduction( max : max, y, z)
 #pragma acc kernels loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop reduction( min : x, y, z)
 #pragma acc kernels loop reduction( min : x, y, min)
 #pragma acc kernels loop reduction( min : min, y, z)
 #pragma acc kernels loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc kernels loop reduction( & : x[5], y, z)
 #pragma acc kernels loop reduction( | : x, y, z)
 #pragma acc kernels loop reduction( ^ : x, y, z)
@@ -408,16 +408,16 @@
 #pragma acc loop reduction( max : x, y, max)
 #pragma acc loop reduction( max : max, y, z)
 #pragma acc loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc loop reduction( min : x, y, z)
 #pragma acc loop reduction( min : x, y, min)
 #pragma acc loop reduction( min : min, y, z)
 #pragma acc loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc loop reduction( & : x[5], y, z)
 #pragma acc loop reduction( | : x, y, z)
 #pragma acc loop reduction( ^ : x, y, z)
@@ -433,7 +433,7 @@
 #pragma acc parallel copyin( readonly :m , n)
 #pragma acc parallel copyin( readonly :m , n , readonly)
 #pragma acc parallel copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel default(present)
 #pragma acc parallel deviceptr(a, b, c)
 #pragma acc parallel firstprivate(a, b, c)
@@ -444,21 +444,21 @@
 #pragma acc parallel wait(12, 23, 34)
 #pragma acc parallel wait(devnum: 2: queues: 7, 9)
 #pragma acc parallel copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel if(5)
 #pragma acc parallel if(x==3)
 #pragma acc parallel self(5)
@@ -470,16 +470,16 @@
 #pragma acc parallel reduction( max : x, y, max)
 #pragma acc parallel reduction( max : max, y, z)
 #pragma acc parallel reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel reduction( min : x, y, z)
 #pragma acc parallel reduction( min : x, y, min)
 #pragma acc parallel reduction( min : min, y, z)
 #pragma acc parallel reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel reduction( & : x[5], y, z)
 #pragma acc parallel reduction( | : x, y, z)
 #pragma acc parallel reduction( ^ : x, y, z)
@@ -487,19 +487,19 @@
 #pragma acc parallel reduction( || : x, y, z)
 #pragma acc parallel copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc parallel copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc parallel copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc parallel copyin( x, y, z) copyin( a, b, c)
 #pragma acc parallel copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc parallel copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc parallel copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc parallel copyout( x, y, z) copyout( a, b, c)
 #pragma acc parallel create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc parallel create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel create( x, y, z) create( zero : a, b, c)
 #pragma acc parallel create( zero : x, y, z) create( a, b, c)
 #pragma acc parallel create( x, y, z) create( a, b, c)
@@ -538,7 +538,7 @@
 #pragma acc parallel loop copyin( readonly :m , n)
 #pragma acc parallel loop copyin( readonly :m , n , readonly)
 #pragma acc parallel loop copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop default(present)
 #pragma acc parallel loop deviceptr(a, b, c)
 #pragma acc parallel loop firstprivate(a, b, c)
@@ -548,21 +548,21 @@
 #pragma acc parallel loop vector_length(512)
 #pragma acc parallel loop wait(12, 23, 34)
 #pragma acc parallel loop copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop if(5)
 #pragma acc parallel loop if(x==3)
 #pragma acc parallel loop self(5)
@@ -574,16 +574,16 @@
 #pragma acc parallel loop reduction( max : x, y, max)
 #pragma acc parallel loop reduction( max : max, y, z)
 #pragma acc parallel loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop reduction( min : x, y, z)
 #pragma acc parallel loop reduction( min : x, y, min)
 #pragma acc parallel loop reduction( min : min, y, z)
 #pragma acc parallel loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop reduction( & : x[5], y, z)
 #pragma acc parallel loop reduction( | : x, y, z)
 #pragma acc parallel loop reduction( ^ : x, y, z)
@@ -591,19 +591,19 @@
 #pragma acc parallel loop reduction( || : x, y, z)
 #pragma acc parallel loop copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc parallel loop copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc parallel loop copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc parallel loop copyin( x, y, z) copyin( a, b, c)
 #pragma acc parallel loop copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc parallel loop copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc parallel loop copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc parallel loop copyout( x, y, z) copyout( a, b, c)
 #pragma acc parallel loop create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc parallel loop create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel loop create( x, y, z) create( zero : a, b, c)
 #pragma acc parallel loop create( zero : x, y, z) create( a, b, c)
 #pragma acc parallel loop create( x, y, z) create( a, b, c)
@@ -689,7 +689,7 @@
 #pragma acc serial copyin( readonly :m , n)
 #pragma acc serial copyin( readonly :m , n , readonly)
 #pragma acc serial copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial default(present)
 #pragma acc serial deviceptr(a, b, c)
 #pragma acc serial firstprivate(a, b, c)
@@ -697,21 +697,21 @@
 #pragma acc serial present(a, b, c)
 #pragma acc serial wait(12, 23, 34)
 #pragma acc serial copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial if(5)
 #pragma acc serial if(x==3)
 #pragma acc serial self(5)
@@ -723,16 +723,16 @@
 #pragma acc serial reduction( max : x, y, max)
 #pragma acc serial reduction( max : max, y, z)
 #pragma acc serial reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial reduction( min : x, y, z)
 #pragma acc serial reduction( min : x, y, min)
 #pragma acc serial reduction( min : min, y, z)
 #pragma acc serial reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial reduction( & : x[5], y, z)
 #pragma acc serial reduction( | : x, y, z)
 #pragma acc serial reduction( ^ : x, y, z)
@@ -740,19 +740,19 @@
 #pragma acc serial reduction( || : x, y, z)
 #pragma acc serial copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc serial copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc serial copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc serial copyin( x, y, z) copyin( a, b, c)
 #pragma acc serial copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc serial copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc serial copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc serial copyout( x, y, z) copyout( a, b, c)
 #pragma acc serial create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc serial create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial create( x, y, z) create( zero : a, b, c)
 #pragma acc serial create( zero : x, y, z) create( a, b, c)
 #pragma acc serial create( x, y, z) create( a, b, c)
@@ -780,7 +780,7 @@
 #pragma acc serial loop copyin( readonly :m , n)
 #pragma acc serial loop copyin( readonly :m , n , readonly)
 #pragma acc serial loop copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop default(present)
 #pragma acc serial loop deviceptr(a, b, c)
 #pragma acc serial loop firstprivate(a, b, c)
@@ -788,21 +788,21 @@
 #pragma acc serial loop present(a, b, c)
 #pragma acc serial loop wait(12, 23, 34)
 #pragma acc serial loop copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop if(5)
 #pragma acc serial loop if(x==3)
 #pragma acc serial loop self(5)
@@ -814,16 +814,16 @@
 #pragma acc serial loop reduction( max : x, y, max)
 #pragma acc serial loop reduction( max : max, y, z)
 #pragma acc serial loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop reduction( min : x, y, z)
 #pragma acc serial loop reduction( min : x, y, min)
 #pragma acc serial loop reduction( min : min, y, z)
 #pragma acc serial loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop reduction( & : x[5], y, z)
 #pragma acc serial loop reduction( | : x, y, z)
 #pragma acc serial loop reduction( ^ : x, y, z)
@@ -831,19 +831,19 @@
 #pragma acc serial loop reduction( || : x, y, z)
 #pragma acc serial loop copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 #pragma acc serial loop copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop copyin( x, y, z) copyin( readonly : a, b, c)
 #pragma acc serial loop copyin( readonly : x, y, z) copyin( a, b, c)
 #pragma acc serial loop copyin( x, y, z) copyin( a, b, c)
 #pragma acc serial loop copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 #pragma acc serial loop copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop copyout( x, y, z) copyout( zero : a, b, c)
 #pragma acc serial loop copyout( zero : x, y, z) copyout( a, b, c)
 #pragma acc serial loop copyout( x, y, z) copyout( a, b, c)
 #pragma acc serial loop create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 #pragma acc serial loop create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc serial loop create( x, y, z) create( zero : a, b, c)
 #pragma acc serial loop create( zero : x, y, z) create( a, b, c)
 #pragma acc serial loop create( x, y, z) create( a, b, c)
@@ -977,23 +977,23 @@
 !$acc data copyin( readonly :m , n)
 !$acc data copyin( readonly :m , n , readonly)
 !$acc data copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data default(present)
 !$acc data device_type(x, y, z)
 !$acc data deviceptr(a, b, c)
@@ -1003,19 +1003,19 @@
 !$acc data present(a, b, c)
 !$acc data copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc data copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc data copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc data copyin( x, y, z) copyin( a, b, c)
 !$acc data copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc data copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data copyout( x, y, z) copyout( zero : a, b, c)
 !$acc data copyout( zero : x, y, z) copyout( a, b, c)
 !$acc data copyout( x, y, z) copyout( a, b, c)
 !$acc data create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc data create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc data create( x, y, z) create( zero : a, b, c)
 !$acc data create( zero : x, y, z) create( a, b, c)
 !$acc data create( x, y, z) create( a, b, c)
@@ -1026,17 +1026,17 @@
 !$acc declare copyin( readonly :m , n)
 !$acc declare copyin( readonly :m , n , readonly)
 !$acc declare copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc declare copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc declare copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc declare copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc declare copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc declare copyin( x, y, z) copyin( a, b, c)
 !$acc declare copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc declare create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc declare present(a, b, c)
 !$acc declare deviceptr(a, b, c)
 !$acc declare device_resident(a, b, c)
@@ -1046,18 +1046,18 @@
 !$acc enter data copyin( x, y )
 !$acc enter data copyin( x, y, z) copyin( a, b, c)
 !$acc enter data create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc enter data create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc enter data create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc enter data create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc enter data if(5)
 !$acc enter data if(x==3)
 !$acc enter data create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc enter data create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc enter data create( x, y, z) create( zero : a, b, c)
 !$acc enter data create( zero : x, y, z) create( a, b, c)
 !$acc enter data create( x, y, z) create( a, b, c)
@@ -1109,11 +1109,11 @@
 !$acc kernels attach(a, b, c)
 !$acc kernels copy(a, b, c)
 !$acc kernels copyin( x[0 : N], y[0:M] )
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels copyin( readonly :m , n)
 !$acc kernels copyin( readonly :m , n , readonly)
 !$acc kernels copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels default(present)
 !$acc kernels deviceptr(a, b, c)
 !$acc kernels no_create(a, b, c)
@@ -1122,21 +1122,21 @@
 !$acc kernels vector_length(512)
 !$acc kernels wait(12, 23, 34)
 !$acc kernels copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels if(5)
 !$acc kernels if(x==3)
 !$acc kernels self(5)
@@ -1144,19 +1144,19 @@
 !$acc kernels device_type(x, y, z)
 !$acc kernels copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc kernels copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc kernels copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc kernels copyin( x, y, z) copyin( a, b, c)
 !$acc kernels copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc kernels copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels copyout( x, y, z) copyout( zero : a, b, c)
 !$acc kernels copyout( zero : x, y, z) copyout( a, b, c)
 !$acc kernels copyout( x, y, z) copyout( a, b, c)
 !$acc kernels create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc kernels create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels create( x, y, z) create( zero : a, b, c)
 !$acc kernels create( zero : x, y, z) create( a, b, c)
 !$acc kernels create( x, y, z) create( a, b, c)
@@ -1180,11 +1180,11 @@
 !$acc kernels loop attach(a, b, c)
 !$acc kernels loop copy(a, b, c)
 !$acc kernels loop copyin( x[0 : N], y[0:M] )
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop copyin( readonly :m , n)
 !$acc kernels loop copyin( readonly :m , n , readonly)
 !$acc kernels loop copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop default(present)
 !$acc kernels loop deviceptr(a, b, c)
 !$acc kernels loop no_create(a, b, c)
@@ -1193,21 +1193,21 @@
 !$acc kernels loop vector_length(512)
 !$acc kernels loop wait(12, 23, 34)
 !$acc kernels loop copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop if(5)
 !$acc kernels loop if(x==3)
 !$acc kernels loop self(5)
@@ -1215,19 +1215,19 @@
 !$acc kernels loop device_type(x, y, z)
 !$acc kernels loop copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc kernels loop copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc kernels loop copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc kernels loop copyin( x, y, z) copyin( a, b, c)
 !$acc kernels loop copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc kernels loop copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop copyout( x, y, z) copyout( zero : a, b, c)
 !$acc kernels loop copyout( zero : x, y, z) copyout( a, b, c)
 !$acc kernels loop copyout( x, y, z) copyout( a, b, c)
 !$acc kernels loop create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc kernels loop create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop create( x, y, z) create( zero : a, b, c)
 !$acc kernels loop create( zero : x, y, z) create( a, b, c)
 !$acc kernels loop create( x, y, z) create( a, b, c)
@@ -1287,11 +1287,11 @@
 !$acc kernels loop reduction( max : x, y, z) reduction( min : a, b, c)
 !$acc kernels loop reduction( min : x, y, z) reduction( min : a, b, c)
 !$acc kernels loop reduction( min : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc kernels loop reduction( || : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc kernels loop reduction( && : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc kernels loop reduction( max : x, y, max) reduction( max : x, y, min)
 !$acc kernels loop reduction( +: x, y, z)
 !$acc kernels loop reduction( * : x, y, z)
@@ -1299,24 +1299,24 @@
 !$acc kernels loop reduction( max : x, y, max)
 !$acc kernels loop reduction( max : max, y, z)
 !$acc kernels loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop reduction( min : x, y, z)
 !$acc kernels loop reduction( min : x, y, min)
 !$acc kernels loop reduction( min : min, y, z)
 !$acc kernels loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc kernels loop reduction( & : x[5], y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc kernels loop reduction( | : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc kernels loop reduction( ^ : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc kernels loop reduction( && : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc end kernels loop
 !$acc loop
 !$acc loop private(a, b, c)
@@ -1359,11 +1359,11 @@
 !$acc loop reduction( max : x, y, z) reduction( min : a, b, c)
 !$acc loop reduction( min : x, y, z) reduction( min : a, b, c)
 !$acc loop reduction( min : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc loop reduction( || : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc loop reduction( && : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc loop reduction( max : x, y, max) reduction( max : x, y, min)
 !$acc loop device_type(x, y, z)
 !$acc loop reduction( +: x, y, z)
@@ -1372,34 +1372,34 @@
 !$acc loop reduction( max : x, y, max)
 !$acc loop reduction( max : max, y, z)
 !$acc loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc loop reduction( min : x, y, z)
 !$acc loop reduction( min : x, y, min)
 !$acc loop reduction( min : min, y, z)
 !$acc loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc loop reduction( & : x[5], y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc loop reduction( | : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc loop reduction( ^ : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc loop reduction( && : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel private(a, b, c) num_gangs(6)
 !$acc parallel async(5)
 !$acc parallel attach(a, b, c)
 !$acc parallel copy(a, b, c)
 !$acc parallel copyin( x[0 : N], y[0:M] )
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel copyin( readonly :m , n)
 !$acc parallel copyin( readonly :m , n , readonly)
 !$acc parallel copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel default(present)
 !$acc parallel deviceptr(a, b, c)
 !$acc parallel firstprivate(a, b, c)
@@ -1410,21 +1410,21 @@
 !$acc parallel wait(12, 23, 34)
 !$acc parallel wait(devnum: 2: queues: 7, 9)
 !$acc parallel copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel if(5)
 !$acc parallel if(x==3)
 !$acc parallel self(5)
@@ -1436,41 +1436,41 @@
 !$acc parallel reduction( max : x, y, max)
 !$acc parallel reduction( max : max, y, z)
 !$acc parallel reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel reduction( min : x, y, z)
 !$acc parallel reduction( min : x, y, min)
 !$acc parallel reduction( min : min, y, z)
 !$acc parallel reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel reduction( & : x[5], y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( | : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( ^ : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( && : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( || : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc parallel copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc parallel copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc parallel copyin( x, y, z) copyin( a, b, c)
 !$acc parallel copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc parallel copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel copyout( x, y, z) copyout( zero : a, b, c)
 !$acc parallel copyout( zero : x, y, z) copyout( a, b, c)
 !$acc parallel copyout( x, y, z) copyout( a, b, c)
 !$acc parallel create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc parallel create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel create( x, y, z) create( zero : a, b, c)
 !$acc parallel create( zero : x, y, z) create( a, b, c)
 !$acc parallel create( x, y, z) create( a, b, c)
@@ -1479,11 +1479,11 @@
 !$acc parallel reduction( max : x, y, z) reduction( min : a, b, c)
 !$acc parallel reduction( min : x, y, z) reduction( min : a, b, c)
 !$acc parallel reduction( min : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( || : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( && : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel reduction( max : x, y, max) reduction( max : x, y, min)
 !$acc parallel copyin( readonly : x, y, z) copyout( zero : x, y, z) create( zero : x, y, z) reduction( + : x, y, z)
 !$acc parallel async( expression1) async( expression2) async( expression3)
@@ -1510,11 +1510,11 @@
 !$acc parallel loop attach(a, b, c)
 !$acc parallel loop copy(a, b, c)
 !$acc parallel loop copyin( x[0 : N], y[0:M] )
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop copyin( readonly :m , n)
 !$acc parallel loop copyin( readonly :m , n , readonly)
 !$acc parallel loop copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop default(present)
 !$acc parallel loop deviceptr(a, b, c)
 !$acc parallel loop firstprivate(a, b, c)
@@ -1524,21 +1524,21 @@
 !$acc parallel loop vector_length(512)
 !$acc parallel loop wait(12, 23, 34)
 !$acc parallel loop copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop if(5)
 !$acc parallel loop if(x==3)
 !$acc parallel loop self(5)
@@ -1550,41 +1550,41 @@
 !$acc parallel loop reduction( max : x, y, max)
 !$acc parallel loop reduction( max : max, y, z)
 !$acc parallel loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop reduction( min : x, y, z)
 !$acc parallel loop reduction( min : x, y, min)
 !$acc parallel loop reduction( min : min, y, z)
 !$acc parallel loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop reduction( & : x[5], y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( | : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( ^ : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( && : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( || : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc parallel loop copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc parallel loop copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc parallel loop copyin( x, y, z) copyin( a, b, c)
 !$acc parallel loop copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc parallel loop copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop copyout( x, y, z) copyout( zero : a, b, c)
 !$acc parallel loop copyout( zero : x, y, z) copyout( a, b, c)
 !$acc parallel loop copyout( x, y, z) copyout( a, b, c)
 !$acc parallel loop create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc parallel loop create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc parallel loop create( x, y, z) create( zero : a, b, c)
 !$acc parallel loop create( zero : x, y, z) create( a, b, c)
 !$acc parallel loop create( x, y, z) create( a, b, c)
@@ -1593,11 +1593,11 @@
 !$acc parallel loop reduction( max : x, y, z) reduction( min : a, b, c)
 !$acc parallel loop reduction( min : x, y, z) reduction( min : a, b, c)
 !$acc parallel loop reduction( min : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( || : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( && : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc parallel loop reduction( max : x, y, max) reduction( max : x, y, min)
 !$acc parallel loop copyin( readonly : x, y, z) copyout( zero : x, y, z) create( zero : x, y, z) reduction( + : x, y, z)
 !$acc parallel loop async( expression1) async( expression2) async( expression3)
@@ -1671,11 +1671,11 @@
 !$acc serial attach(a, b, c)
 !$acc serial copy(a, b, c)
 !$acc serial copyin( x[0 : N], y[0:M] )
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial copyin( readonly :m , n)
 !$acc serial copyin( readonly :m , n , readonly)
 !$acc serial copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial default(present)
 !$acc serial deviceptr(a, b, c)
 !$acc serial firstprivate(a, b, c)
@@ -1683,21 +1683,21 @@
 !$acc serial present(a, b, c)
 !$acc serial wait(12, 23, 34)
 !$acc serial copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial if(5)
 !$acc serial if(x==3)
 !$acc serial self(5)
@@ -1709,41 +1709,41 @@
 !$acc serial reduction( max : x, y, max)
 !$acc serial reduction( max : max, y, z)
 !$acc serial reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial reduction( min : x, y, z)
 !$acc serial reduction( min : x, y, min)
 !$acc serial reduction( min : min, y, z)
 !$acc serial reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial reduction( & : x[5], y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( | : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( ^ : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( && : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( || : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc serial copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc serial copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc serial copyin( x, y, z) copyin( a, b, c)
 !$acc serial copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc serial copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial copyout( x, y, z) copyout( zero : a, b, c)
 !$acc serial copyout( zero : x, y, z) copyout( a, b, c)
 !$acc serial copyout( x, y, z) copyout( a, b, c)
 !$acc serial create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc serial create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial create( x, y, z) create( zero : a, b, c)
 !$acc serial create( zero : x, y, z) create( a, b, c)
 !$acc serial create( x, y, z) create( a, b, c)
@@ -1752,11 +1752,11 @@
 !$acc serial reduction( max : x, y, z) reduction( min : a, b, c)
 !$acc serial reduction( min : x, y, z) reduction( min : a, b, c)
 !$acc serial reduction( min : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( || : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( && : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial reduction( max : x, y, max) reduction( max : x, y, min)
 !$acc serial copyin( readonly : x, y, z) copyout( zero : x, y, z) create( zero : x, y, z) reduction( + : x, y, z)
 !$acc serial async( expression1) async( expression2) async( expression3)
@@ -1772,11 +1772,11 @@
 !$acc serial loop attach(a, b, c)
 !$acc serial loop copy(a, b, c)
 !$acc serial loop copyin( x[0 : N], y[0:M] )
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop copyin( readonly :m , n)
 !$acc serial loop copyin( readonly :m , n , readonly)
 !$acc serial loop copyin( readonly : readonly::m , n , readonly)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop default(present)
 !$acc serial loop deviceptr(a, b, c)
 !$acc serial loop firstprivate(a, b, c)
@@ -1784,21 +1784,21 @@
 !$acc serial loop present(a, b, c)
 !$acc serial loop wait(12, 23, 34)
 !$acc serial loop copyout(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop copyout(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop copyout(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop copyout(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop create(12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop create(zero: 12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop create(zero: 12, 23, 34, zero)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop create(zero: zero::12, 23, 34)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop if(5)
 !$acc serial loop if(x==3)
 !$acc serial loop self(5)
@@ -1810,41 +1810,41 @@
 !$acc serial loop reduction( max : x, y, max)
 !$acc serial loop reduction( max : max, y, z)
 !$acc serial loop reduction( max : max::x, y, max)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop reduction( max : max::x, max, max::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop reduction( min : x, y, z)
 !$acc serial loop reduction( min : x, y, min)
 !$acc serial loop reduction( min : min, y, z)
 !$acc serial loop reduction( min : min::x, y, min)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop reduction( min : min::x, min, min::y)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop reduction( & : x[5], y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( | : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( ^ : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( && : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( || : x, y, z)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop copyin( readonly : x, y, z) copyin( readonly : x, y, a) copyin( readonly : a, b, c)
 !$acc serial loop copyin( readonly : x, y, z) copyin( readonly : a, b, c) copyin( readonly : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop copyin( x, y, z) copyin( readonly : a, b, c)
 !$acc serial loop copyin( readonly : x, y, z) copyin( a, b, c)
 !$acc serial loop copyin( x, y, z) copyin( a, b, c)
 !$acc serial loop copyout( zero : x, y, z) copyout( zero : x, y, a) copyout( zero : a, b, c)
 !$acc serial loop copyout( zero : x, y, z) copyout( zero : a, b, c) copyout( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop copyout( x, y, z) copyout( zero : a, b, c)
 !$acc serial loop copyout( zero : x, y, z) copyout( a, b, c)
 !$acc serial loop copyout( x, y, z) copyout( a, b, c)
 !$acc serial loop create( zero : x, y, z) create( zero : x, y, a) create( zero : a, b, c)
 !$acc serial loop create( zero : x, y, z) create( zero : a, b, c) create( zero : 1, 2, 3)
-  ! UnexpectedToken
+  ! InvalidClause
 !$acc serial loop create( x, y, z) create( zero : a, b, c)
 !$acc serial loop create( zero : x, y, z) create( a, b, c)
 !$acc serial loop create( x, y, z) create( a, b, c)
@@ -1853,11 +1853,11 @@
 !$acc serial loop reduction( max : x, y, z) reduction( min : a, b, c)
 !$acc serial loop reduction( min : x, y, z) reduction( min : a, b, c)
 !$acc serial loop reduction( min : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( || : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( && : x, y, z) reduction( && : a, b, c)
-  ! InvalidClause
+  ! UnexpectedToken
 !$acc serial loop reduction( max : x, y, max) reduction( max : x, y, min)
 !$acc serial loop copyin( readonly : x, y, z) copyout( zero : x, y, z) create( zero : x, y, z) reduction( + : x, y, z)
 !$acc serial loop async( expression1) async( expression2) async( expression3)

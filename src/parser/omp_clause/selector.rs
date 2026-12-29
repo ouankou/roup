@@ -1,6 +1,6 @@
 //! The clauses that hold directives, and context selectors
 
-use super::super::clauses::Commas;
+use super::super::shared::{Commas, broken_rule};
 use super::{ParseError, Parser};
 use crate::ast::{
     OmpClauseKind, OmpDirective, OmpDirectiveKind, OmpSelector, OmpSelectorConstruct,
@@ -9,7 +9,7 @@ use crate::ast::{
     OmpSelectorNameListKind, OmpSelectorNameListTrait, OmpSelectorRequirement,
     OmpSelectorTraitSpelling, OmpSelectorTraitValue,
 };
-use crate::host::{ParseErrorKind, TokenKind, Word};
+use crate::host::{TokenKind, Word};
 use crate::ir::{
     ClauseData, ClauseError, Expression, OmpApplyLoopKind, OmpApplyLoopModifier, RequireModifier,
 };
@@ -316,17 +316,13 @@ impl Parser<'_> {
         } else {
             Vec::new()
         };
-        OmpDirective::new(kind, None, clauses, alias, span).map_err(|error| ParseError {
-            span,
-            kind: ParseErrorKind::InvalidDirective(error.message()),
-        })
+        OmpDirective::new(kind, None, clauses, alias, span)
+            .map_err(|error| broken_rule(span, error))
     }
 
     /// `score(value) :`
     fn score(&mut self) -> Result<Option<Expression>, ParseError> {
-        if self.kind().keyword() != Some(Keyword::Score)
-            || *self.next_kind() != TokenKind::LeftParen
-        {
+        if !self.at_call_of(Keyword::Score) {
             return Ok(None);
         }
         self.advance();

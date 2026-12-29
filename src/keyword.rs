@@ -600,6 +600,11 @@ impl Keyword {
         })
     }
 
+    /// The word that a text says in whatever case
+    pub(crate) fn from_text_of_any_case(text: &str) -> Option<Self> {
+        Self::from_text(&text.to_ascii_lowercase())
+    }
+
     /// Does the same as [`Self::from_text`] at compile time.
     pub(crate) const fn find(text: &str) -> Option<Self> {
         Self::find_bytes(text.as_bytes(), 0, text.len())

@@ -21,7 +21,7 @@ impl Parser<'_> {
             kind,
             modifiers,
             operator,
-            items: self.variable_list()?,
+            items: self.variables()?,
         })
     }
 
@@ -86,7 +86,7 @@ impl Parser<'_> {
             modifier,
             step: step.ok_or(missing)?,
             identifier,
-            items: self.variable_list()?,
+            items: self.variables()?,
         })
     }
 }

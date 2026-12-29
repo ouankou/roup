@@ -13,12 +13,13 @@ use crate::ir::{
     DeviceType, Expression, ExtendedAtomicKind, FirstprivateModifier, GrainsizeModifier,
     Identifier, IntegerRange, LastprivateModifier, LinearModifier, LinearSourceSyntax, MemoryOrder,
     MemscopeKind, NumTasksModifier, OmpCount, OrderKind, OrderModifier, ProcBind, RequireModifier,
-    ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind, Variable,
+    ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
 };
 use crate::keyword::Keyword;
 use crate::openmp_rules;
 
 use self::construct::named_construct;
+use super::shared::{KnownInteger, broken_rule, known_integer};
 
 mod allocator;
 mod construct;
@@ -96,10 +97,8 @@ impl Parser<'_> {
         } else {
             self.within(length, hidden, |parser| parser.parenthesized(argument))?
         };
-        OmpClause::new(data, construct, alias, separator, span).map_err(|error| ParseError {
-            span,
-            kind: ParseErrorKind::InvalidDirective(error.message()),
-        })
+        OmpClause::new(data, construct, alias, separator, span)
+            .map_err(|error| broken_rule(span, error))
     }
 
     /// The name of a clause.  A requirement that an implementation defines has
@@ -511,39 +510,6 @@ impl Parser<'_> {
         Ok((data, alias))
     }
 
-    /// The argument of a clause that does not need one
-    fn optional<T>(
-        &mut self,
-        has_argument: bool,
-        rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
-    ) -> Result<Option<T>, ParseError> {
-        has_argument.then(|| rule(self)).transpose()
-    }
-
-    /// One expression. A comma ends it.
-    fn value(&mut self) -> Result<Expression, ParseError> {
-        let expression = self.assignment_expression()?;
-        Ok(self.finish(expression))
-    }
-
-    /// An integer expression. A literal shows already whether it is in the
-    /// range.
-    fn integer(&mut self, range: IntegerRange) -> Result<Expression, ParseError> {
-        let error = self.invalid_clause(ClauseError::NotInRange(range));
-        let value = self.value()?;
-        let is_in_range = match known_integer(value.ast()) {
-            KnownInteger::Unknown => true,
-            KnownInteger::OtherType => false,
-            KnownInteger::Negative => range == IntegerRange::All,
-            KnownInteger::Value(value) => match range {
-                IntegerRange::All | IntegerRange::NonNegative => true,
-                IntegerRange::Positive => value > 0,
-                IntegerRange::PowerOfTwo => value.is_power_of_two(),
-            },
-        };
-        if is_in_range { Ok(value) } else { Err(error) }
-    }
-
     fn text(&mut self) -> Result<Expression, ParseError> {
         let error = self.invalid_clause(ClauseError::NotString);
         let value = self.value()?;
@@ -551,40 +517,6 @@ impl Parser<'_> {
             return Err(error);
         }
         Ok(value)
-    }
-
-    fn variable(&mut self) -> Result<Variable, ParseError> {
-        let error = self.unexpected("variable");
-        Variable::from_expression(self.value()?).map_err(|_| error)
-    }
-
-    /// A list of variables and Fortran's common blocks
-    fn variables(&mut self) -> Result<Vec<ClauseItem>, ParseError> {
-        self.variable_list()
-    }
-
-    fn variable_list(&mut self) -> Result<Vec<ClauseItem>, ParseError> {
-        self.list(|parser| {
-            let error = parser.unexpected("variable");
-            match parser.clause_item()? {
-                ClauseItem::Expression(_) => Err(error),
-                item => Ok(item),
-            }
-        })
-    }
-
-    /// One of several keywords
-    fn choice<T: Copy>(
-        &mut self,
-        expected: &'static str,
-        choices: &[(Keyword, T)],
-    ) -> Result<T, ParseError> {
-        let keyword = self.kind().keyword();
-        let Some((_, meaning)) = choices.iter().find(|(name, _)| keyword == Some(*name)) else {
-            return Err(self.unexpected(expected));
-        };
-        self.advance();
-        Ok(*meaning)
     }
 
     fn memory_order_name(&mut self) -> Result<MemoryOrder, ParseError> {
@@ -696,50 +628,8 @@ impl Parser<'_> {
         }
         Ok(ClauseData::Enter {
             automap,
-            items: self.variable_list()?,
+            items: self.variables()?,
         })
-    }
-
-    /// Whether modifiers stand here: a colon follows, but not as a part of an
-    /// expression.
-    fn at_modifiers(&self) -> bool {
-        let mut depth = 0_usize;
-        let mut conditions = 0_usize;
-        for kind in self.kinds() {
-            match kind {
-                TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => depth += 1,
-                TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
-                    let Some(outer) = depth.checked_sub(1) else {
-                        return false;
-                    };
-                    depth = outer;
-                }
-                TokenKind::Semicolon if depth == 0 => return false,
-                TokenKind::Question if depth == 0 => conditions += 1,
-                TokenKind::Colon if depth == 0 => {
-                    let Some(outer) = conditions.checked_sub(1) else {
-                        return true;
-                    };
-                    conditions = outer;
-                }
-                _ => {}
-            }
-        }
-        false
-    }
-
-    /// The keyword in front of a colon, if there is one
-    fn modifier<T: Copy>(
-        &mut self,
-        expected: &'static str,
-        choices: &[(Keyword, T)],
-    ) -> Result<Option<T>, ParseError> {
-        if !self.at_modifiers() {
-            return Ok(None);
-        }
-        let modifier = self.choice(expected, choices)?;
-        self.expect(&TokenKind::Colon)?;
-        Ok(Some(modifier))
     }
 
     /// `([strict :] value)`
@@ -755,7 +645,7 @@ impl Parser<'_> {
         choices: &[(Keyword, T)],
     ) -> Result<(Option<T>, Vec<ClauseItem>), ParseError> {
         let modifier = self.modifier(expected, choices)?;
-        Ok((modifier, self.variable_list()?))
+        Ok((modifier, self.variables()?))
     }
 
     /// `[ancestor :] value`, or `*` for all devices
@@ -841,14 +731,14 @@ impl Parser<'_> {
         Ok(ClauseData::Allocate {
             allocator,
             alignment,
-            items: self.variable_list()?,
+            items: self.variables()?,
             source_syntax,
         })
     }
 
     /// `(list [: alignment])`
     fn aligned(&mut self) -> Result<ClauseData, ParseError> {
-        let items = self.variable_list()?;
+        let items = self.variables()?;
         let alignment = if self.eat(&TokenKind::Colon) {
             Some(self.integer(IntegerRange::PowerOfTwo)?)
         } else {
@@ -1091,15 +981,6 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Whether `keyword(` stands here
-    fn at_call_of(&self, keyword: Keyword) -> bool {
-        self.kind().keyword() == Some(keyword) && *self.next_kind() == TokenKind::LeftParen
-    }
-
-    pub(super) fn invalid_clause(&self, error: ClauseError) -> ParseError {
-        self.error(ParseErrorKind::InvalidClause(error))
-    }
-
     /// `(inout)`, and since OpenMP 6.0 `(inout : object)`
     fn depobj_update(&mut self) -> Result<ClauseData, ParseError> {
         let dependence = self.choice(
@@ -1146,38 +1027,6 @@ impl Parser<'_> {
             &[(Keyword::Concurrent, OrderKind::Concurrent)],
         )?;
         Ok(ClauseData::Order { modifier, kind })
-    }
-}
-
-/// What an expression says about its value: only that of a literal, perhaps
-/// with a sign, is known without the program.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum KnownInteger {
-    Unknown,
-    OtherType,
-    Negative,
-    Value(u128),
-}
-
-fn known_integer(expression: &Expr) -> KnownInteger {
-    match &expression.kind {
-        ExprKind::Parenthesized(inner) => known_integer(inner),
-        ExprKind::Literal(Literal::Integer(integer)) => KnownInteger::Value(integer.value),
-        ExprKind::Literal(_) => KnownInteger::OtherType,
-        ExprKind::Unary {
-            op: UnaryOp::Plus,
-            operand,
-        } => known_integer(operand),
-        ExprKind::Unary {
-            op: UnaryOp::Minus,
-            operand,
-        } => match known_integer(operand) {
-            KnownInteger::Value(1..) => KnownInteger::Negative,
-            // `-(-1)` isn't worth a look.
-            KnownInteger::Negative => KnownInteger::Unknown,
-            other => other,
-        },
-        _ => KnownInteger::Unknown,
     }
 }
 

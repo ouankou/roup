@@ -19,13 +19,13 @@
 #pragma acc parallel copy()
   ! InvalidClause
 #pragma acc parallel typo_clause(value)
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma acc parallel bind()
   ! InvalidClause
 #pragma acc cache(scalar)
   ! UnexpectedToken
 #pragma acc cache(values[0:n:2])
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma acc routine()
   ! UnexpectedToken
 #pragma acc loop worker(first, second)
