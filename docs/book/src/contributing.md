@@ -12,7 +12,6 @@ When adding syntax:
 3. Add directive/clause/context validation and a negative test for malformed
    input.
 4. Extend the C ABI typed fields if the node is externally visible.
-5. Extend both compatibility adapters or return a hard conversion error.
 
 Run the deterministic repository gate before submitting a change:
 
@@ -20,9 +19,8 @@ Run the deterministic repository gate before submitting a change:
 ./test.sh
 ```
 
-The gate requires initialized submodules and the Rust, C, C++, Fortran, CMake,
-and mdBook toolchains. It does not install dependencies, move submodule refs, or
-skip unavailable test categories.
+The gate requires the Rust, C, C++, Fortran and mdBook toolchains. It does not
+install dependencies or skip unavailable test categories.
 
 For a smaller Rust-only iteration:
 

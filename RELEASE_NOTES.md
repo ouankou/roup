@@ -3,6 +3,12 @@
 ## Unreleased
 
 - Only the latest stable Rust release is supported now.
+- Removed the C++ compatibility libraries for ompparser and accparser and their
+  submodules. The C ABI in `roup-capi` is the interface for other languages.
+- Added `tests/corpus`, the directives of the upstream test suites that the
+  compatibility libraries ran. They are parsed, written as text and read again,
+  and visited through the C ABI.
+- Directives can be written as text.
 - Replaced permissive/repair parsing with a strict typed Rust AST, including
   typed host expressions, variables, literals, selectors, locators, directive
   parameters, and clause-specific payloads. Malformed or unsupported input now

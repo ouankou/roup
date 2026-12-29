@@ -25,9 +25,6 @@
 # C/C++ dependency files
 *.d
 
-# CMake build artifacts
-compat/ompparser/build/
-
 # Example binaries (C)
 examples/c/basic_parse
 examples/c/tutorial

@@ -26,8 +26,6 @@ jobs:
       pages: write
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -36,12 +34,12 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes clang-format cmake g++ gcc gfortran make ninja-build pkg-config python3 ripgrep
+          sudo apt-get install --yes g++ gcc gfortran make ripgrep
 
       - name: Install pinned mdBook
         run: cargo install mdbook --version 0.5.4 --locked
 
-      - name: Run every repository and upstream compatibility test
+      - name: Run every test
         run: ./test.sh
 
       - name: Package tested documentation
@@ -69,8 +67,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
       - uses: dtolnay/rust-toolchain@stable
         with:
