@@ -1,7 +1,7 @@
 //! The arguments of OpenMP directives, which stand before the clauses: lists of
 //! names and the declarations of reductions, inductions, mappers and variants.
 
-use super::clauses::Commas;
+use super::shared::Commas;
 use crate::ast::{
     OmpClauseSourceSeparator, OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator,
     OmpDeclareInduction, OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax,

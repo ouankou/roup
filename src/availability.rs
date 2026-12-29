@@ -631,9 +631,14 @@ mod tests {
             );
         }
         for spelling in standardized {
-            let name = crate::parser::directive_kind::lookup_directive_name(spelling);
+            // Fortran joins the words of a few names.
+            let joined = OmpDirectiveKind::split_name(spelling)
+                .is_some_and(|words| OmpDirectiveKind::from_words(&words).is_some());
             assert!(
-                OmpDirectiveKind::try_from(name).is_ok(),
+                joined
+                    || OmpDirectiveKind::ALL
+                        .iter()
+                        .any(|kind| kind.as_str() == spelling),
                 "standardized OpenMP spelling {spelling:?} has no canonical typed kind"
             );
         }
@@ -647,9 +652,10 @@ mod tests {
             .filter(|spelling| !matches!(*spelling, "ompx" | "end section"))
             .chain(["parallel_for", "begin_declare_target"])
         {
-            let raw = crate::parser::directive_kind::lookup_directive_name(spelling);
             assert!(
-                OmpDirectiveKind::try_from(raw).is_err(),
+                OmpDirectiveKind::ALL
+                    .iter()
+                    .all(|kind| kind.as_str() != spelling),
                 "nonstandard OpenMP spelling {spelling:?} reached OmpDirectiveKind"
             );
         }

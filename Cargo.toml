@@ -30,8 +30,6 @@ default-members = ["."]
 resolver = "2"
 
 [dependencies]
-nom = "8.0.0"
-once_cell = "1.21.4"
 
 [dev-dependencies]
 criterion = "0.8.2"

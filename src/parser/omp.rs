@@ -1,10 +1,10 @@
 //! Whole OpenMP directives.
 
-use super::clauses::Commas;
+use super::shared::{Commas, broken_rule};
 use super::{DirectiveError, Part};
 use crate::ast::{OmpDirective, OmpDirectiveKind, OmpDirectiveSourceAlias};
 use crate::host::parser::Parser;
-use crate::host::{HostLanguage, ParseError, ParseErrorKind, TokenKind, Word};
+use crate::host::{HostLanguage, ParseError, TokenKind, Word};
 use crate::keyword::{Keyword, Words};
 
 /// The words of a name that one token spells
@@ -64,15 +64,8 @@ impl Parser<'_> {
                 .map_err(|error| DirectiveError::new(Part::Clauses, error))?;
             (parameter, clauses)
         };
-        OmpDirective::new(kind, parameter, clauses, alias, span).map_err(|error| {
-            DirectiveError::new(
-                Part::Arguments,
-                ParseError {
-                    span,
-                    kind: ParseErrorKind::InvalidDirective(error.message()),
-                },
-            )
-        })
+        OmpDirective::new(kind, parameter, clauses, alias, span)
+            .map_err(|error| DirectiveError::new(Part::Arguments, broken_rule(span, error)))
     }
 
     /// The longest name of a directive that the next words form

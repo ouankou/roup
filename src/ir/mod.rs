@@ -23,7 +23,7 @@ pub use clause::{
     ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
     UsesAllocatorBuiltin, UsesAllocatorKind, UsesAllocatorSourceSyntax, UsesAllocatorSpec,
 };
-pub use error::{ClauseError, ConversionError, IntegerRange};
+pub use error::{ClauseError, IntegerRange};
 pub use expression::{
     BinaryOperator, Expression, ExpressionAst, ExpressionError, ExpressionKind,
     MAX_STRUCTURAL_NESTING_DEPTH, ParserConfig, UnaryOperator,
@@ -33,5 +33,4 @@ pub use variable::{Identifier, IdentifierError, LValue, LValueError, Variable, V
 mod clause;
 mod error;
 mod expression;
-pub(crate) mod lang;
 mod variable;

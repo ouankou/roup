@@ -24,9 +24,7 @@ use crate::feature_availability::{
     openmp_directive_spelling_availability,
 };
 use crate::host::{LexErrorKind, ParseErrorKind};
-use crate::ir::ParserConfig;
-use crate::lexer::Language as LexerLanguage;
-use crate::parser::{self, AstBuildError, DirectiveError, Part};
+use crate::parser::{self, DirectiveError, Part};
 use crate::source::Span;
 use crate::validation::{
     SemanticFactProvider, SemanticFacts, validate_openacc, validate_openacc_with_facts,
@@ -331,12 +329,8 @@ impl OpenAccParser {
         source: &str,
         facts: Option<&impl SemanticFactProvider>,
     ) -> Result<ParsedOpenAccDirective, Diagnostic> {
-        let parser =
-            parser::openacc::parser().with_language(lexer_language(self.config.source_form));
-        let parser_config = parser_config(self.config.host);
-        let openacc = parser
-            .parse_ast(source, &parser_config)
-            .map_err(|error| ast_error(error, source))?;
+        let openacc = parser::parse_openacc(source, self.config.source_form, self.config.host)
+            .map_err(directive_error)?;
         let spelling = openacc.kind().as_str();
 
         let Some(availability) = openacc_directive_availability(spelling) else {
@@ -468,18 +462,6 @@ fn validate_host_source_form(
     })
 }
 
-const fn lexer_language(source_form: SourceForm) -> LexerLanguage {
-    match source_form {
-        SourceForm::Pragma => LexerLanguage::C,
-        SourceForm::FortranFree => LexerLanguage::FortranFree,
-        SourceForm::FortranFixed => LexerLanguage::FortranFixed,
-    }
-}
-
-const fn parser_config(host: HostLanguageProfile) -> ParserConfig {
-    ParserConfig::new(host)
-}
-
 fn directive_error(error: DirectiveError) -> Diagnostic {
     let DirectiveError { part, error } = error;
     let code = match (&error.kind, part) {
@@ -503,17 +485,6 @@ fn directive_error(error: DirectiveError) -> Diagnostic {
         (_, Part::Line | Part::Arguments | Part::End) => DiagnosticCode::UnexpectedToken,
     };
     Diagnostic::new(code, error.span, error.to_string())
-}
-
-fn ast_error(error: AstBuildError, source: &str) -> Diagnostic {
-    let code = match &error {
-        AstBuildError::UnsupportedDirective(_) => DiagnosticCode::InvalidDirective,
-        AstBuildError::UnsupportedClause(_) | AstBuildError::ClauseConversion(_) => {
-            DiagnosticCode::InvalidClause
-        }
-        AstBuildError::ParseFailure(_) => DiagnosticCode::UnexpectedToken,
-    };
-    Diagnostic::new(code, Span::entire(source), error.to_string())
 }
 
 fn uncatalogued_directive(

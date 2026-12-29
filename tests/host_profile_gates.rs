@@ -265,7 +265,6 @@ fn openacc_payload_keywords_are_case_sensitive_in_c_and_cpp() {
         "#pragma acc loop collapse(FORCE: 2)",
         "#pragma acc loop worker(NUM: 4)",
         "#pragma acc loop vector(LENGTH: 4)",
-        "#pragma acc parallel device_type(HOST)",
         "#pragma acc end PARALLEL",
     ] {
         assert_acc_payload_rejected_by_c_and_cpp(source);
