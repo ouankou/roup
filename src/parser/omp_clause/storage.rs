@@ -1,6 +1,7 @@
 //! Clauses that name storage: `map`, `to`, `from`, `affinity`, `depend` and
 //! `doacross`.
 
+use crate::ast::OmpClauseSourceAlias;
 use crate::ast::OmpMapperId;
 use crate::host::parser::Parser;
 use crate::host::{BinaryOp, ExprKind, HostLanguage, ParseError, Subscript, TokenKind};
@@ -79,59 +80,57 @@ impl Parser<'_> {
     /// `([modifiers and map type :] list)`. The commas between the modifiers
     /// were optional until OpenMP 5.2.
     pub(super) fn map(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let mut map_type = None;
-            let mut modifiers = Vec::new();
-            let mut mapper = None;
-            let mut iterators = Vec::new();
-            if parser.at_modifiers() {
-                loop {
-                    let repeated = parser.invalid_clause(ClauseError::RepeatedModifier);
-                    let second_type = parser.invalid_clause(ClauseError::RepeatedMapType);
-                    match parser.choice("map type or modifier", MAP_WORDS)? {
-                        MapWord::Type(..) if map_type.is_some() => return Err(second_type),
-                        MapWord::Type(kind, spelling) => map_type = Some((kind, spelling)),
-                        MapWord::Mapper if mapper.is_some() => return Err(repeated),
-                        MapWord::Mapper => mapper = Some(parser.parenthesized(Self::mapper)?),
-                        MapWord::Modifier(modifier) => {
-                            if modifiers
-                                .iter()
-                                .any(|other| is_same_modifier(*other, modifier))
-                            {
-                                return Err(repeated);
-                            }
-                            if modifier == MapModifier::Iterator {
-                                iterators = parser.iterators()?;
-                            }
-                            modifiers.push(modifier);
+        let mut map_type = None;
+        let mut modifiers = Vec::new();
+        let mut mapper = None;
+        let mut iterators = Vec::new();
+        if self.at_modifiers() {
+            loop {
+                let repeated = self.invalid_clause(ClauseError::RepeatedModifier);
+                let second_type = self.invalid_clause(ClauseError::RepeatedMapType);
+                match self.choice("map type or modifier", MAP_WORDS)? {
+                    MapWord::Type(..) if map_type.is_some() => return Err(second_type),
+                    MapWord::Type(kind, spelling) => map_type = Some((kind, spelling)),
+                    MapWord::Mapper if mapper.is_some() => return Err(repeated),
+                    MapWord::Mapper => mapper = Some(self.parenthesized(Self::mapper)?),
+                    MapWord::Modifier(modifier) => {
+                        if modifiers
+                            .iter()
+                            .any(|other| is_same_modifier(*other, modifier))
+                        {
+                            return Err(repeated);
                         }
+                        if modifier == MapModifier::Iterator {
+                            iterators = self.iterators()?;
+                        }
+                        modifiers.push(modifier);
                     }
-                    if parser.eat(&TokenKind::Colon) {
-                        break;
-                    }
-                    parser.eat(&TokenKind::Comma);
                 }
+                if self.eat(&TokenKind::Colon) {
+                    break;
+                }
+                self.eat(&TokenKind::Comma);
             }
-            if map_type.is_none() && modifiers.contains(&MapModifier::Delete) {
-                map_type = Some((MapType::Storage, MapTypeSpelling::Delete));
-            }
-            let (map_type, map_type_spelling) = match map_type {
-                Some((map_type, spelling)) => (Some(map_type), spelling),
-                None => (None, MapTypeSpelling::Canonical),
-            };
-            Ok(ClauseData::Map {
-                map_type,
-                map_type_spelling,
-                modifiers,
-                mapper,
-                iterators,
-                locators: parser.list(Self::locator)?,
-            })
+        }
+        if map_type.is_none() && modifiers.contains(&MapModifier::Delete) {
+            map_type = Some((MapType::Storage, MapTypeSpelling::Delete));
+        }
+        let (map_type, map_type_spelling) = match map_type {
+            Some((map_type, spelling)) => (Some(map_type), spelling),
+            None => (None, MapTypeSpelling::Canonical),
+        };
+        Ok(ClauseData::Map {
+            map_type,
+            map_type_spelling,
+            modifiers,
+            mapper,
+            iterators,
+            locators: self.list(Self::locator)?,
         })
     }
 
     pub(super) fn to(&mut self) -> Result<ClauseData, ParseError> {
-        let (modifiers, locators) = self.parenthesized(Self::motion)?;
+        let (modifiers, locators) = self.motion()?;
         Ok(ClauseData::To {
             present: modifiers.present.is_some(),
             mapper: modifiers.mapper,
@@ -141,7 +140,7 @@ impl Parser<'_> {
     }
 
     pub(super) fn from(&mut self) -> Result<ClauseData, ParseError> {
-        let (modifiers, locators) = self.parenthesized(Self::motion)?;
+        let (modifiers, locators) = self.motion()?;
         Ok(ClauseData::From {
             present: modifiers.present.is_some(),
             mapper: modifiers.mapper,
@@ -176,63 +175,75 @@ impl Parser<'_> {
 
     /// `([iterator(…) :] list)`
     pub(super) fn affinity(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let mut iterators = Vec::new();
-            if parser.at_modifiers() {
-                parser.choice("`iterator(…)`", &[(Keyword::Iterator, ())])?;
-                iterators = parser.iterators()?;
-                parser.expect(&TokenKind::Colon)?;
-            }
-            Ok(ClauseData::Affinity {
-                iterators,
-                locators: parser.list(Self::locator)?,
-            })
+        let mut iterators = Vec::new();
+        if self.at_modifiers() {
+            self.choice("`iterator(…)`", &[(Keyword::Iterator, ())])?;
+            iterators = self.iterators()?;
+            self.expect(&TokenKind::Colon)?;
+        }
+        Ok(ClauseData::Affinity {
+            iterators,
+            locators: self.list(Self::locator)?,
         })
     }
 
     /// `([iterator(…),] type : list)` or, until OpenMP 5.2, what `doacross` has
-    pub(super) fn depend(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let mut iterators = Vec::new();
-            if parser.at_call_of(Keyword::Iterator) {
-                parser.advance();
-                iterators = parser.iterators()?;
-                parser.expect(&TokenKind::Comma)?;
+    pub(super) fn depend(
+        &mut self,
+    ) -> Result<(ClauseData, Option<OmpClauseSourceAlias>), ParseError> {
+        let mut iterators = Vec::new();
+        if self.at_call_of(Keyword::Iterator) {
+            self.advance();
+            iterators = self.iterators()?;
+            self.expect(&TokenKind::Comma)?;
+        }
+        let dependence = match self.kind().keyword() {
+            Some(Keyword::Source | Keyword::Sink) if iterators.is_empty() => {
+                let (data, is_named) = self.doacross()?;
+                let alias = match &data {
+                    ClauseData::Doacross {
+                        iteration: OmpDoacrossIteration::Vector(_),
+                        ..
+                    } => OmpClauseSourceAlias::DependSink,
+                    ClauseData::Doacross {
+                        iteration: OmpDoacrossIteration::PreviousCurrent,
+                        ..
+                    } => OmpClauseSourceAlias::DependSinkPreviousCurrent,
+                    _ if is_named => OmpClauseSourceAlias::DependSourceCurrent,
+                    _ => OmpClauseSourceAlias::DependSource,
+                };
+                return Ok((data, Some(alias)));
             }
-            let dependence = match parser.kind().keyword() {
-                Some(Keyword::Source | Keyword::Sink) if iterators.is_empty() => {
-                    return parser.doacross_dependence();
+            Some(Keyword::Depobj) => {
+                self.advance();
+                self.expect(&TokenKind::Colon)?;
+                OmpDependence::Depobjs {
+                    objects: self.list(Self::initialized_depend_object)?,
                 }
-                Some(Keyword::Depobj) => {
-                    parser.advance();
-                    parser.expect(&TokenKind::Colon)?;
-                    OmpDependence::Depobjs {
-                        objects: parser.list(Self::initialized_depend_object)?,
-                    }
+            }
+            _ => {
+                let kind = self.choice(
+                    "dependence type",
+                    &[
+                        (Keyword::In, DependType::In),
+                        (Keyword::Out, DependType::Out),
+                        (Keyword::Inout, DependType::Inout),
+                        (Keyword::Inoutset, DependType::Inoutset),
+                        (Keyword::Mutexinoutset, DependType::Mutexinoutset),
+                    ],
+                )?;
+                self.expect(&TokenKind::Colon)?;
+                OmpDependence::Locators {
+                    kind,
+                    locators: self.list(|parser| parser.depend_locator(kind))?,
                 }
-                _ => {
-                    let kind = parser.choice(
-                        "dependence type",
-                        &[
-                            (Keyword::In, DependType::In),
-                            (Keyword::Out, DependType::Out),
-                            (Keyword::Inout, DependType::Inout),
-                            (Keyword::Inoutset, DependType::Inoutset),
-                            (Keyword::Mutexinoutset, DependType::Mutexinoutset),
-                        ],
-                    )?;
-                    parser.expect(&TokenKind::Colon)?;
-                    OmpDependence::Locators {
-                        kind,
-                        locators: parser.list(|parser| parser.depend_locator(kind))?,
-                    }
-                }
-            };
-            Ok(ClauseData::Depend {
-                dependence,
-                iterators,
-            })
-        })
+            }
+        };
+        let data = ClauseData::Depend {
+            dependence,
+            iterators,
+        };
+        Ok((data, None))
     }
 
     fn depend_locator(&mut self, kind: DependType) -> Result<OmpLocator, ParseError> {
@@ -262,13 +273,9 @@ impl Parser<'_> {
         Ok(object)
     }
 
-    pub(super) fn doacross(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(Self::doacross_dependence)
-    }
-
     /// `source [: [omp_cur_iteration]]`, `sink : omp_cur_iteration - 1` or
-    /// `sink : vector`
-    fn doacross_dependence(&mut self) -> Result<ClauseData, ParseError> {
+    /// `sink : vector`, and whether the iteration is named
+    pub(super) fn doacross(&mut self) -> Result<(ClauseData, bool), ParseError> {
         let kind = self.choice(
             "`source` or `sink`",
             &[
@@ -277,9 +284,11 @@ impl Parser<'_> {
             ],
         )?;
         let current = [(Keyword::OmpCurIteration, ())];
+        let mut is_named = true;
         let iteration = match kind {
             DoacrossType::Source => {
-                if self.eat(&TokenKind::Colon) && !self.at(&TokenKind::RightParen) {
+                is_named = self.eat(&TokenKind::Colon) && !self.at(&TokenKind::RightParen);
+                if is_named {
                     self.choice("`omp_cur_iteration`", &current)?;
                 }
                 OmpDoacrossIteration::Current
@@ -299,7 +308,7 @@ impl Parser<'_> {
                 }
             }
         };
-        Ok(ClauseData::Doacross { kind, iteration })
+        Ok((ClauseData::Doacross { kind, iteration }, is_named))
     }
 
     /// `variable [+ offset]` or `variable - offset`
@@ -340,7 +349,7 @@ impl Parser<'_> {
     }
 
     /// Something that denotes storage
-    fn locator(&mut self) -> Result<OmpLocator, ParseError> {
+    pub(super) fn locator(&mut self) -> Result<OmpLocator, ParseError> {
         if let Some(name) = self.common_block()? {
             return Ok(OmpLocator::FortranCommonBlock(name));
         }

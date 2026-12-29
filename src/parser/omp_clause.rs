@@ -1,9 +1,9 @@
 //! The arguments of OpenMP clauses.
 
-use crate::ast::{OmpClauseKind, OmpDirectiveKind};
-use crate::host::parser::{Parser, parse_all};
+use crate::ast::{OmpClauseKind, OmpClauseSourceAlias, OmpDirectiveKind};
+use crate::host::parser::{Parser, parse_tokens};
 use crate::host::{
-    Expr, ExprKind, HostLanguage, Literal, ParseError, ParseErrorKind, TokenKind, UnaryOp,
+    Expr, ExprKind, HostLanguage, Lexer, Literal, ParseError, ParseErrorKind, TokenKind, UnaryOp,
 };
 use crate::ir::{
     AllocateSourceSyntax, AtKind, AtomicOp, BindModifier, ClauseData, ClauseError, ClauseItem,
@@ -16,185 +16,245 @@ use crate::ir::{
 };
 use crate::keyword::Keyword;
 
+use self::construct::named_construct;
 use super::clause::ClauseKind;
 
+mod allocator;
+mod construct;
+mod init;
+mod reduction;
 mod storage;
 
-/// The data of a clause, or nothing if [`super::semantic`] still reads it.
+/// What the argument of a clause says
+pub(super) struct ClauseArgument {
+    pub(super) data: ClauseData,
+    /// The construct that a modifier names
+    pub(super) construct: Option<OmpDirectiveKind>,
+    pub(super) alias: Option<OmpClauseSourceAlias>,
+}
+
+/// Whether a clause can contain directives. [`super::semantic`] reads these.
+pub(super) const fn holds_directives(kind: OmpClauseKind, directive: OmpDirectiveKind) -> bool {
+    match kind {
+        OmpClauseKind::Apply
+        | OmpClauseKind::Match
+        | OmpClauseKind::Otherwise
+        | OmpClauseKind::When => true,
+        OmpClauseKind::Default => matches!(
+            directive,
+            OmpDirectiveKind::Metadirective | OmpDirectiveKind::BeginMetadirective
+        ),
+        _ => false,
+    }
+}
+
 pub(super) fn parse_clause_argument(
     kind: OmpClauseKind,
     directive: OmpDirectiveKind,
     argument: &ClauseKind<'_>,
     config: &ParserConfig,
-) -> Result<Option<ClauseData>, ParseError> {
+) -> Result<ClauseArgument, ParseError> {
     let source = match argument {
         ClauseKind::Bare => String::new(),
-        ClauseKind::Parenthesized(argument) => format!("({argument})"),
-        ClauseKind::FlushMemoryOrderArgument(_) | ClauseKind::ReductionClause { .. } => {
-            return Ok(None);
+        ClauseKind::Parenthesized(argument) | ClauseKind::FlushMemoryOrderArgument(argument) => {
+            format!("({argument})")
         }
     };
-    parse_all(&source, config.profile(), |parser| {
-        let data = parser.omp_clause(kind, directive)?;
-        while data.is_none() && !parser.at(&TokenKind::End) {
-            parser.advance();
+    let profile = config.profile();
+    let mut tokens = Lexer::with_profile(&source, profile).tokenize()?;
+    let named = named_construct(&tokens, kind, directive, profile.language());
+    let construct = named.map(|(construct, name)| {
+        tokens.drain(name);
+        construct
+    });
+    // A clause that needs no argument can still name a construct.
+    if construct.is_some() && tokens[1].kind == TokenKind::RightParen {
+        tokens.drain(..2);
+    }
+    let (data, alias) = parse_tokens(&tokens, profile, |parser| {
+        if parser.at(&TokenKind::End) {
+            parser.omp_clause(kind, directive, false)
+        } else {
+            parser.parenthesized(|parser| parser.omp_clause(kind, directive, true))
         }
-        Ok(data)
+    })?;
+    Ok(ClauseArgument {
+        data,
+        construct,
+        alias,
     })
 }
 
+/// The construct that the first modifier of a clause with directives names, and
+/// the rest of the argument
+pub(super) fn split_construct<'s>(
+    kind: OmpClauseKind,
+    directive: OmpDirectiveKind,
+    argument: &'s str,
+    config: &ParserConfig,
+) -> Result<Option<(OmpDirectiveKind, &'s str)>, ParseError> {
+    let profile = config.profile();
+    let source = format!("({argument})");
+    let tokens = Lexer::with_profile(&source, profile).tokenize()?;
+    let named = named_construct(&tokens, kind, directive, profile.language());
+    Ok(named
+        .filter(|(_, name)| name.start == 1)
+        .map(|(construct, name)| {
+            let rest = tokens[name.end].span.start_byte() - "(".len();
+            (construct, &argument[rest..])
+        }))
+}
+
 impl Parser<'_> {
-    /// What follows the name of a clause
+    /// What stands in the parentheses of a clause, if it has any
     fn omp_clause(
         &mut self,
         kind: OmpClauseKind,
         directive: OmpDirectiveKind,
-    ) -> Result<Option<ClauseData>, ParseError> {
+        has_argument: bool,
+    ) -> Result<(ClauseData, Option<OmpClauseSourceAlias>), ParseError> {
         use OmpClauseKind as Kind;
 
-        Ok(Some(match kind {
+        let mut alias = None;
+        let data = match kind {
             Kind::Nowait => ClauseData::Nowait {
-                do_not_synchronize: self.optional(Self::value)?,
+                do_not_synchronize: self.optional(has_argument, Self::value)?,
             },
             Kind::Nogroup => ClauseData::Nogroup {
-                do_not_synchronize: self.optional(Self::value)?,
+                do_not_synchronize: self.optional(has_argument, Self::value)?,
             },
             Kind::Untied => ClauseData::Untied {
-                can_change_threads: self.optional(Self::value)?,
+                can_change_threads: self.optional(has_argument, Self::value)?,
             },
             Kind::Mergeable => ClauseData::Mergeable {
-                can_merge: self.optional(Self::value)?,
+                can_merge: self.optional(has_argument, Self::value)?,
             },
             Kind::Full => ClauseData::Full {
-                fully_unroll: self.optional(Self::value)?,
+                fully_unroll: self.optional(has_argument, Self::value)?,
             },
             Kind::Partial => ClauseData::Partial {
-                unroll_factor: self.optional(Self::value)?,
+                unroll_factor: self.optional(has_argument, Self::value)?,
             },
             Kind::Threads => ClauseData::Threads {
-                apply_to_threads: self.optional(Self::value)?,
+                apply_to_threads: self.optional(has_argument, Self::value)?,
             },
             Kind::Simd => ClauseData::Simd {
-                apply_to_simd: self.optional(Self::value)?,
+                apply_to_simd: self.optional(has_argument, Self::value)?,
             },
             Kind::InitComplete => ClauseData::InitComplete {
-                create_init_phase: self.optional(Self::value)?,
+                create_init_phase: self.optional(has_argument, Self::value)?,
             },
             Kind::Replayable => ClauseData::Replayable {
-                replayable_expression: self.optional(Self::value)?,
+                replayable_expression: self.optional(has_argument, Self::value)?,
             },
             Kind::Indirect => ClauseData::Indirect {
-                invoked_by_fptr: self.optional(Self::value)?,
+                invoked_by_fptr: self.optional(has_argument, Self::value)?,
             },
             Kind::Safesync => ClauseData::Safesync {
-                width: self.optional(Self::value)?,
+                width: self.optional(has_argument, Self::value)?,
             },
             Kind::Transparent => ClauseData::Transparent {
-                impex_type: self.optional(Self::value)?,
+                impex_type: self.optional(has_argument, Self::value)?,
             },
             Kind::GraphReset => ClauseData::GraphReset {
-                condition: self.optional(Self::value)?,
+                condition: self.optional(has_argument, Self::value)?,
             },
             Kind::Ordered => ClauseData::Ordered {
-                n: self.optional(Self::value)?,
+                n: self.optional(has_argument, Self::value)?,
             },
             Kind::Inbranch | Kind::Notinbranch => ClauseData::Branch {
                 kind,
-                condition: self.optional(Self::value)?,
+                condition: self.optional(has_argument, Self::value)?,
             },
             Kind::NoOpenmp
             | Kind::NoOpenmpConstructs
             | Kind::NoOpenmpRoutines
             | Kind::NoParallelism => ClauseData::Assumption {
                 kind,
-                can_assume: self.optional(Self::value)?,
+                can_assume: self.optional(has_argument, Self::value)?,
             },
 
-            Kind::SeqCst => self.memory_order(MemoryOrder::SeqCst)?,
-            Kind::AcqRel => self.memory_order(MemoryOrder::AcqRel)?,
-            Kind::Release => self.memory_order(MemoryOrder::Release)?,
-            Kind::Acquire => self.memory_order(MemoryOrder::Acquire)?,
-            Kind::Relaxed => self.memory_order(MemoryOrder::Relaxed)?,
-            Kind::Read => self.atomic_operation(AtomicOp::Read)?,
-            Kind::Write => self.atomic_operation(AtomicOp::Write)?,
-            Kind::Update => self.atomic_operation(AtomicOp::Update)?,
-            Kind::Capture => self.extended_atomic(ExtendedAtomicKind::Capture)?,
-            Kind::Compare => self.extended_atomic(ExtendedAtomicKind::Compare)?,
-            Kind::Weak => self.extended_atomic(ExtendedAtomicKind::Weak)?,
+            Kind::SeqCst => self.memory_order(MemoryOrder::SeqCst, has_argument)?,
+            Kind::AcqRel => self.memory_order(MemoryOrder::AcqRel, has_argument)?,
+            Kind::Release => self.memory_order(MemoryOrder::Release, has_argument)?,
+            Kind::Acquire => self.memory_order(MemoryOrder::Acquire, has_argument)?,
+            Kind::Relaxed => self.memory_order(MemoryOrder::Relaxed, has_argument)?,
+            Kind::Read => self.atomic_operation(AtomicOp::Read, has_argument)?,
+            Kind::Write => self.atomic_operation(AtomicOp::Write, has_argument)?,
+            Kind::Update => self.atomic_operation(AtomicOp::Update, has_argument)?,
+            Kind::Capture => self.extended_atomic(ExtendedAtomicKind::Capture, has_argument)?,
+            Kind::Compare => self.extended_atomic(ExtendedAtomicKind::Compare, has_argument)?,
+            Kind::Weak => self.extended_atomic(ExtendedAtomicKind::Weak, has_argument)?,
 
-            Kind::ReverseOffload => self.requirement(RequireModifier::ReverseOffload)?,
-            Kind::UnifiedAddress => self.requirement(RequireModifier::UnifiedAddress)?,
-            Kind::UnifiedSharedMemory => self.requirement(RequireModifier::UnifiedSharedMemory)?,
-            Kind::DynamicAllocators => self.requirement(RequireModifier::DynamicAllocators)?,
-            Kind::SelfMaps => self.requirement(RequireModifier::SelfMaps)?,
-            Kind::DeviceSafesync => self.requirement(RequireModifier::DeviceSafesync)?,
+            Kind::ReverseOffload => self.requirement(RequireModifier::ReverseOffload, has_argument)?,
+            Kind::UnifiedAddress => self.requirement(RequireModifier::UnifiedAddress, has_argument)?,
+            Kind::UnifiedSharedMemory => self.requirement(RequireModifier::UnifiedSharedMemory, has_argument)?,
+            Kind::DynamicAllocators => self.requirement(RequireModifier::DynamicAllocators, has_argument)?,
+            Kind::SelfMaps => self.requirement(RequireModifier::SelfMaps, has_argument)?,
+            Kind::DeviceSafesync => self.requirement(RequireModifier::DeviceSafesync, has_argument)?,
 
             Kind::If => ClauseData::If {
-                condition: self.parenthesized(Self::value)?,
+                condition: self.value()?,
             },
             Kind::Final => ClauseData::Final {
-                condition: self.parenthesized(Self::value)?,
+                condition: self.value()?,
             },
             Kind::Holds => ClauseData::Holds {
-                condition: self.parenthesized(Self::value)?,
+                condition: self.value()?,
             },
             Kind::Nocontext => ClauseData::Nocontext {
-                condition: self.parenthesized(Self::value)?,
+                condition: self.value()?,
             },
             Kind::Novariants => ClauseData::Novariants {
-                condition: self.parenthesized(Self::value)?,
+                condition: self.value()?,
             },
-            Kind::Collapse => ClauseData::Collapse {
-                n: self.parenthesized(Self::value)?,
-            },
+            Kind::Collapse => ClauseData::Collapse { n: self.value()? },
             Kind::ThreadLimit => ClauseData::ThreadLimit {
-                limit: self.parenthesized(Self::value)?,
+                limit: self.value()?,
             },
             Kind::Safelen => ClauseData::Safelen {
-                length: self.parenthesized(Self::value)?,
+                length: self.value()?,
             },
             Kind::Simdlen => ClauseData::Simdlen {
-                length: self.parenthesized(Self::value)?,
+                length: self.value()?,
             },
             Kind::Filter => ClauseData::Filter {
-                thread_num: self.parenthesized(Self::value)?,
+                thread_num: self.value()?,
             },
             Kind::Priority => ClauseData::Priority {
-                priority: self.parenthesized(Self::value)?,
+                priority: self.value()?,
             },
             Kind::Hint => ClauseData::Hint {
-                value: self.parenthesized(Self::value)?,
+                value: self.value()?,
             },
             Kind::Allocator => ClauseData::Allocator {
-                allocator: self.parenthesized(Self::value)?,
+                allocator: self.value()?,
             },
             Kind::Collector => ClauseData::Collector {
-                expression: self.parenthesized(Self::value)?,
+                expression: self.value()?,
             },
             Kind::Inductor => ClauseData::Inductor {
-                expression: self.parenthesized(Self::inductor)?,
+                expression: self.inductor()?,
             },
             Kind::Align => ClauseData::Align {
-                alignment: self.parenthesized(|parser| parser.integer(IntegerRange::PowerOfTwo))?,
+                alignment: self.integer(IntegerRange::PowerOfTwo)?,
             },
             Kind::GraphId => ClauseData::GraphId {
-                value: self.parenthesized(|parser| parser.integer(IntegerRange::All))?,
+                value: self.integer(IntegerRange::All)?,
             },
             Kind::Message => ClauseData::Message {
-                value: self.parenthesized(Self::text)?,
+                value: self.text()?,
             },
             Kind::Looprange => {
-                let (first, count) = self.parenthesized(|parser| {
-                    let first = parser.value()?;
-                    parser.expect(&TokenKind::Comma)?;
-                    Ok((first, parser.value()?))
-                })?;
+                let (first, count) = {
+                    let first = self.value()?;
+                    self.expect(&TokenKind::Comma)?;
+                    (first, self.value()?)
+                };
                 ClauseData::Looprange { first, count }
             }
             Kind::Sizes => ClauseData::Sizes {
-                sizes: self.parenthesized(|parser| {
-                    parser.list(|parser| parser.integer(IntegerRange::Positive))
-                })?,
+                sizes: self.list(|parser| parser.integer(IntegerRange::Positive))?,
             },
             Kind::Permutation => ClauseData::Permutation {
                 positions: self.permutation()?,
@@ -232,12 +292,10 @@ impl Parser<'_> {
                 items: self.variables()?,
             },
             Kind::Uniform => ClauseData::Uniform {
-                parameters: self.parenthesized(|parser| {
-                    parser.list(|parser| {
-                        Ok(ClauseItem::Identifier(
-                            parser.identifier("name of a parameter")?,
-                        ))
-                    })
+                parameters: self.list(|parser| {
+                    Ok(ClauseItem::Identifier(
+                        parser.identifier("name of a parameter")?,
+                    ))
                 })?,
             },
             Kind::Inclusive => ClauseData::Scan {
@@ -256,14 +314,23 @@ impl Parser<'_> {
                     OmpDirectiveKind::DeclareTarget | OmpDirectiveKind::BeginDeclareTarget
                 ) =>
             {
+                alias = Some(OmpClauseSourceAlias::DeclareTargetTo);
                 self.enter()?
             }
             Kind::To => self.to()?,
             Kind::From => self.from()?,
             Kind::Map => self.map()?,
             Kind::Affinity => self.affinity()?,
-            Kind::Depend => self.depend()?,
-            Kind::Doacross => self.doacross()?,
+            Kind::Depend => {
+                let (data, spelling) = self.depend()?;
+                alias = spelling;
+                data
+            }
+            Kind::Doacross => {
+                let (data, has_iteration) = self.doacross()?;
+                alias = (!has_iteration).then_some(OmpClauseSourceAlias::DoacrossSourceEmpty);
+                data
+            }
 
             Kind::Device => self.device()?,
             Kind::NumThreads => self.num_threads()?,
@@ -302,34 +369,33 @@ impl Parser<'_> {
             Kind::Schedule => self.schedule()?,
             Kind::DistSchedule => self.dist_schedule()?,
             Kind::Defaultmap => self.defaultmap()?,
-            Kind::Default => match self.default_sharing()? {
-                Some(data) => data,
-                None => return Ok(None),
-            },
+            Kind::Default => self.default_sharing()?,
 
             Kind::Detach => ClauseData::Detach {
-                event: self.parenthesized(Self::variable)?,
+                event: self.variable()?,
             },
             Kind::Use => ClauseData::Use {
-                interop_var: self.parenthesized(Self::variable)?,
+                interop_var: self.variable()?,
             },
             Kind::Destroy => ClauseData::Destroy {
-                variable: self.optional(Self::variable)?,
+                variable: self.optional(has_argument, Self::variable)?,
             },
             Kind::DepobjUpdate => self.depobj_update()?,
 
-            Kind::Bind => ClauseData::Bind(self.parenthesized(|parser| {
-                parser.choice(
-                    "`teams`, `parallel` or `thread`",
-                    &[
-                        (Keyword::Teams, BindModifier::Teams),
-                        (Keyword::Parallel, BindModifier::Parallel),
-                        (Keyword::Thread, BindModifier::Thread),
-                    ],
-                )
-            })?),
-            Kind::ProcBind => ClauseData::ProcBind(self.parenthesized(|parser| {
-                parser.choice(
+            Kind::Bind => ClauseData::Bind(self.choice(
+                "`teams`, `parallel` or `thread`",
+                &[
+                    (Keyword::Teams, BindModifier::Teams),
+                    (Keyword::Parallel, BindModifier::Parallel),
+                    (Keyword::Thread, BindModifier::Thread),
+                ],
+            )?),
+            Kind::ProcBind => {
+                // The name was changed in OpenMP 5.1.
+                if self.kind().keyword() == Some(Keyword::Master) {
+                    alias = Some(OmpClauseSourceAlias::ProcBindMaster);
+                }
+                ClauseData::ProcBind(self.choice(
                     "`primary`, `close` or `spread`",
                     &[
                         (Keyword::Primary, ProcBind::Primary),
@@ -337,81 +403,97 @@ impl Parser<'_> {
                         (Keyword::Close, ProcBind::Close),
                         (Keyword::Spread, ProcBind::Spread),
                     ],
-                )
-            })?),
-            Kind::DeviceType => ClauseData::DeviceType(self.parenthesized(|parser| {
-                parser.choice(
-                    "`host`, `nohost` or `any`",
-                    &[
-                        (Keyword::Host, DeviceType::Host),
-                        (Keyword::Nohost, DeviceType::Nohost),
-                        (Keyword::Any, DeviceType::Any),
-                    ],
-                )
-            })?),
-            Kind::At => ClauseData::At(self.parenthesized(|parser| {
-                parser.choice(
-                    "`compilation` or `execution`",
-                    &[
-                        (Keyword::Compilation, AtKind::Compilation),
-                        (Keyword::Execution, AtKind::Execution),
-                    ],
-                )
-            })?),
-            Kind::Severity => ClauseData::Severity(self.parenthesized(|parser| {
-                parser.choice(
-                    "`fatal` or `warning`",
-                    &[
-                        (Keyword::Fatal, SeverityKind::Fatal),
-                        (Keyword::Warning, SeverityKind::Warning),
-                    ],
-                )
-            })?),
-            Kind::Threadset => ClauseData::Threadset(self.parenthesized(|parser| {
-                parser.choice(
-                    "`omp_pool` or `omp_team`",
-                    &[
-                        (Keyword::OmpPool, ThreadsetKind::OmpPool),
-                        (Keyword::OmpTeam, ThreadsetKind::OmpTeam),
-                    ],
-                )
-            })?),
-            Kind::Memscope => ClauseData::Memscope(self.parenthesized(|parser| {
-                parser.choice(
-                    "`all`, `cgroup` or `device`",
-                    &[
-                        (Keyword::All, MemscopeKind::All),
-                        (Keyword::Cgroup, MemscopeKind::Cgroup),
-                        (Keyword::Device, MemscopeKind::Device),
-                    ],
-                )
-            })?),
+                )?)
+            }
+            Kind::DeviceType => ClauseData::DeviceType(self.choice(
+                "`host`, `nohost` or `any`",
+                &[
+                    (Keyword::Host, DeviceType::Host),
+                    (Keyword::Nohost, DeviceType::Nohost),
+                    (Keyword::Any, DeviceType::Any),
+                ],
+            )?),
+            Kind::At => ClauseData::At(self.choice(
+                "`compilation` or `execution`",
+                &[
+                    (Keyword::Compilation, AtKind::Compilation),
+                    (Keyword::Execution, AtKind::Execution),
+                ],
+            )?),
+            Kind::Severity => ClauseData::Severity(self.choice(
+                "`fatal` or `warning`",
+                &[
+                    (Keyword::Fatal, SeverityKind::Fatal),
+                    (Keyword::Warning, SeverityKind::Warning),
+                ],
+            )?),
+            Kind::Threadset => ClauseData::Threadset(self.choice(
+                "`omp_pool` or `omp_team`",
+                &[
+                    (Keyword::OmpPool, ThreadsetKind::OmpPool),
+                    (Keyword::OmpTeam, ThreadsetKind::OmpTeam),
+                ],
+            )?),
+            Kind::Memscope => ClauseData::Memscope(self.choice(
+                "`all`, `cgroup` or `device`",
+                &[
+                    (Keyword::All, MemscopeKind::All),
+                    (Keyword::Cgroup, MemscopeKind::Cgroup),
+                    (Keyword::Device, MemscopeKind::Device),
+                ],
+            )?),
             Kind::Order => self.order()?,
             Kind::AtomicDefaultMemOrder => ClauseData::Requirement {
-                requirement: RequireModifier::AtomicDefaultMemOrder(
-                    self.parenthesized(Self::memory_order_name)?,
-                ),
+                requirement: RequireModifier::AtomicDefaultMemOrder(self.memory_order_name()?),
                 required: None,
             },
             Kind::Fail => ClauseData::Fail {
                 order: self
-                    .optional(Self::memory_order_name)?
+                    .optional(has_argument, Self::memory_order_name)?
                     .unwrap_or(MemoryOrder::SeqCst),
             },
-            _ => return Ok(None),
-        }))
+
+            Kind::Init if directive == OmpDirectiveKind::Depobj => self.init_depobj()?,
+            Kind::Init => self.init_interop()?,
+            Kind::AppendArgs => self.append_args()?,
+            Kind::AdjustArgs => self.adjust_args()?,
+            Kind::UsesAllocators => self.uses_allocators()?,
+            Kind::Reduction | Kind::InReduction | Kind::TaskReduction => self.reduction(kind)?,
+            Kind::Induction => self.induction()?,
+            Kind::Absent => ClauseData::Absent {
+                directives: self.list(Self::directive_name)?,
+            },
+            Kind::Contains => ClauseData::Contains {
+                directives: self.list(Self::directive_name)?,
+            },
+
+            // Parts of `cancel` and `declare reduction`
+            Kind::Parallel
+            | Kind::Sections
+            | Kind::For
+            | Kind::Do
+            | Kind::Taskgroup
+            | Kind::Combiner
+            | Kind::Initializer
+            // Clauses with directives
+            | Kind::Apply
+            | Kind::Match
+            | Kind::Otherwise
+            | Kind::When
+            | Kind::ExtImplementationDefinedRequirement => {
+                return Err(self.unexpected("clause of this directive"));
+            }
+        };
+        Ok((data, alias))
     }
 
-    /// Something in parentheses, if there are any
+    /// The argument of a clause that does not need one
     fn optional<T>(
         &mut self,
+        has_argument: bool,
         rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
     ) -> Result<Option<T>, ParseError> {
-        if self.at(&TokenKind::LeftParen) {
-            self.parenthesized(rule).map(Some)
-        } else {
-            Ok(None)
-        }
+        has_argument.then(|| rule(self)).transpose()
     }
 
     /// One expression. A comma ends it.
@@ -454,7 +536,7 @@ impl Parser<'_> {
 
     /// A list of variables and Fortran's common blocks
     fn variables(&mut self) -> Result<Vec<ClauseItem>, ParseError> {
-        self.parenthesized(Self::variable_list)
+        self.variable_list()
     }
 
     fn variable_list(&mut self) -> Result<Vec<ClauseItem>, ParseError> {
@@ -494,39 +576,54 @@ impl Parser<'_> {
         )
     }
 
-    fn memory_order(&mut self, order: MemoryOrder) -> Result<ClauseData, ParseError> {
+    fn memory_order(
+        &mut self,
+        order: MemoryOrder,
+        has_argument: bool,
+    ) -> Result<ClauseData, ParseError> {
         Ok(ClauseData::MemoryOrder {
             order,
-            use_semantics: self.optional(Self::value)?,
+            use_semantics: self.optional(has_argument, Self::value)?,
         })
     }
 
-    fn atomic_operation(&mut self, op: AtomicOp) -> Result<ClauseData, ParseError> {
+    fn atomic_operation(
+        &mut self,
+        op: AtomicOp,
+        has_argument: bool,
+    ) -> Result<ClauseData, ParseError> {
         Ok(ClauseData::AtomicOperation {
             op,
-            use_semantics: self.optional(Self::value)?,
+            use_semantics: self.optional(has_argument, Self::value)?,
         })
     }
 
-    fn extended_atomic(&mut self, kind: ExtendedAtomicKind) -> Result<ClauseData, ParseError> {
+    fn extended_atomic(
+        &mut self,
+        kind: ExtendedAtomicKind,
+        has_argument: bool,
+    ) -> Result<ClauseData, ParseError> {
         Ok(ClauseData::ExtendedAtomic {
             kind,
-            use_semantics: self.optional(Self::value)?,
+            use_semantics: self.optional(has_argument, Self::value)?,
         })
     }
 
-    fn requirement(&mut self, requirement: RequireModifier) -> Result<ClauseData, ParseError> {
+    fn requirement(
+        &mut self,
+        requirement: RequireModifier,
+        has_argument: bool,
+    ) -> Result<ClauseData, ParseError> {
         Ok(ClauseData::Requirement {
             requirement,
-            required: self.optional(Self::value)?,
+            required: self.optional(has_argument, Self::value)?,
         })
     }
 
     /// The positions 1 to n of n loops in a new order
     fn permutation(&mut self) -> Result<Vec<Expression>, ParseError> {
         let error = self.invalid_clause(ClauseError::NotPermutation);
-        let positions = self
-            .parenthesized(|parser| parser.list(|parser| parser.integer(IntegerRange::Positive)))?;
+        let positions = self.list(|parser| parser.integer(IntegerRange::Positive))?;
         let mut is_used = vec![false; positions.len()];
         for position in &positions {
             let KnownInteger::Value(value) = known_integer(position.ast()) else {
@@ -548,15 +645,13 @@ impl Parser<'_> {
     /// A list of numbers with `omp_fill` in one place
     fn counts(&mut self) -> Result<Vec<OmpCount>, ParseError> {
         let error = self.invalid_clause(ClauseError::NotOneFill);
-        let counts = self.parenthesized(|parser| {
-            parser.list(|parser| {
-                if parser.kind().keyword() == Some(Keyword::OmpFill) {
-                    parser.advance();
-                    return Ok(OmpCount::Fill);
-                }
-                let count = parser.integer(IntegerRange::NonNegative)?;
-                Ok(OmpCount::Expression(Box::new(count)))
-            })
+        let counts = self.list(|parser| {
+            if parser.kind().keyword() == Some(Keyword::OmpFill) {
+                parser.advance();
+                return Ok(OmpCount::Fill);
+            }
+            let count = parser.integer(IntegerRange::NonNegative)?;
+            Ok(OmpCount::Expression(Box::new(count)))
         })?;
         let fills = counts.iter().filter(|count| **count == OmpCount::Fill);
         if fills.count() == 1 {
@@ -568,18 +663,16 @@ impl Parser<'_> {
 
     /// `(automap : list)` in Fortran, or `(list)`
     fn enter(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let automap = parser.language() == HostLanguage::Fortran
-                && parser.kind().keyword() == Some(Keyword::Automap)
-                && *parser.next_kind() == TokenKind::Colon;
-            if automap {
-                parser.advance();
-                parser.advance();
-            }
-            Ok(ClauseData::Enter {
-                automap,
-                items: parser.variable_list()?,
-            })
+        let automap = self.language() == HostLanguage::Fortran
+            && self.kind().keyword() == Some(Keyword::Automap)
+            && *self.next_kind() == TokenKind::Colon;
+        if automap {
+            self.advance();
+            self.advance();
+        }
+        Ok(ClauseData::Enter {
+            automap,
+            items: self.variable_list()?,
         })
     }
 
@@ -597,6 +690,7 @@ impl Parser<'_> {
                     };
                     depth = outer;
                 }
+                TokenKind::Semicolon if depth == 0 => return false,
                 TokenKind::Question if depth == 0 => conditions += 1,
                 TokenKind::Colon if depth == 0 => {
                     let Some(outer) = conditions.checked_sub(1) else {
@@ -626,10 +720,8 @@ impl Parser<'_> {
 
     /// `([strict :] value)`
     fn strict_value(&mut self) -> Result<(bool, Expression), ParseError> {
-        self.parenthesized(|parser| {
-            let strict = parser.modifier("`strict`", &[(Keyword::Strict, ())])?;
-            Ok((strict.is_some(), parser.value()?))
-        })
+        let strict = self.modifier("`strict`", &[(Keyword::Strict, ())])?;
+        Ok((strict.is_some(), self.value()?))
     }
 
     /// `([modifier :] list)`
@@ -638,171 +730,153 @@ impl Parser<'_> {
         expected: &'static str,
         choices: &[(Keyword, T)],
     ) -> Result<(Option<T>, Vec<ClauseItem>), ParseError> {
-        self.parenthesized(|parser| {
-            let modifier = parser.modifier(expected, choices)?;
-            Ok((modifier, parser.variable_list()?))
-        })
+        let modifier = self.modifier(expected, choices)?;
+        Ok((modifier, self.variable_list()?))
     }
 
     /// `([ancestor :] value)`
     fn device(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let modifier = parser.modifier(
-                "`ancestor` or `device_num`",
-                &[
-                    (Keyword::Ancestor, DeviceModifier::Ancestor),
-                    (Keyword::DeviceNum, DeviceModifier::DeviceNum),
-                ],
-            )?;
-            Ok(ClauseData::Device {
-                modifier,
-                device_num: parser.value()?,
-            })
+        let modifier = self.modifier(
+            "`ancestor` or `device_num`",
+            &[
+                (Keyword::Ancestor, DeviceModifier::Ancestor),
+                (Keyword::DeviceNum, DeviceModifier::DeviceNum),
+            ],
+        )?;
+        Ok(ClauseData::Device {
+            modifier,
+            device_num: self.value()?,
         })
     }
 
     /// `([strict :] list of numbers)`
     fn num_threads(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let strict = parser.modifier("`strict`", &[(Keyword::Strict, ())])?;
-            Ok(ClauseData::NumThreads {
-                strict: strict.is_some(),
-                nthreads: parser.list(|parser| parser.integer(IntegerRange::Positive))?,
-            })
+        let strict = self.modifier("`strict`", &[(Keyword::Strict, ())])?;
+        Ok(ClauseData::NumThreads {
+            strict: strict.is_some(),
+            nthreads: self.list(|parser| parser.integer(IntegerRange::Positive))?,
         })
     }
 
     /// `([lower :] upper)`
     fn num_teams(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let error = parser.invalid_clause(ClauseError::LowerBoundAboveUpperBound);
-            let lower_bound = if parser.at_modifiers() {
-                let lower = parser.integer(IntegerRange::Positive)?;
-                parser.expect(&TokenKind::Colon)?;
-                Some(lower)
-            } else {
-                None
-            };
-            let upper_bound = parser.integer(IntegerRange::Positive)?;
-            let lower = lower_bound.as_ref().map(|lower| known_integer(lower.ast()));
-            if let (Some(KnownInteger::Value(lower)), KnownInteger::Value(upper)) =
-                (lower, known_integer(upper_bound.ast()))
-                && lower > upper
-            {
-                return Err(error);
-            }
-            Ok(ClauseData::NumTeams {
-                lower_bound,
-                upper_bound,
-            })
+        let error = self.invalid_clause(ClauseError::LowerBoundAboveUpperBound);
+        let lower_bound = if self.at_modifiers() {
+            let lower = self.integer(IntegerRange::Positive)?;
+            self.expect(&TokenKind::Colon)?;
+            Some(lower)
+        } else {
+            None
+        };
+        let upper_bound = self.integer(IntegerRange::Positive)?;
+        let lower = lower_bound.as_ref().map(|lower| known_integer(lower.ast()));
+        if let (Some(KnownInteger::Value(lower)), KnownInteger::Value(upper)) =
+            (lower, known_integer(upper_bound.ast()))
+            && lower > upper
+        {
+            return Err(error);
+        }
+        Ok(ClauseData::NumTeams {
+            lower_bound,
+            upper_bound,
         })
     }
 
     /// `(allocator : list)` or `(allocator(…), align(…) : list)`
     fn allocate(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let mut allocator = None;
-            let mut alignment = None;
-            let mut source_syntax = AllocateSourceSyntax::Unmodified;
-            if parser.at_modifiers() {
-                if parser.at_call_of(Keyword::Allocator) || parser.at_call_of(Keyword::Align) {
-                    source_syntax = AllocateSourceSyntax::Modifiers;
-                    parser.list(|parser| {
-                        if parser.at_call_of(Keyword::Allocator) {
-                            parser.set(&mut allocator, |parser| {
-                                parser.advance();
-                                parser.parenthesized(Self::value)
-                            })
-                        } else if parser.at_call_of(Keyword::Align) {
-                            parser.set(&mut alignment, |parser| {
-                                parser.advance();
-                                parser.parenthesized(|parser| {
-                                    parser.integer(IntegerRange::PowerOfTwo)
-                                })
-                            })
-                        } else {
-                            Err(parser.unexpected("`allocator(…)` or `align(…)`"))
-                        }
-                    })?;
-                } else {
-                    source_syntax = AllocateSourceSyntax::SimpleAllocator;
-                    allocator = Some(parser.value()?);
-                }
-                parser.expect(&TokenKind::Colon)?;
+        let mut allocator = None;
+        let mut alignment = None;
+        let mut source_syntax = AllocateSourceSyntax::Unmodified;
+        if self.at_modifiers() {
+            if self.at_call_of(Keyword::Allocator) || self.at_call_of(Keyword::Align) {
+                source_syntax = AllocateSourceSyntax::Modifiers;
+                self.list(|parser| {
+                    if parser.at_call_of(Keyword::Allocator) {
+                        parser.set(&mut allocator, |parser| {
+                            parser.advance();
+                            parser.parenthesized(Self::value)
+                        })
+                    } else if parser.at_call_of(Keyword::Align) {
+                        parser.set(&mut alignment, |parser| {
+                            parser.advance();
+                            parser.parenthesized(|parser| parser.integer(IntegerRange::PowerOfTwo))
+                        })
+                    } else {
+                        Err(parser.unexpected("`allocator(…)` or `align(…)`"))
+                    }
+                })?;
+            } else {
+                source_syntax = AllocateSourceSyntax::SimpleAllocator;
+                allocator = Some(self.value()?);
             }
-            Ok(ClauseData::Allocate {
-                allocator,
-                alignment,
-                items: parser.variable_list()?,
-                source_syntax,
-            })
+            self.expect(&TokenKind::Colon)?;
+        }
+        Ok(ClauseData::Allocate {
+            allocator,
+            alignment,
+            items: self.variable_list()?,
+            source_syntax,
         })
     }
 
     /// `(list [: alignment])`
     fn aligned(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let items = parser.variable_list()?;
-            let alignment = if parser.eat(&TokenKind::Colon) {
-                Some(parser.integer(IntegerRange::PowerOfTwo)?)
-            } else {
-                None
-            };
-            Ok(ClauseData::Aligned { items, alignment })
-        })
+        let items = self.variable_list()?;
+        let alignment = if self.eat(&TokenKind::Colon) {
+            Some(self.integer(IntegerRange::PowerOfTwo)?)
+        } else {
+            None
+        };
+        Ok(ClauseData::Aligned { items, alignment })
     }
 
     /// `(list : val, step(2))`, `(list : 2)` or, up to OpenMP 5.1,
     /// `(val(list) : 2)`
     fn linear(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            if let Some(modifier) = parser.linear_modifier()
-                && *parser.next_kind() == TokenKind::LeftParen
-            {
-                parser.advance();
-                let items = parser.parenthesized(Self::linear_items)?;
-                let step = if parser.eat(&TokenKind::Colon) {
-                    Some(parser.value()?)
-                } else {
-                    None
-                };
-                return Ok(ClauseData::Linear {
-                    modifier: Some(modifier),
-                    items,
-                    step,
-                    source_syntax: LinearSourceSyntax::ModifierPrefix,
-                });
-            }
-            let items = parser.linear_items()?;
-            let mut modifier = None;
-            let mut step = None;
-            let mut source_syntax = LinearSourceSyntax::Historical;
-            if parser.eat(&TokenKind::Colon) {
-                if parser.at_linear_modifier() {
-                    source_syntax = LinearSourceSyntax::CanonicalModifiers;
-                    parser.list(|parser| match parser.linear_modifier() {
-                        Some(value) => parser.set(&mut modifier, |parser| {
-                            parser.advance();
-                            Ok(value)
-                        }),
-                        None if parser.at_call_of(Keyword::Step) => {
-                            parser.set(&mut step, |parser| {
-                                parser.advance();
-                                parser.parenthesized(Self::value)
-                            })
-                        }
-                        None => Err(parser.unexpected("`val`, `ref`, `uval` or `step(…)`")),
-                    })?;
-                } else {
-                    step = Some(parser.value()?);
-                }
-            }
-            Ok(ClauseData::Linear {
-                modifier,
+        if let Some(modifier) = self.linear_modifier()
+            && *self.next_kind() == TokenKind::LeftParen
+        {
+            self.advance();
+            let items = self.parenthesized(Self::linear_items)?;
+            let step = if self.eat(&TokenKind::Colon) {
+                Some(self.value()?)
+            } else {
+                None
+            };
+            return Ok(ClauseData::Linear {
+                modifier: Some(modifier),
                 items,
                 step,
-                source_syntax,
-            })
+                source_syntax: LinearSourceSyntax::ModifierPrefix,
+            });
+        }
+        let items = self.linear_items()?;
+        let mut modifier = None;
+        let mut step = None;
+        let mut source_syntax = LinearSourceSyntax::Historical;
+        if self.eat(&TokenKind::Colon) {
+            if self.at_linear_modifier() {
+                source_syntax = LinearSourceSyntax::CanonicalModifiers;
+                self.list(|parser| match parser.linear_modifier() {
+                    Some(value) => parser.set(&mut modifier, |parser| {
+                        parser.advance();
+                        Ok(value)
+                    }),
+                    None if parser.at_call_of(Keyword::Step) => parser.set(&mut step, |parser| {
+                        parser.advance();
+                        parser.parenthesized(Self::value)
+                    }),
+                    None => Err(parser.unexpected("`val`, `ref`, `uval` or `step(…)`")),
+                })?;
+            } else {
+                step = Some(self.value()?);
+            }
+        }
+        Ok(ClauseData::Linear {
+            modifier,
+            items,
+            step,
+            source_syntax,
         })
     }
 
@@ -850,62 +924,58 @@ impl Parser<'_> {
 
     /// `([modifiers :] kind [, chunk size])`
     fn schedule(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let error = parser.invalid_clause(ClauseError::ConflictingModifiers);
-            let mut modifiers = Vec::new();
-            if parser.at_modifiers() {
-                parser.list(|parser| {
-                    let repeated = parser.invalid_clause(ClauseError::RepeatedModifier);
-                    let modifier = parser.choice(
-                        "`monotonic`, `nonmonotonic` or `simd`",
-                        &[
-                            (Keyword::Monotonic, ScheduleModifier::Monotonic),
-                            (Keyword::Nonmonotonic, ScheduleModifier::Nonmonotonic),
-                            (Keyword::Simd, ScheduleModifier::Simd),
-                        ],
-                    )?;
-                    if modifiers.contains(&modifier) {
-                        return Err(repeated);
-                    }
-                    modifiers.push(modifier);
-                    Ok(())
-                })?;
-                parser.expect(&TokenKind::Colon)?;
-            }
-            if modifiers.contains(&ScheduleModifier::Monotonic)
-                && modifiers.contains(&ScheduleModifier::Nonmonotonic)
-            {
-                return Err(error);
-            }
-            let kind = parser.choice(
-                "kind of schedule",
-                &[
-                    (Keyword::Static, ScheduleKind::Static),
-                    (Keyword::Dynamic, ScheduleKind::Dynamic),
-                    (Keyword::Guided, ScheduleKind::Guided),
-                    (Keyword::Auto, ScheduleKind::Auto),
-                    (Keyword::Runtime, ScheduleKind::Runtime),
-                ],
-            )?;
-            let error = parser.invalid_clause(ClauseError::ChunkWithoutUse);
-            let chunk_size = parser.chunk_size()?;
-            if chunk_size.is_some() && matches!(kind, ScheduleKind::Auto | ScheduleKind::Runtime) {
-                return Err(error);
-            }
-            Ok(ClauseData::Schedule {
-                kind,
-                modifiers,
-                chunk_size,
-            })
+        let error = self.invalid_clause(ClauseError::ConflictingModifiers);
+        let mut modifiers = Vec::new();
+        if self.at_modifiers() {
+            self.list(|parser| {
+                let repeated = parser.invalid_clause(ClauseError::RepeatedModifier);
+                let modifier = parser.choice(
+                    "`monotonic`, `nonmonotonic` or `simd`",
+                    &[
+                        (Keyword::Monotonic, ScheduleModifier::Monotonic),
+                        (Keyword::Nonmonotonic, ScheduleModifier::Nonmonotonic),
+                        (Keyword::Simd, ScheduleModifier::Simd),
+                    ],
+                )?;
+                if modifiers.contains(&modifier) {
+                    return Err(repeated);
+                }
+                modifiers.push(modifier);
+                Ok(())
+            })?;
+            self.expect(&TokenKind::Colon)?;
+        }
+        if modifiers.contains(&ScheduleModifier::Monotonic)
+            && modifiers.contains(&ScheduleModifier::Nonmonotonic)
+        {
+            return Err(error);
+        }
+        let kind = self.choice(
+            "kind of schedule",
+            &[
+                (Keyword::Static, ScheduleKind::Static),
+                (Keyword::Dynamic, ScheduleKind::Dynamic),
+                (Keyword::Guided, ScheduleKind::Guided),
+                (Keyword::Auto, ScheduleKind::Auto),
+                (Keyword::Runtime, ScheduleKind::Runtime),
+            ],
+        )?;
+        let error = self.invalid_clause(ClauseError::ChunkWithoutUse);
+        let chunk_size = self.chunk_size()?;
+        if chunk_size.is_some() && matches!(kind, ScheduleKind::Auto | ScheduleKind::Runtime) {
+            return Err(error);
+        }
+        Ok(ClauseData::Schedule {
+            kind,
+            modifiers,
+            chunk_size,
         })
     }
 
     fn dist_schedule(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            Ok(ClauseData::DistSchedule {
-                kind: parser.choice("`static`", &[(Keyword::Static, ScheduleKind::Static)])?,
-                chunk_size: parser.chunk_size()?,
-            })
+        Ok(ClauseData::DistSchedule {
+            kind: self.choice("`static`", &[(Keyword::Static, ScheduleKind::Static)])?,
+            chunk_size: self.chunk_size()?,
         })
     }
 
@@ -919,49 +989,42 @@ impl Parser<'_> {
 
     /// `(behavior [: category])`
     fn defaultmap(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let behavior = parser.choice(
-                "behavior of `defaultmap`",
-                &[
-                    (Keyword::Alloc, DefaultmapBehavior::Alloc),
-                    (Keyword::To, DefaultmapBehavior::To),
-                    (Keyword::From, DefaultmapBehavior::From),
-                    (Keyword::Tofrom, DefaultmapBehavior::Tofrom),
-                    (Keyword::Firstprivate, DefaultmapBehavior::Firstprivate),
-                    (Keyword::None, DefaultmapBehavior::None),
-                    (Keyword::Default, DefaultmapBehavior::Default),
-                    (Keyword::Present, DefaultmapBehavior::Present),
-                    (Keyword::Private, DefaultmapBehavior::Private),
-                    (Keyword::SelfWord, DefaultmapBehavior::SelfMap),
-                    (Keyword::Storage, DefaultmapBehavior::Storage),
-                ],
-            )?;
-            Ok(ClauseData::Defaultmap {
-                behavior,
-                category: parser.variable_category()?,
-            })
+        let behavior = self.choice(
+            "behavior of `defaultmap`",
+            &[
+                (Keyword::Alloc, DefaultmapBehavior::Alloc),
+                (Keyword::To, DefaultmapBehavior::To),
+                (Keyword::From, DefaultmapBehavior::From),
+                (Keyword::Tofrom, DefaultmapBehavior::Tofrom),
+                (Keyword::Firstprivate, DefaultmapBehavior::Firstprivate),
+                (Keyword::None, DefaultmapBehavior::None),
+                (Keyword::Default, DefaultmapBehavior::Default),
+                (Keyword::Present, DefaultmapBehavior::Present),
+                (Keyword::Private, DefaultmapBehavior::Private),
+                (Keyword::SelfWord, DefaultmapBehavior::SelfMap),
+                (Keyword::Storage, DefaultmapBehavior::Storage),
+            ],
+        )?;
+        Ok(ClauseData::Defaultmap {
+            behavior,
+            category: self.variable_category()?,
         })
     }
 
-    /// `(sharing [: category])`, or nothing if the clause of a metadirective
-    /// names another directive
-    fn default_sharing(&mut self) -> Result<Option<ClauseData>, ParseError> {
-        let choices = [
-            (Keyword::Shared, DefaultKind::Shared),
-            (Keyword::None, DefaultKind::None),
-            (Keyword::Private, DefaultKind::Private),
-            (Keyword::Firstprivate, DefaultKind::Firstprivate),
-        ];
-        let next = self.next_kind().keyword();
-        if !choices.iter().any(|(name, _)| next == Some(*name)) {
-            return Ok(None);
-        }
-        self.parenthesized(|parser| {
-            let kind = parser.choice("data-sharing attribute", &choices)?;
-            Ok(Some(ClauseData::Default {
-                category: parser.variable_category()?,
-                kind,
-            }))
+    /// `sharing [: category]`
+    fn default_sharing(&mut self) -> Result<ClauseData, ParseError> {
+        let kind = self.choice(
+            "data-sharing attribute",
+            &[
+                (Keyword::Shared, DefaultKind::Shared),
+                (Keyword::None, DefaultKind::None),
+                (Keyword::Private, DefaultKind::Private),
+                (Keyword::Firstprivate, DefaultKind::Firstprivate),
+            ],
+        )?;
+        Ok(ClauseData::Default {
+            category: self.variable_category()?,
+            kind,
         })
     }
 
@@ -1012,54 +1075,50 @@ impl Parser<'_> {
 
     /// `(inout)`, and since OpenMP 6.0 `(inout : object)`
     fn depobj_update(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let dependence = parser.choice(
-                "dependence type",
-                &[
-                    (Keyword::In, DepobjUpdateDependence::In),
-                    (Keyword::Out, DepobjUpdateDependence::Out),
-                    (Keyword::Inout, DepobjUpdateDependence::Inout),
-                    (Keyword::Inoutset, DepobjUpdateDependence::Inoutset),
-                    (
-                        Keyword::Mutexinoutset,
-                        DepobjUpdateDependence::Mutexinoutset,
-                    ),
-                ],
-            )?;
-            let variable = if parser.eat(&TokenKind::Colon) {
-                Some(parser.variable()?)
-            } else {
-                None
-            };
-            Ok(ClauseData::DepobjUpdate {
-                dependence,
-                variable,
-            })
+        let dependence = self.choice(
+            "dependence type",
+            &[
+                (Keyword::In, DepobjUpdateDependence::In),
+                (Keyword::Out, DepobjUpdateDependence::Out),
+                (Keyword::Inout, DepobjUpdateDependence::Inout),
+                (Keyword::Inoutset, DepobjUpdateDependence::Inoutset),
+                (
+                    Keyword::Mutexinoutset,
+                    DepobjUpdateDependence::Mutexinoutset,
+                ),
+            ],
+        )?;
+        let variable = if self.eat(&TokenKind::Colon) {
+            Some(self.variable()?)
+        } else {
+            None
+        };
+        Ok(ClauseData::DepobjUpdate {
+            dependence,
+            variable,
         })
     }
 
     /// `(concurrent)` or `(reproducible : concurrent)`
     fn order(&mut self) -> Result<ClauseData, ParseError> {
-        self.parenthesized(|parser| {
-            let modifier = if *parser.next_kind() == TokenKind::Colon {
-                let modifier = parser.choice(
-                    "`reproducible` or `unconstrained`",
-                    &[
-                        (Keyword::Reproducible, OrderModifier::Reproducible),
-                        (Keyword::Unconstrained, OrderModifier::Unconstrained),
-                    ],
-                )?;
-                parser.advance();
-                Some(modifier)
-            } else {
-                None
-            };
-            let kind = parser.choice(
-                "`concurrent`",
-                &[(Keyword::Concurrent, OrderKind::Concurrent)],
+        let modifier = if *self.next_kind() == TokenKind::Colon {
+            let modifier = self.choice(
+                "`reproducible` or `unconstrained`",
+                &[
+                    (Keyword::Reproducible, OrderModifier::Reproducible),
+                    (Keyword::Unconstrained, OrderModifier::Unconstrained),
+                ],
             )?;
-            Ok(ClauseData::Order { modifier, kind })
-        })
+            self.advance();
+            Some(modifier)
+        } else {
+            None
+        };
+        let kind = self.choice(
+            "`concurrent`",
+            &[(Keyword::Concurrent, OrderKind::Concurrent)],
+        )?;
+        Ok(ClauseData::Order { modifier, kind })
     }
 }
 

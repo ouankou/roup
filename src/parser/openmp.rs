@@ -2,9 +2,7 @@ use super::{
     ClauseRegistry, ClauseRegistryBuilder, ClauseRule, DirectiveRegistry, DirectiveRegistryBuilder,
     Parser,
 };
-use crate::parser::clause::{
-    ClauseKind, ReductionModifier, ReductionOperator, parse_variable_list,
-};
+use crate::parser::clause::ClauseKind;
 
 // Tokenize unknown spellings so semantic lowering can recognize typed
 // implementation-defined `requires` properties. In every other context the
@@ -68,7 +66,6 @@ openmp_clauses! {
     Default => { name: "default", rule: ClauseRule::Parenthesized },
     Defaultmap => { name: "defaultmap", rule: ClauseRule::Parenthesized },
     Depend => { name: "depend", rule: ClauseRule::Parenthesized },
-    DepobjUpdate => { name: "depobj_update", rule: ClauseRule::Parenthesized },
     Destroy => { name: "destroy", rule: ClauseRule::Flexible },
     Detach => { name: "detach", rule: ClauseRule::Parenthesized },
     Device => { name: "device", rule: ClauseRule::Parenthesized },
@@ -93,7 +90,7 @@ openmp_clauses! {
     Hint => { name: "hint", rule: ClauseRule::Parenthesized },
     Holds => { name: "holds", rule: ClauseRule::Parenthesized },
     If => { name: "if", rule: ClauseRule::Parenthesized },
-    InReduction => { name: "in_reduction", rule: ClauseRule::Custom(parse_openmp_in_reduction_clause) },
+    InReduction => { name: "in_reduction", rule: ClauseRule::Parenthesized },
     Induction => { name: "induction", rule: ClauseRule::Parenthesized },
     Inductor => { name: "inductor", rule: ClauseRule::Parenthesized },
     Inbranch => { name: "inbranch", rule: ClauseRule::Flexible },
@@ -138,7 +135,7 @@ openmp_clauses! {
     ProcBind => { name: "proc_bind", rule: ClauseRule::Parenthesized },
     Public => { name: "public", rule: ClauseRule::Flexible },
     Read => { name: "read", rule: ClauseRule::Flexible },
-    Reduction => { name: "reduction", rule: ClauseRule::Custom(parse_openmp_reduction_clause) },
+    Reduction => { name: "reduction", rule: ClauseRule::Parenthesized },
     Release => { name: "release", rule: ClauseRule::Flexible },
     Relaxed => { name: "relaxed", rule: ClauseRule::Flexible },
     Replayable => { name: "replayable", rule: ClauseRule::Flexible },
@@ -155,7 +152,7 @@ openmp_clauses! {
     Simd => { name: "simd", rule: ClauseRule::Flexible },
     Simdlen => { name: "simdlen", rule: ClauseRule::Parenthesized },
     Sizes => { name: "sizes", rule: ClauseRule::Parenthesized },
-    TaskReduction => { name: "task_reduction", rule: ClauseRule::Custom(parse_openmp_task_reduction_clause) },
+    TaskReduction => { name: "task_reduction", rule: ClauseRule::Parenthesized },
     ThreadLimit => { name: "thread_limit", rule: ClauseRule::Parenthesized },
     Threads => { name: "threads", rule: ClauseRule::Flexible },
     Threadset => { name: "threadset", rule: ClauseRule::Parenthesized },
@@ -459,171 +456,6 @@ fn parse_parenthesized(
     Ok((rest, Parenthesized { source, content }))
 }
 
-fn parse_openmp_reduction_clause<'a>(
-    name: std::borrow::Cow<'a, str>,
-    input: &'a str,
-    case_insensitive: bool,
-) -> nom::IResult<&'a str, super::Clause<'a>> {
-    parse_openmp_reduction_like_clause(name, input, true, case_insensitive)
-}
-
-fn parse_openmp_in_reduction_clause<'a>(
-    name: std::borrow::Cow<'a, str>,
-    input: &'a str,
-    case_insensitive: bool,
-) -> nom::IResult<&'a str, super::Clause<'a>> {
-    parse_openmp_reduction_like_clause(name, input, false, case_insensitive)
-}
-
-fn parse_openmp_task_reduction_clause<'a>(
-    name: std::borrow::Cow<'a, str>,
-    input: &'a str,
-    case_insensitive: bool,
-) -> nom::IResult<&'a str, super::Clause<'a>> {
-    parse_openmp_reduction_like_clause(name, input, false, case_insensitive)
-}
-
-fn parse_openmp_reduction_like_clause<'a>(
-    name: std::borrow::Cow<'a, str>,
-    input: &'a str,
-    allow_modifiers: bool,
-    case_insensitive: bool,
-) -> nom::IResult<&'a str, super::Clause<'a>> {
-    use nom::error::{Error, ErrorKind};
-
-    let (rest, parenthesized) = parse_parenthesized(input, case_insensitive)?;
-    let content = parenthesized.content;
-    let (modifiers_segment, values_segment) = crate::ir::lang::split_once_top_level(content, ':')
-        .map_err(|_| nom::Err::Error(Error::new(rest, ErrorKind::Tag)))?
-        .ok_or_else(|| nom::Err::Error(Error::new(rest, ErrorKind::Tag)))?;
-    let modifiers_segment = modifiers_segment.trim();
-
-    let variables_source = values_segment.trim();
-    if parse_variable_list(variables_source).is_err() {
-        return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
-    }
-
-    let tokens = parse_variable_list(modifiers_segment)
-        .map_err(|_| nom::Err::Error(Error::new(rest, ErrorKind::Tag)))?;
-
-    let Some(operator_token) = tokens.last().map(|token| token.trim()) else {
-        return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
-    };
-    let mut directive_name_modifier = None;
-    let mut modifiers = Vec::new();
-    let mut modifier_items = Vec::new();
-    for modifier_token in &tokens[..tokens.len() - 1] {
-        let reduction_modifier = allow_modifiers
-            .then(|| map_reduction_modifier(modifier_token.trim(), case_insensitive))
-            .flatten();
-        let Some((modifier, items)) = reduction_modifier else {
-            // Every clause can also name the construct that it applies to.
-            let name = std::borrow::Cow::Borrowed(modifier_token.trim());
-            if directive_name_modifier.replace(name).is_some() {
-                return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
-            }
-            continue;
-        };
-        modifiers.push(modifier);
-        modifier_items.push(items);
-    }
-
-    let Some((operator, user_identifier)) =
-        map_reduction_operator(operator_token, case_insensitive)
-    else {
-        return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
-    };
-
-    Ok((
-        rest,
-        super::Clause {
-            name,
-            kind: ClauseKind::ReductionClause {
-                directive_name_modifier,
-                modifiers,
-                modifier_items,
-                operator,
-                user_defined_identifier: user_identifier,
-                variables_source: std::borrow::Cow::Borrowed(variables_source),
-            },
-        },
-    ))
-}
-
-fn map_reduction_modifier<'a>(
-    token: &'a str,
-    case_insensitive: bool,
-) -> Option<(ReductionModifier, Vec<std::borrow::Cow<'a, str>>)> {
-    let canonical = if case_insensitive {
-        std::borrow::Cow::Owned(token.to_ascii_lowercase())
-    } else {
-        std::borrow::Cow::Borrowed(token)
-    };
-    if canonical == "original" {
-        return Some((ReductionModifier::Original, Vec::new()));
-    }
-    if canonical.starts_with("original") {
-        let parenthesized = token["original".len()..].trim_start();
-        let inner_start = parenthesized.strip_prefix('(')?;
-        let close = crate::lexer::find_matching_parenthesis(inner_start, case_insensitive)?;
-        if !inner_start[close + 1..].trim().is_empty() {
-            return None;
-        }
-        let inner = inner_start[..close].trim();
-        let items = crate::parser::clause::parse_variable_list(inner)
-            .ok()?
-            .into_iter()
-            .map(std::borrow::Cow::Borrowed)
-            .collect();
-        return Some((ReductionModifier::Original, items));
-    }
-    match canonical.as_ref() {
-        "task" => Some((ReductionModifier::Task, Vec::new())),
-        "inscan" => Some((ReductionModifier::Inscan, Vec::new())),
-        "default" => Some((ReductionModifier::Default, Vec::new())),
-        _ => None,
-    }
-}
-
-fn map_reduction_operator(
-    token: &str,
-    case_insensitive: bool,
-) -> Option<(ReductionOperator, Option<std::borrow::Cow<'_, str>>)> {
-    let normalized = token.trim();
-    let lower = normalized.to_ascii_lowercase();
-    let canonical = if case_insensitive {
-        lower.as_str()
-    } else {
-        normalized
-    };
-    let operator = match canonical {
-        "+" => ReductionOperator::Add,
-        "-" => ReductionOperator::Sub,
-        "*" => ReductionOperator::Mul,
-        "max" => ReductionOperator::Max,
-        "min" => ReductionOperator::Min,
-        "&" => ReductionOperator::BitAnd,
-        "|" => ReductionOperator::BitOr,
-        "^" => ReductionOperator::BitXor,
-        "&&" => ReductionOperator::LogAnd,
-        "||" => ReductionOperator::LogOr,
-        ".and." => ReductionOperator::FortAnd,
-        ".or." => ReductionOperator::FortOr,
-        ".eqv." => ReductionOperator::FortEqv,
-        ".neqv." => ReductionOperator::FortNeqv,
-        "iand" => ReductionOperator::FortIand,
-        "ior" => ReductionOperator::FortIor,
-        "ieor" => ReductionOperator::FortIeor,
-        _ => ReductionOperator::UserDefined,
-    };
-
-    if matches!(operator, ReductionOperator::UserDefined) {
-        Some((operator, Some(std::borrow::Cow::Borrowed(normalized))))
-    } else {
-        Some((operator, None))
-    }
-}
-
 // Custom parser for allocate directive: allocate(list) [clauses].
 fn parse_allocate_directive<'a>(
     name: std::borrow::Cow<'a, str>,
@@ -752,8 +584,7 @@ fn parse_depobj_directive<'a>(
     } else {
         (trimmed, None)
     };
-    let (rest, mut clauses) = clause_registry.parse_sequence(rest)?;
-    remap_depobj_update_clauses(&mut clauses);
+    let (rest, clauses) = clause_registry.parse_sequence(rest)?;
 
     Ok((
         rest,
@@ -763,15 +594,6 @@ fn parse_depobj_directive<'a>(
             clauses,
         },
     ))
-}
-
-fn remap_depobj_update_clauses(clauses: &mut [crate::parser::clause::LocatedClause<'_>]) {
-    for clause in clauses {
-        let kind = crate::parser::lookup_clause_name(clause.name.as_ref());
-        if matches!(kind, crate::parser::ClauseName::Update) {
-            clause.name = std::borrow::Cow::Borrowed(OpenMpClause::DepobjUpdate.name());
-        }
-    }
 }
 
 // Custom parser for cancel directive: cancel construct-type [clauses].

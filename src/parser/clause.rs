@@ -282,7 +282,6 @@ static CLAUSE_MAP: Lazy<HashMap<&'static str, ClauseName>> = Lazy::new(|| {
     insert!("match", ClauseName::Match);
     insert!("task_reduction", ClauseName::TaskReduction);
     insert!("destroy", ClauseName::Destroy);
-    insert!("depobj_update", ClauseName::DepobjUpdate);
     insert!("compare", ClauseName::Compare);
     insert!("partial", ClauseName::Partial);
     insert!("full", ClauseName::Full);
@@ -398,41 +397,8 @@ pub(crate) fn lookup_clause_name(name: &str) -> ClauseName {
         .unwrap_or(ClauseName::Other(Cow::Owned(name.to_string())))
 }
 
+#[cfg(test)]
 type ClauseParserFn = for<'a> fn(Cow<'a, str>, &'a str, bool) -> IResult<&'a str, Clause<'a>>;
-
-/// Reduction clause operator
-#[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
-pub(crate) enum ReductionOperator {
-    Add,    // +
-    Sub,    // -
-    Mul,    // *
-    Max,    // max
-    Min,    // min
-    BitAnd, // &
-    BitOr,  // |
-    BitXor, // ^
-    LogAnd, // &&
-    LogOr,  // ||
-    // Fortran operators
-    FortAnd,  // .and.
-    FortOr,   // .or.
-    FortEqv,  // .eqv.
-    FortNeqv, // .neqv.
-    FortIand, // iand
-    FortIor,  // ior
-    FortIeor, // ieor
-    /// User-defined reduction operator
-    UserDefined,
-}
-
-/// Reduction clause modifiers (OpenMP 5.x).
-#[derive(Debug, PartialEq, Eq, Hash, Clone, Copy)]
-pub(crate) enum ReductionModifier {
-    Task,
-    Inscan,
-    Default,
-    Original,
-}
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub(crate) enum ClauseKind<'a> {
@@ -442,15 +408,6 @@ pub(crate) enum ClauseKind<'a> {
     /// clause. Exact 5.2-and-earlier parsing rejects this token shape because
     /// those versions forbid combining a memory order with a flush list.
     FlushMemoryOrderArgument(Cow<'a, str>),
-    /// Structured reduction clause with operator
-    ReductionClause {
-        directive_name_modifier: Option<Cow<'a, str>>,
-        modifiers: Vec<ReductionModifier>,
-        modifier_items: Vec<Vec<Cow<'a, str>>>,
-        operator: ReductionOperator,
-        user_defined_identifier: Option<Cow<'a, str>>,
-        variables_source: Cow<'a, str>,
-    },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -548,6 +505,7 @@ pub(crate) enum ClauseRule {
     Bare,
     Parenthesized,
     Flexible,
+    #[cfg(test)]
     Custom(ClauseParserFn),
     Unsupported,
 }
@@ -576,6 +534,7 @@ impl ClauseRule {
                     ClauseRule::Bare.parse(name, input, case_insensitive)
                 }
             }
+            #[cfg(test)]
             ClauseRule::Custom(parser) => parser(name, input, case_insensitive),
             ClauseRule::Unsupported => Err(nom::Err::Failure(nom::error::Error::new(
                 input,

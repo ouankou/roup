@@ -663,21 +663,18 @@ pub struct UsesAllocatorSpec {
 }
 
 impl UsesAllocatorSpec {
-    pub(crate) fn new(
+    pub(crate) const fn new(
         allocator: UsesAllocatorKind,
         traits: Option<Expression>,
         memspace: Option<OmpMemorySpace>,
         source_syntax: UsesAllocatorSourceSyntax,
-    ) -> Result<Self, &'static str> {
-        if source_syntax == UsesAllocatorSourceSyntax::Historical && memspace.is_some() {
-            return Err("historical uses_allocators syntax only supports a traits expression");
-        }
-        Ok(Self {
+    ) -> Self {
+        Self {
             allocator,
             traits,
             memspace,
             source_syntax,
-        })
+        }
     }
 
     #[must_use]

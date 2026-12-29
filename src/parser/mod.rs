@@ -14,7 +14,6 @@ pub(crate) use ast_builder::AstBuildError;
 
 pub(crate) use clause::{
     Clause, ClauseKind, ClauseName, ClauseRegistry, ClauseRegistryBuilder, ClauseRule,
-    lookup_clause_name,
 };
 pub(crate) use directive::{
     Directive, DirectiveRegistry, DirectiveRegistryBuilder, LocatedDirective,

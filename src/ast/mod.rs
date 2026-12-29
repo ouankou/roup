@@ -13,6 +13,7 @@ use crate::host::{
     HostLanguage, Initializer, InitializerList, NameRoot, NameSegment, QualifiedName, TypeName,
 };
 use crate::ir::{ClauseData, ClauseItem, Expression, Identifier, Variable};
+use crate::keyword::{Keyword, Words};
 use crate::parser::ClauseName;
 use crate::parser::directive_kind::DirectiveName;
 use crate::source::Span;
@@ -276,24 +277,18 @@ pub enum OmpClauseSourceAlias {
 
 impl OmpClause {
     pub(crate) fn new(
-        kind: OmpClauseKind,
         payload: OmpClausePayload,
         directive_name_modifier: Option<OmpDirectiveKind>,
         source_alias: Option<OmpClauseSourceAlias>,
         source_separator: OmpClauseSourceSeparator,
         span: Span,
     ) -> Result<Self, AstInvariantError> {
-        if omp_payload_kind(&payload) != kind {
-            return Err(AstInvariantError::new(
-                "OpenMP clause kind does not match its typed payload",
-            ));
-        }
         if !omp_payload_has_required_contents(&payload) {
             return Err(AstInvariantError::new(
                 "OpenMP clause payload is missing required typed data",
             ));
         }
-        if !omp_alias_matches_kind(source_alias, kind) {
+        if !omp_alias_matches_kind(source_alias, omp_payload_kind(&payload)) {
             return Err(AstInvariantError::new(
                 "OpenMP clause alias provenance does not match its canonical kind",
             ));
@@ -2484,6 +2479,26 @@ pub enum AccDataKind {
     Delete,
 }
 
+impl OmpDirectiveKind {
+    pub(crate) fn from_words(words: &[Keyword]) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|kind| kind.words().as_slice() == words)
+    }
+
+    /// The words of a name that Fortran writes without blanks: `paralleldo`
+    pub(crate) fn split_name(name: &str) -> Option<Vec<Keyword>> {
+        let mut parts: Vec<_> = Self::ALL
+            .iter()
+            .flat_map(|kind| kind.words().as_slice().to_vec())
+            .collect();
+        parts.sort_unstable();
+        parts.dedup();
+        Keyword::split(name, &parts)
+    }
+}
+
 impl OmpClauseKind {
     /// Whether the clause's modifiers stand behind its arguments, as in
     /// `aligned(pointer: 64)`.
@@ -2492,6 +2507,15 @@ impl OmpClauseKind {
         matches!(
             self,
             Self::Aligned | Self::Default | Self::Defaultmap | Self::Linear
+        )
+    }
+
+    /// Whether the last of the clause's modifiers is the name of an operation,
+    /// as in `reduction(task, +: sum)`.
+    pub(crate) const fn has_operation(self) -> bool {
+        matches!(
+            self,
+            Self::Reduction | Self::InReduction | Self::TaskReduction | Self::Induction
         )
     }
 }
@@ -3006,6 +3030,12 @@ macro_rules! define_omp_directive_kind {
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $( OmpDirectiveKind::$variant => $name, )+
+                }
+            }
+
+            const fn words(self) -> Words {
+                match self {
+                    $( OmpDirectiveKind::$variant => const { Words::new($name) }, )+
                 }
             }
         }
@@ -3587,7 +3617,6 @@ mod tests {
     fn clause_constructors_reject_empty_required_payloads() {
         assert!(
             OmpClause::new(
-                OmpClauseKind::Nontemporal,
                 ClauseData::ItemList {
                     kind: OmpClauseKind::Nontemporal,
                     items: Vec::new(),
@@ -3601,7 +3630,6 @@ mod tests {
         );
         assert!(
             OmpClause::new(
-                OmpClauseKind::Apply,
                 ClauseData::Apply {
                     loop_modifier: None,
                     applied_directives: Vec::new(),
@@ -3630,7 +3658,6 @@ mod tests {
     #[test]
     fn clause_identity_is_derived_from_the_payload() {
         let omp = OmpClause::new(
-            OmpClauseKind::Notinbranch,
             ClauseData::Branch {
                 kind: OmpClauseKind::Notinbranch,
                 condition: None,

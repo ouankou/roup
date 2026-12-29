@@ -286,6 +286,7 @@
   ! InvalidClause
 #pragma omp parallel firstprivate(saved, target)
 #pragma omp flush acq_rel(x,y,z)
+  ! InvalidClause
 #pragma omp for private(for,b,c)
   ! InvalidClause
 #pragma omp for firstprivate(tol,b,c)
