@@ -28,6 +28,7 @@ impl Language {
     fn from_heading(heading: &str) -> Self {
         let (profile, form) = match heading {
             "[C]" => (HostLanguageProfile::C(CStandard::C23), SourceForm::Pragma),
+            "[C18]" => (HostLanguageProfile::C(CStandard::C18), SourceForm::Pragma),
             "[C++]" => (
                 HostLanguageProfile::Cpp(CppStandard::Cpp23),
                 SourceForm::Pragma,
@@ -212,4 +213,15 @@ fn openmp_contracts() {
 #[test]
 fn openacc_contracts() {
     check(Dialect::OpenAcc, "openacc-contracts.txt", 41);
+}
+
+/// These have every form of the trees that the other files lack.
+#[test]
+fn openmp_forms() {
+    check(Dialect::OpenMp, "openmp-forms.txt", 119);
+}
+
+#[test]
+fn openacc_forms() {
+    check(Dialect::OpenAcc, "openacc-forms.txt", 14);
 }

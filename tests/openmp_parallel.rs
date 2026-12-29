@@ -15,7 +15,6 @@ fn item_name(item: &ClauseItem) -> String {
         ClauseItem::Identifier(identifier) => identifier.to_string(),
         ClauseItem::Variable(variable) => variable.to_string(),
         ClauseItem::FortranCommonBlock(name) => name.to_string(),
-        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 

@@ -444,7 +444,6 @@ typedef enum RoupAccVectorClauseTag {
 
 typedef enum RoupAccReductionOperator {
     ROUP_ACC_REDUCTION_OPERATOR_ADD,
-    ROUP_ACC_REDUCTION_OPERATOR_SUB,
     ROUP_ACC_REDUCTION_OPERATOR_MUL,
     ROUP_ACC_REDUCTION_OPERATOR_MAX,
     ROUP_ACC_REDUCTION_OPERATOR_MIN,
@@ -507,8 +506,6 @@ typedef enum RoupClauseItemTag {
      * `private(/workspace/)`).
      */
     ROUP_CLAUSE_ITEM_FORTRAN_COMMON_BLOCK,
-    /* Expression (e.g., `n > 100` in `if(n > 100)`) */
-    ROUP_CLAUSE_ITEM_EXPRESSION,
 } RoupClauseItemTag;
 
 typedef enum RoupAccSizeExpressionTag {
@@ -718,7 +715,7 @@ typedef enum RoupRealExponentKind {
     ROUP_REAL_EXPONENT_KIND_D,
 } RoupRealExponentKind;
 
-/* Standardized directive kinds accepted after a Fortran OpenACC `end`. */
+/* The directives with an end in Fortran. */
 typedef enum RoupAccEndKind {
     ROUP_ACC_END_KIND_ATOMIC,
     ROUP_ACC_END_KIND_DATA,
@@ -740,7 +737,6 @@ typedef enum RoupAccDirectiveParameterTag {
 } RoupAccDirectiveParameterTag;
 
 typedef enum RoupAccCacheItemTag {
-    ROUP_ACC_CACHE_ITEM_SCALAR,
     ROUP_ACC_CACHE_ITEM_ARRAY_ELEMENT,
     ROUP_ACC_CACHE_ITEM_CONTIGUOUS_SUBARRAY,
 } RoupAccCacheItemTag;
@@ -1414,11 +1410,6 @@ typedef enum RoupRequireModifierTag {
 } RoupRequireModifierTag;
 
 typedef enum RoupOmpClausePayloadTag {
-    /*
-     * Clause with no parameters. Its name is owned by the enclosing clause
-     * kind.
-     */
-    ROUP_OMP_CLAUSE_PAYLOAD_BARE,
     /* `nowait[(do_not_synchronize)]`. */
     ROUP_OMP_CLAUSE_PAYLOAD_NOWAIT,
     /* `nogroup[(do_not_synchronize)]`. */
@@ -2925,7 +2916,6 @@ struct RoupClauseItem {
         RoupString identifier;
         RoupExpr variable;
         RoupString fortran_common_block;
-        RoupExpr expression;
     };
 };
 
@@ -3225,7 +3215,6 @@ struct RoupAccWaitDirective {
 struct RoupAccCacheItem {
     RoupAccCacheItemTag tag;
     union {
-        RoupString scalar;
         RoupExpr array_element;
         RoupExpr contiguous_subarray;
     };
@@ -3617,7 +3606,6 @@ struct RoupOmpClausePayloadMetadirectiveSelector {
 struct RoupOmpClausePayload {
     RoupOmpClausePayloadTag tag;
     union {
-        RoupOmpClauseKind bare; /* kind */
         const RoupExpr *nowait; /* do_not_synchronize */
         const RoupExpr *nogroup; /* do_not_synchronize */
         RoupOmpClausePayloadItemList item_list;

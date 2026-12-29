@@ -162,12 +162,10 @@ impl Parser<'_> {
     }
 
     fn flushed(&mut self) -> Result<OmpFlushListItem, ParseError> {
-        let start = self.unexpected("variable");
         Ok(match self.clause_item()? {
             ClauseItem::Identifier(name) => OmpFlushListItem::Identifier(name),
             ClauseItem::Variable(variable) => OmpFlushListItem::Variable(variable),
             ClauseItem::FortranCommonBlock(name) => OmpFlushListItem::FortranCommonBlock(name),
-            ClauseItem::Expression(_) => return Err(start),
         })
     }
 
@@ -189,14 +187,13 @@ impl Parser<'_> {
         Ok(OmpSimdTarget::new(self.identifier("name of a procedure")?))
     }
 
-    /// An item of a list in a clause: an expression, which often is a variable,
-    /// or a common block.
+    /// A variable or one of Fortran's common blocks
     pub(crate) fn clause_item(&mut self) -> Result<ClauseItem, ParseError> {
         if let Some(name) = self.common_block()? {
             return Ok(ClauseItem::FortranCommonBlock(name));
         }
-        let expression = self.assignment_expression()?;
-        Ok(ClauseItem::from(self.finish(expression)))
+        let error = self.unexpected("variable");
+        ClauseItem::from_expression(self.value()?).ok_or(error)
     }
 
     /// `/name/` in Fortran

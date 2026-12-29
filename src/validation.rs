@@ -4869,7 +4869,6 @@ fn clause_item_names_variable(
             variable.simple_identifier() == Some(identifier)
         }
         crate::ir::ClauseItem::Variable(item_variable) => item_variable == variable,
-        crate::ir::ClauseItem::Expression(expression) => expression == variable.expression(),
         crate::ir::ClauseItem::FortranCommonBlock(_) => false,
     }
 }

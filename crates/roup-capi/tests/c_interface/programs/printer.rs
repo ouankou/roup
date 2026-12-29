@@ -80,8 +80,9 @@ static void print_uint128(RoupUint128 value) {
 "##;
 
 const END: &str = r#"
-/* Each line has the dialect, the numbers of the language and of the form, and a
- * directive. */
+/* Each line of the input has the dialect, the numbers of the language and of
+ * the form, and a directive. The output for errors gets the variants that no
+ * tree has. */
 int main(void) {
     static char line[1 << 16];
     while (fgets(line, sizeof line, stdin) != NULL) {
@@ -100,12 +101,16 @@ int main(void) {
         putchar('\n');
         roup_free(result);
     }
+    for (size_t index = 0; index < sizeof variants / sizeof *variants; ++index)
+        if (!has_printed[index])
+            fprintf(stderr, "%s\n", variants[index]);
     return 0;
 }
 "#;
 
 pub fn printer(definitions: &[Definition]) -> String {
-    let mut text = START.to_owned();
+    let mut text = String::new();
+    let mut variant_names = Vec::new();
     for Definition {
         name,
         size,
@@ -140,7 +145,13 @@ static void print_{name}(const Roup{name} *value);"
                 };
                 let _ = writeln!(text, "switch ({tag}) {{");
                 for variant in variants {
-                    let _ = writeln!(text, "case {}:", constant(name, variant.name));
+                    let _ = writeln!(
+                        text,
+                        "case {}:\nhas_printed[{}] = true;",
+                        constant(name, variant.name),
+                        variant_names.len()
+                    );
+                    variant_names.push(format!("\"{name}::{}\"", variant.name));
                     let member = format!("value->{}", member(variant.name));
                     text_of(&mut text, variant.name);
                     match variant.fields.as_slice() {
@@ -170,7 +181,14 @@ static void print_{name}(const Roup{name} *value);"
         }
         text.push_str("}\n");
     }
-    text + END
+    format!(
+        "{START}
+static const char *const variants[] = {{{}}};
+static bool has_printed[{}];
+{text}{END}",
+        variant_names.join(",\n"),
+        variant_names.len()
+    )
 }
 
 fn text_of(text: &mut String, output: &str) {

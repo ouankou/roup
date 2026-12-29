@@ -801,7 +801,7 @@ impl Parser<'_> {
         self.list(|parser| {
             let error = parser.unexpected("variable");
             match parser.clause_item()? {
-                ClauseItem::Expression(_) | ClauseItem::FortranCommonBlock(_) => Err(error),
+                ClauseItem::FortranCommonBlock(_) => Err(error),
                 item => Ok(item),
             }
         })

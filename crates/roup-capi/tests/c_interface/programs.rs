@@ -85,6 +85,7 @@ fn corpus() -> Vec<Directive> {
         for line in text.lines().filter(|line| !line.starts_with(' ')) {
             language = match line {
                 "[C]" => Some((HostStandard::C23, SourceForm::Pragma)),
+                "[C18]" => Some((HostStandard::C18, SourceForm::Pragma)),
                 "[C++]" => Some((HostStandard::Cpp23, SourceForm::Pragma)),
                 "[Fortran, free form]" => {
                     Some((HostStandard::Fortran2023, SourceForm::FortranFree))
@@ -139,12 +140,14 @@ fn compile(compiler: &[&str], source: &Path, name: &str) -> PathBuf {
     program
 }
 
-/// Lets the program print the directives.
-fn run(program: &Path, directives: &[Directive]) -> String {
+/// Lets the program print the directives. The second output has the variants
+/// that no directive has.
+fn run(program: &Path, directives: &[Directive]) -> (String, String) {
     let requests: String = directives.iter().map(Directive::request).collect();
     let mut child = Command::new(program)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("the program starts");
     let mut input = child.stdin.take().expect("the program has an input");
@@ -155,7 +158,8 @@ fn run(program: &Path, directives: &[Directive]) -> String {
         .expect("the thread ends")
         .expect("the program reads its input");
     assert!(output.status.success(), "the program fails");
-    String::from_utf8(output.stdout).expect("the output is UTF-8")
+    let text = |bytes| String::from_utf8(bytes).expect("the output is UTF-8");
+    (text(output.stdout), text(output.stderr))
 }
 
 /// Compares the trees that C reads with those of the parser.
@@ -166,7 +170,7 @@ fn check(compiler: &[&str], file: &str, name: &str) {
     fs::write(&source, printer::printer(&definitions.finish()))
         .expect("the program can be written");
     let directives = corpus();
-    let output = run(&compile(compiler, &source, name), &directives);
+    let (output, unused) = run(&compile(compiler, &source, name), &directives);
     assert_eq!(output.lines().count(), directives.len());
     let mut differences = String::new();
     let mut count = 0;
@@ -184,6 +188,22 @@ fn check(compiler: &[&str], file: &str, name: &str) {
         }
     }
     assert!(count == 0, "{count} trees differ\n{differences}");
+
+    // A clause with a payload of its own needs no kind, and not every error is
+    // one of a single directive.
+    let unused: Vec<_> = unused
+        .lines()
+        .filter(|variant| {
+            !["OmpClauseKind::", "AccClauseKind::", "DiagnosticCode::"]
+                .iter()
+                .any(|name| variant.starts_with(name))
+        })
+        .collect();
+    assert!(
+        unused.is_empty(),
+        "no directive in tests/corpus has {}",
+        unused.join(", ")
+    );
 }
 
 #[test]

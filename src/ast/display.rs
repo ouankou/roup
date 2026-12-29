@@ -333,7 +333,6 @@ impl OmpClause {
     fn write_arguments(&self, out: &mut Arguments<'_, '_>) -> fmt::Result {
         use OmpClausePayload as P;
         match self.payload() {
-            P::Bare { .. } => Ok(()),
             P::Nowait {
                 do_not_synchronize: value,
             }
@@ -1316,7 +1315,6 @@ impl Display for AccReductionOperator {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Add => "+",
-            Self::Sub => "-",
             Self::Mul => "*",
             Self::Max => "max",
             Self::Min => "min",

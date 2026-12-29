@@ -1442,12 +1442,11 @@ pub enum AccDirectiveParameter {
 
 /// One syntactically valid OpenACC `cache` item.
 ///
-/// Cache items identify a scalar, one array element, or one contiguous
+/// Cache items identify one array element or one contiguous
 /// subarray. An array section with an explicit stride cannot be represented by
 /// this type.
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccCacheItem {
-    Scalar(Identifier),
     ArrayElement(Variable),
     ContiguousSubarray(Variable),
 }
@@ -1474,22 +1473,16 @@ impl AccCacheItem {
     }
 
     #[must_use]
-    pub const fn variable(&self) -> Option<&Variable> {
+    pub const fn variable(&self) -> &Variable {
         match self {
-            Self::Scalar(_) => None,
-            Self::ArrayElement(variable) | Self::ContiguousSubarray(variable) => Some(variable),
+            Self::ArrayElement(variable) | Self::ContiguousSubarray(variable) => variable,
         }
     }
 }
 
 impl fmt::Display for AccCacheItem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Scalar(identifier) => identifier.fmt(formatter),
-            Self::ArrayElement(variable) | Self::ContiguousSubarray(variable) => {
-                variable.fmt(formatter)
-            }
-        }
+        self.variable().fmt(formatter)
     }
 }
 
@@ -1638,7 +1631,9 @@ impl AccRoutineDirective {
     }
 }
 
-/// Standardized directive kinds accepted after a Fortran OpenACC `end`.
+/// The directives with an end in Fortran.
+///
+/// The specification has no `end loop`, but compilers accept it.
 #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccEndKind {
     Atomic,
@@ -2084,7 +2079,6 @@ impl AccReductionClause {
 #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccReductionOperator {
     Add,
-    Sub,
     Mul,
     Max,
     Min,
@@ -2428,8 +2422,7 @@ fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
         },
         OmpClausePayload::UsesAllocators { allocators } => !allocators.is_empty(),
         OmpClausePayload::NumThreads { nthreads, .. } => !nthreads.is_empty(),
-        OmpClausePayload::Bare { .. }
-        | OmpClausePayload::Nowait { .. }
+        OmpClausePayload::Nowait { .. }
         | OmpClausePayload::Nogroup { .. }
         | OmpClausePayload::Align { .. }
         | OmpClausePayload::Destroy { .. }
@@ -2530,8 +2523,7 @@ const fn omp_payload_kind(payload: &OmpClausePayload) -> OmpClauseKind {
     use OmpClauseKind as K;
 
     match payload {
-        OmpClausePayload::Bare { kind }
-        | OmpClausePayload::ItemList { kind, .. }
+        OmpClausePayload::ItemList { kind, .. }
         | OmpClausePayload::Branch { kind, .. }
         | OmpClausePayload::Assumption { kind, .. }
         | OmpClausePayload::Reduction { kind, .. }
