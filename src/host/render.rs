@@ -58,20 +58,18 @@ impl Renderer {
             ExprKind::Name(name) => self.qualified_name(f, name)?,
             ExprKind::This => f.write_str("this")?,
             ExprKind::Sizeof(operand) => {
-                f.write_str("sizeof(")?;
-                self.type_or_expression(f, operand)?;
-                f.write_str(")")?;
+                f.write_str("sizeof")?;
+                self.type_operand(f, operand)?;
             }
             ExprKind::SizeofPack(pack) => write!(f, "sizeof...({pack})")?,
             ExprKind::Alignof { operator, operand } => {
                 f.write_str(match (operator, self.language) {
-                    (AlignofOperator::Preferred, _) => "__alignof__(",
+                    (AlignofOperator::Preferred, _) => "__alignof__",
                     // C has `alignof` only since C23, but `_Alignof` before, too.
-                    (AlignofOperator::Required, HostLanguage::C) => "_Alignof(",
-                    (AlignofOperator::Required, _) => "alignof(",
+                    (AlignofOperator::Required, HostLanguage::C) => "_Alignof",
+                    (AlignofOperator::Required, _) => "alignof",
                 })?;
-                self.type_or_expression(f, operand)?;
-                f.write_str(")")?;
+                self.type_operand(f, operand)?;
             }
             ExprKind::Noexcept(operand) => {
                 f.write_str("noexcept(")?;
@@ -395,14 +393,27 @@ impl Renderer {
         Ok(())
     }
 
+    /// The operand of `sizeof`
+    fn type_operand(&self, f: &mut fmt::Formatter<'_>, operand: &TypeOrExpression) -> fmt::Result {
+        if let TypeOrExpression::Expression(expression) = operand
+            && self.precedence(expression) >= 100
+            && !matches!(expression.kind, ExprKind::Parenthesized(_))
+        {
+            // In parentheses it could be a type.
+            f.write_str(" ")?;
+            return self.expression(f, expression, 0);
+        }
+        f.write_str("(")?;
+        self.type_or_expression(f, operand)?;
+        f.write_str(")")
+    }
+
     fn precedence(&self, expression: &Expr) -> u8 {
         match &expression.kind {
             ExprKind::Literal(_)
             | ExprKind::Name(_)
             | ExprKind::This
-            | ExprKind::Sizeof(_)
             | ExprKind::SizeofPack(_)
-            | ExprKind::Alignof { .. }
             | ExprKind::Noexcept(_)
             | ExprKind::GenericSelection { .. }
             | ExprKind::Parenthesized(_) => 110,
@@ -416,7 +427,9 @@ impl Renderer {
             ExprKind::Cast {
                 style: CastStyle::Parenthesized,
                 ..
-            } => 90,
+            }
+            | ExprKind::Sizeof(_)
+            | ExprKind::Alignof { .. } => 90,
             ExprKind::Cast { .. } => 100,
             ExprKind::Unary { op, .. } => self.unary_precedence(*op),
             ExprKind::FortranDefinedUnary { .. } => 17,

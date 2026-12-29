@@ -728,7 +728,7 @@ fn casts_have_a_type_and_an_operand() {
             ("(size_t)sizeof(int)", "(size_t)sizeof(int)"),
             ("(size_t)!x", "(size_t)!x"),
             ("sizeof(int)", "sizeof(int)"),
-            ("sizeof (a)->b", "sizeof((a)->b)"),
+            ("sizeof (a)->b", "sizeof (a)->b"),
             ("a[(int)i]", "a[(int)i]"),
             ("(size_t)++n", "(size_t)++n"),
             ("(T)--(n)", "(T)--(n)"),
@@ -925,7 +925,7 @@ fn values_can_be_initialized_with_braces() {
             ("(int[]){1, 2}[i]", "(int[]){1, 2}[i]"),
             ("(T[2]){[1] = x = 2}", "(T[2]){[1] = x = 2}"),
             ("&(T){}", "&(T){}"),
-            ("sizeof (T){1}.a", "sizeof((T){1}.a)"),
+            ("sizeof (T){1}.a", "sizeof (T){1}.a"),
             ("(T){1} = b", "(T){1} = b"),
         ],
     );
@@ -942,7 +942,7 @@ fn values_can_be_initialized_with_braces() {
             ("decltype(x)::type{a}", "decltype(x)::type{a}"),
             ("T{.a{1}, .b = 2}", "T{.a = {1}, .b = 2}"),
             ("(T){1}.x", "(T){1}.x"),
-            ("sizeof(T{1})", "sizeof(T{1})"),
+            ("sizeof(T{1})", "sizeof T{1}"),
             ("a < b{1} > 2", "a < b{1} > 2"),
         ],
     );
@@ -993,7 +993,7 @@ fn operators_on_types_are_expressions() {
             ("_Alignof(struct p *) + 1", "_Alignof(struct p *) + 1"),
             ("alignof(int[2])", "_Alignof(int[2])"),
             ("__alignof(T)", "__alignof__(T)"),
-            ("__alignof__ x.a", "__alignof__(x.a)"),
+            ("__alignof__ x.a", "__alignof__ x.a"),
             (
                 "_Generic(x, int: a, struct p *: b, default: c)[1]",
                 "_Generic(x, int: a, struct p *: b, default: c)[1]",
