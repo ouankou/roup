@@ -16,7 +16,7 @@ use crate::ast::{AccDirective, OmpDirective};
 use crate::host::parser::{Parser, parse_tokens};
 use crate::host::{ParseError, ParseErrorKind, TokenKind};
 use crate::keyword::Keyword;
-use crate::version::{HostLanguageProfile, SourceForm};
+use crate::version::{Dialect, HostLanguageProfile, SourceForm};
 
 /// The part of a directive that cannot be read
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,22 +111,5 @@ impl Parser<'_> {
             self.advance();
         }
         Ok(())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Dialect {
-    OpenMp,
-    OpenAcc,
-}
-
-impl Dialect {
-    const ALL: [Self; 2] = [Self::OpenMp, Self::OpenAcc];
-
-    const fn keyword(self) -> Keyword {
-        match self {
-            Self::OpenMp => Keyword::Omp,
-            Self::OpenAcc => Keyword::Acc,
-        }
     }
 }

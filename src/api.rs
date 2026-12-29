@@ -1,7 +1,7 @@
 //! Strict, version-aware public parsing facade.
 //!
-//! The facade performs no clause normalization or repair pass and applies an
-//! explicit directive-spelling availability catalog after typed AST creation.
+//! The facade performs no clause normalization or repair pass.  It checks after
+//! the parser which versions have the directive and its parts.
 //! Syntax availability is cumulative: both `VersionPolicy::Any` and exact
 //! modes accept standardized historical forms even when a later specification
 //! removed them. Exact modes reject only syntax introduced after the selected
@@ -9,13 +9,13 @@
 //!
 //! Compatibility is intersected across the directive spelling and every typed
 //! clause, modifier, argument form, historical alias, and nested directive.
-//! Errors of the OpenMP parser point at the token that does not fit.  All other
+//! Errors of the parser point at the token that does not fit.  All other
 //! diagnostics cover the complete input.
 
 use crate::ast::{AccDirective, OmpDirective};
 use crate::availability::{
-    OPENACC_NONSTANDARD_SPELLINGS, OPENMP_NONSTANDARD_SPELLINGS, openacc_compatible_versions,
-    openacc_directive_availability, openmp_compatible_versions, openmp_directive_availability,
+    openacc_compatible_versions, openacc_directive_availability, openmp_compatible_versions,
+    openmp_directive_availability,
 };
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::feature_availability::{
@@ -31,7 +31,8 @@ use crate::validation::{
     validate_openmp, validate_openmp_with_facts,
 };
 use crate::version::{
-    HostLanguageProfile, OpenAccVersion, OpenMpVersion, SourceForm, VersionPolicy, VersionSet,
+    DirectiveVersion, HostLanguageProfile, OpenAccVersion, OpenMpVersion, SourceForm,
+    VersionPolicy, VersionSet,
 };
 
 /// Strict OpenMP parser configuration.
@@ -207,65 +208,21 @@ impl OpenMpParser {
     ) -> Result<ParsedOpenMpDirective, Diagnostic> {
         let openmp = parser::parse_openmp(source, self.config.source_form, self.config.host)
             .map_err(directive_error)?;
-        let spelling = openmp.kind().as_str();
-
-        let mut compatible_versions = match openmp_directive_availability(spelling) {
-            Some(availability) => {
-                openmp_compatible_versions(availability, self.config.host.language())
-            }
-            None => {
-                return Err(uncatalogued_directive(
-                    "OpenMP",
-                    spelling,
-                    source,
-                    OPENMP_NONSTANDARD_SPELLINGS.contains(&spelling),
-                ));
-            }
+        let kind = openmp.kind();
+        let language = self.config.host.language();
+        let mut versions = CompatibleVersions {
+            directive: kind.as_str(),
+            versions: openmp_compatible_versions(openmp_directive_availability(kind), language),
+            source: Span::entire(source),
         };
-        let spelling_availability =
-            openmp_directive_spelling_availability(&openmp, self.config.host.language());
-        match spelling_availability {
-            FeatureAvailability::Standardized { .. } => {
-                compatible_versions = compatible_versions.intersection(
-                    spelling_availability
-                        .compatible_versions()
-                        .ok_or_else(|| internal_availability_error("OpenMP", source))?,
-                );
-            }
-            FeatureAvailability::Nonstandard { reason } => {
-                return Err(nonstandard_directive("OpenMP", spelling, reason, source));
-            }
-        }
+        versions.permit_directive(openmp_directive_spelling_availability(&openmp, language))?;
         for clause in openmp.clauses() {
-            let availability = openmp_clause_syntax_availability(
-                openmp.kind(),
-                clause,
-                self.config.host.language(),
-            );
-            match availability {
-                FeatureAvailability::Standardized { .. } => {
-                    compatible_versions = compatible_versions.intersection(
-                        availability
-                            .compatible_versions()
-                            .ok_or_else(|| internal_availability_error("OpenMP", source))?,
-                    );
-                }
-                FeatureAvailability::Nonstandard { reason } => {
-                    return Err(nonstandard_clause(
-                        "OpenMP",
-                        clause.kind().as_str(),
-                        reason,
-                        source,
-                    ));
-                }
-            }
+            versions.permit_clause(
+                clause.kind().as_str(),
+                openmp_clause_syntax_availability(kind, clause, language),
+            )?;
         }
-        enforce_openmp_policy(
-            self.config.version_policy,
-            spelling,
-            compatible_versions,
-            source,
-        )?;
+        let compatible_versions = versions.enforce(self.config.version_policy)?;
         match facts {
             Some(facts) => validate_openmp_with_facts(
                 &openmp,
@@ -331,57 +288,21 @@ impl OpenAccParser {
     ) -> Result<ParsedOpenAccDirective, Diagnostic> {
         let openacc = parser::parse_openacc(source, self.config.source_form, self.config.host)
             .map_err(directive_error)?;
-        let spelling = openacc.kind().as_str();
-
-        let Some(availability) = openacc_directive_availability(spelling) else {
-            return Err(uncatalogued_directive(
-                "OpenACC",
-                spelling,
-                source,
-                OPENACC_NONSTANDARD_SPELLINGS.contains(&spelling),
-            ));
+        let kind = openacc.kind();
+        let language = self.config.host.language();
+        let mut versions = CompatibleVersions {
+            directive: kind.as_str(),
+            versions: openacc_compatible_versions(openacc_directive_availability(kind), language),
+            source: Span::entire(source),
         };
-        let mut compatible_versions =
-            openacc_compatible_versions(availability, self.config.host.language());
-        let parameter_availability = openacc_directive_parameter_availability(&openacc);
-        match parameter_availability {
-            FeatureAvailability::Standardized { .. } => {
-                compatible_versions = compatible_versions.intersection(
-                    parameter_availability
-                        .compatible_versions()
-                        .ok_or_else(|| internal_availability_error("OpenACC", source))?,
-                );
-            }
-            FeatureAvailability::Nonstandard { reason } => {
-                return Err(nonstandard_directive("OpenACC", spelling, reason, source));
-            }
-        }
+        versions.permit_directive(openacc_directive_parameter_availability(&openacc))?;
         for clause in openacc.clauses() {
-            let availability = openacc_clause_syntax_availability(openacc.kind(), clause);
-            match availability {
-                FeatureAvailability::Standardized { .. } => {
-                    compatible_versions = compatible_versions.intersection(
-                        availability
-                            .compatible_versions()
-                            .ok_or_else(|| internal_availability_error("OpenACC", source))?,
-                    );
-                }
-                FeatureAvailability::Nonstandard { reason } => {
-                    return Err(nonstandard_clause(
-                        "OpenACC",
-                        clause.kind().as_str(),
-                        reason,
-                        source,
-                    ));
-                }
-            }
+            versions.permit_clause(
+                clause.kind().as_str(),
+                openacc_clause_syntax_availability(kind, clause),
+            )?;
         }
-        enforce_openacc_policy(
-            self.config.version_policy,
-            spelling,
-            compatible_versions,
-            source,
-        )?;
+        let compatible_versions = versions.enforce(self.config.version_policy)?;
         match facts {
             Some(facts) => validate_openacc_with_facts(
                 &openacc,
@@ -487,110 +408,76 @@ fn directive_error(error: DirectiveError) -> Diagnostic {
     Diagnostic::new(code, error.span, error.to_string())
 }
 
-fn uncatalogued_directive(
-    dialect: &str,
-    spelling: &str,
-    source: &str,
-    explicitly_nonstandard: bool,
-) -> Diagnostic {
-    let message = if explicitly_nonstandard {
-        format!("{dialect} directive spelling {spelling:?} is not standardized")
-    } else {
-        format!(
-            "{dialect} directive spelling {spelling:?} has no strict availability catalog entry"
+/// The versions that have a directive with all parts seen so far
+struct CompatibleVersions<V: DirectiveVersion> {
+    directive: &'static str,
+    versions: VersionSet<V>,
+    source: Span,
+}
+
+impl<V: DirectiveVersion> CompatibleVersions<V> {
+    fn permit_directive(&mut self, part: FeatureAvailability<V>) -> Result<(), Diagnostic> {
+        self.permit(
+            part,
+            DiagnosticCode::InvalidDirective,
+            "directive",
+            self.directive,
         )
-    };
-    Diagnostic::new(
-        DiagnosticCode::InvalidDirective,
-        Span::entire(source),
-        message,
-    )
-}
-
-fn nonstandard_clause(dialect: &str, spelling: &str, reason: &str, source: &str) -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticCode::InvalidClause,
-        Span::entire(source),
-        format!("{dialect} clause {spelling:?} is not standardized: {reason}"),
-    )
-}
-
-fn nonstandard_directive(dialect: &str, spelling: &str, reason: &str, source: &str) -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticCode::InvalidDirective,
-        Span::entire(source),
-        format!("{dialect} directive {spelling:?} is not standardized: {reason}"),
-    )
-}
-
-fn internal_availability_error(dialect: &str, source: &str) -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticCode::InvalidConfiguration,
-        Span::entire(source),
-        format!("{dialect} standardized feature has no compatible version set"),
-    )
-}
-
-fn enforce_openmp_policy(
-    policy: VersionPolicy<OpenMpVersion>,
-    spelling: &str,
-    compatible: VersionSet<OpenMpVersion>,
-    source: &str,
-) -> Result<(), Diagnostic> {
-    match policy {
-        VersionPolicy::Any if compatible.is_empty() => {
-            Err(language_unavailable("OpenMP", spelling, source))
-        }
-        VersionPolicy::Any => Ok(()),
-        VersionPolicy::Exact(version) if compatible.contains(version) => Ok(()),
-        VersionPolicy::Exact(version) => Err(version_unavailable(
-            "OpenMP", spelling, version, compatible, source,
-        )),
     }
-}
 
-fn enforce_openacc_policy(
-    policy: VersionPolicy<OpenAccVersion>,
-    spelling: &str,
-    compatible: VersionSet<OpenAccVersion>,
-    source: &str,
-) -> Result<(), Diagnostic> {
-    match policy {
-        VersionPolicy::Any if compatible.is_empty() => {
-            Err(language_unavailable("OpenACC", spelling, source))
-        }
-        VersionPolicy::Any => Ok(()),
-        VersionPolicy::Exact(version) if compatible.contains(version) => Ok(()),
-        VersionPolicy::Exact(version) => Err(version_unavailable(
-            "OpenACC", spelling, version, compatible, source,
-        )),
+    fn permit_clause(
+        &mut self,
+        clause: &'static str,
+        part: FeatureAvailability<V>,
+    ) -> Result<(), Diagnostic> {
+        self.permit(part, DiagnosticCode::InvalidClause, "clause", clause)
     }
-}
 
-fn language_unavailable(dialect: &str, spelling: &str, source: &str) -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticCode::NotAvailableInVersion,
-        Span::entire(source),
-        format!(
-            "{dialect} directive {spelling:?} is not available for the configured host language"
-        ),
-    )
-}
+    fn permit(
+        &mut self,
+        part: FeatureAvailability<V>,
+        code: DiagnosticCode,
+        noun: &str,
+        name: &str,
+    ) -> Result<(), Diagnostic> {
+        match part {
+            FeatureAvailability::Standardized { introduced } => {
+                self.versions = self.versions.intersection(VersionSet::since(introduced));
+                Ok(())
+            }
+            FeatureAvailability::Nonstandard { reason } => Err(Diagnostic::new(
+                code,
+                self.source,
+                format!(
+                    "{} {noun} {name:?} is not standardized: {reason}",
+                    V::DIALECT
+                ),
+            )),
+        }
+    }
 
-fn version_unavailable<V: crate::version::DirectiveVersion>(
-    dialect: &str,
-    spelling: &str,
-    version: V,
-    compatible: VersionSet<V>,
-    source: &str,
-) -> Diagnostic {
-    Diagnostic::new(
-        DiagnosticCode::NotAvailableInVersion,
-        Span::entire(source),
-        format!(
-            "{dialect} directive {spelling:?} is not standardized in version {version}; compatible versions are {compatible}"
-        ),
-    )
+    fn enforce(self, policy: VersionPolicy<V>) -> Result<VersionSet<V>, Diagnostic> {
+        let Self {
+            directive,
+            versions,
+            source,
+        } = self;
+        let dialect = V::DIALECT;
+        let message = match policy {
+            VersionPolicy::Any if versions.is_empty() => format!(
+                "{dialect} directive {directive:?} is not available for the configured host language"
+            ),
+            VersionPolicy::Exact(version) if !versions.contains(version) => format!(
+                "{dialect} directive {directive:?} is not standardized in version {version}; compatible versions are {versions}"
+            ),
+            VersionPolicy::Any | VersionPolicy::Exact(_) => return Ok(versions),
+        };
+        Err(Diagnostic::new(
+            DiagnosticCode::NotAvailableInVersion,
+            source,
+            message,
+        ))
+    }
 }
 
 #[cfg(test)]

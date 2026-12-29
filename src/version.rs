@@ -7,6 +7,8 @@ use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Sub};
 use std::str::FromStr;
 
+use crate::keyword::Keyword;
+
 mod sealed {
     pub trait Sealed {}
 }
@@ -16,6 +18,18 @@ mod sealed {
 pub enum Dialect {
     OpenMp,
     OpenAcc,
+}
+
+impl Dialect {
+    pub(crate) const ALL: [Self; 2] = [Self::OpenMp, Self::OpenAcc];
+
+    /// The word in a sentinel
+    pub(crate) const fn keyword(self) -> Keyword {
+        match self {
+            Self::OpenMp => Keyword::Omp,
+            Self::OpenAcc => Keyword::Acc,
+        }
+    }
 }
 
 impl fmt::Display for Dialect {
@@ -263,6 +277,16 @@ impl<V: DirectiveVersion> VersionSet<V> {
     #[must_use]
     pub fn all() -> Self {
         V::ALL.iter().copied().collect()
+    }
+
+    /// The set of `version` and all later versions
+    #[must_use]
+    pub fn since(version: V) -> Self {
+        V::ALL
+            .iter()
+            .copied()
+            .filter(|candidate| *candidate >= version)
+            .collect()
     }
 
     /// Returns a set containing only `version`.

@@ -2276,7 +2276,7 @@ fn omp_directive_alias_matches_kind(
 ) -> bool {
     match alias {
         None => true,
-        Some(OmpDirectiveSourceAlias::FortranCompact) => kind.as_str().contains(' '),
+        Some(OmpDirectiveSourceAlias::FortranCompact) => kind.words().as_slice().len() > 1,
         Some(OmpDirectiveSourceAlias::OpenMp60Underscore) => matches!(
             kind,
             OmpDirectiveKind::CancellationPoint
