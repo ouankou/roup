@@ -798,9 +798,6 @@ fn omp_clause_source_alias(alias: OmpClauseSourceAlias) -> u32 {
         OmpClauseSourceAlias::DoacrossSourceEmpty => {
             crate::ROUP_OMP_CLAUSE_ALIAS_DOACROSS_SOURCE_EMPTY
         }
-        OmpClauseSourceAlias::ReductionOriginalPositional => {
-            crate::ROUP_OMP_CLAUSE_ALIAS_REDUCTION_ORIGINAL_POSITIONAL
-        }
     }
 }
 

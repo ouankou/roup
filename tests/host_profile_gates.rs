@@ -215,7 +215,7 @@ fn openmp_payload_keywords_are_case_sensitive_in_c_and_cpp() {
         "#pragma omp task depend(IN: value)",
         "#pragma omp error at(EXECUTION) severity(WARNING)",
         "#pragma omp interop init(TARGET: object)",
-        "#pragma omp parallel reduction(ORIGINAL(SHARING=PRIVATE), +: value)",
+        "#pragma omp parallel reduction(ORIGINAL(PRIVATE), +: value)",
         "#pragma omp metadirective when(DEVICE={KIND(cpu)}: parallel)",
     ] {
         assert_omp_payload_rejected_by_c_and_cpp(source);
@@ -244,7 +244,7 @@ fn equivalent_openmp_payload_keywords_are_case_insensitive_in_fortran() {
         "!$omp task depend(IN: VALUE)",
         "!$omp error at(EXECUTION) severity(WARNING)",
         "!$omp interop init(TARGET: OBJECT)",
-        "!$omp parallel reduction(ORIGINAL(SHARING=PRIVATE), +: VALUE)",
+        "!$omp parallel reduction(ORIGINAL(PRIVATE), +: VALUE)",
         "!$omp metadirective when(DEVICE={KIND(cpu)}: parallel)",
     ] {
         assert_omp_fortran_payload_accepted(source);

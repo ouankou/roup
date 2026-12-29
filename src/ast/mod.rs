@@ -274,7 +274,6 @@ pub enum OmpClauseSourceAlias {
     DeclareTargetTo,
     ProcBindMaster,
     DoacrossSourceEmpty,
-    ReductionOriginalPositional,
 }
 
 impl OmpClause {
@@ -2827,7 +2826,6 @@ fn omp_alias_matches_kind(alias: Option<OmpClauseSourceAlias>, kind: OmpClauseKi
         Some(OmpClauseSourceAlias::DeclareTargetTo) => kind == OmpClauseKind::Enter,
         Some(OmpClauseSourceAlias::ProcBindMaster) => kind == OmpClauseKind::ProcBind,
         Some(OmpClauseSourceAlias::DoacrossSourceEmpty) => kind == OmpClauseKind::Doacross,
-        Some(OmpClauseSourceAlias::ReductionOriginalPositional) => kind == OmpClauseKind::Reduction,
     }
 }
 

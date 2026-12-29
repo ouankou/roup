@@ -899,7 +899,7 @@ impl fmt::Display for ReductionModifier {
             ReductionModifier::Task => write!(f, "task"),
             ReductionModifier::Inscan => write!(f, "inscan"),
             ReductionModifier::Default => write!(f, "default"),
-            ReductionModifier::Original(sharing) => write!(f, "original(sharing={sharing})"),
+            ReductionModifier::Original(sharing) => write!(f, "original({sharing})"),
         }
     }
 }

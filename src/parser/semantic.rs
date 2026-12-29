@@ -336,23 +336,10 @@ fn parse_original_reduction_modifier(
 ) -> Result<ReductionModifier, ConversionError> {
     let [argument] = arguments else {
         return Err(ConversionError::InvalidClauseSyntax(
-            "original reduction modifier requires exactly one sharing= value".to_string(),
+            "the original modifier has one argument: default, private or shared".to_string(),
         ));
     };
-    let value = if let Some((name, value)) = argument.as_ref().split_once('=') {
-        if !payload_keyword_eq(name.trim(), "sharing", config) {
-            return Err(ConversionError::InvalidClauseSyntax(
-                "original reduction modifier requires a sharing= argument".to_string(),
-            ));
-        }
-        value
-    } else if config.source_extensions() {
-        argument.as_ref()
-    } else {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "original reduction modifier requires sharing=default|private|shared".to_string(),
-        ));
-    };
+    let value = argument.as_ref();
     let sharing_keyword = payload_keyword(value.trim(), config);
     let sharing = match sharing_keyword.as_ref() {
         "default" => OriginalSharing::Default,
