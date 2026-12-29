@@ -2793,6 +2793,7 @@ fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
         | ClauseData::ProcBind(_)
         | ClauseData::Bind(_)
         | ClauseData::Device { .. }
+        | ClauseData::AllDevices
         | ClauseData::DeviceType(_)
         | ClauseData::At(_)
         | ClauseData::Severity(_)
@@ -2927,7 +2928,7 @@ const fn omp_payload_kind(payload: &OmpClausePayload) -> OmpClauseKind {
         ClauseData::ProcBind(_) => K::ProcBind,
         ClauseData::Bind(_) => K::Bind,
         ClauseData::NumThreads { .. } => K::NumThreads,
-        ClauseData::Device { .. } => K::Device,
+        ClauseData::Device { .. } | ClauseData::AllDevices => K::Device,
         ClauseData::DeviceType(_) => K::DeviceType,
         ClauseData::At(_) => K::At,
         ClauseData::Severity(_) => K::Severity,

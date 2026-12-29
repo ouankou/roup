@@ -1968,6 +1968,8 @@ pub enum ClauseData {
         modifier: Option<DeviceModifier>,
         device_num: Expression,
     },
+    /// `device(*)`: all devices together, an extension
+    AllDevices,
 
     /// `device_type(host|nohost|any)` - Device type specifier
     DeviceType(DeviceType),
@@ -2173,7 +2175,7 @@ impl ClauseData {
 
     /// Check if this is a device clause
     pub fn is_device(&self) -> bool {
-        matches!(self, ClauseData::Device { .. })
+        matches!(self, ClauseData::Device { .. } | ClauseData::AllDevices)
     }
 
     /// Check if this is a depend clause

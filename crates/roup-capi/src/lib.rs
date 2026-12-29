@@ -867,6 +867,7 @@ pub const ROUP_OMP_BIND_PARALLEL: u32 = 2;
 pub const ROUP_OMP_BIND_THREAD: u32 = 3;
 pub const ROUP_OMP_DEVICE_ANCESTOR: u32 = 1;
 pub const ROUP_OMP_DEVICE_NUM: u32 = 2;
+pub const ROUP_OMP_DEVICE_ALL: u32 = 3;
 pub const ROUP_OMP_DEVICE_TYPE_HOST: u32 = 1;
 pub const ROUP_OMP_DEVICE_TYPE_NOHOST: u32 = 2;
 pub const ROUP_OMP_DEVICE_TYPE_ANY: u32 = 3;

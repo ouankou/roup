@@ -734,8 +734,11 @@ impl Parser<'_> {
         Ok((modifier, self.variable_list()?))
     }
 
-    /// `([ancestor :] value)`
+    /// `[ancestor :] value`, or `*` for all devices
     fn device(&mut self) -> Result<ClauseData, ParseError> {
+        if *self.next_kind() == TokenKind::RightParen && self.eat(&TokenKind::Star) {
+            return Ok(ClauseData::AllDevices);
+        }
         let modifier = self.modifier(
             "`ancestor` or `device_num`",
             &[
