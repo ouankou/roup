@@ -3,7 +3,7 @@
 use crate::boundary::BoundaryError;
 use crate::handle::{GenerationalArena, Handle, HandleError};
 use crate::{
-    ROUP_ABI_VERSION, ROUP_DIAGNOSTIC_BUFFER_TOO_SMALL, ROUP_DIAGNOSTIC_INDEX_OUT_OF_RANGE,
+    ROUP_DIAGNOSTIC_BUFFER_TOO_SMALL, ROUP_DIAGNOSTIC_INDEX_OUT_OF_RANGE,
     ROUP_DIAGNOSTIC_INTERNAL_ERROR, ROUP_DIAGNOSTIC_INVALID_HANDLE,
     ROUP_DIAGNOSTIC_INVALID_POINTER, ROUP_DIAGNOSTIC_INVALID_UTF8, ROUP_DIALECT_OPENACC,
     ROUP_DIALECT_OPENMP, ROUP_HOST_C, ROUP_HOST_CPP, ROUP_HOST_FORTRAN, ROUP_SOURCE_FORTRAN_FIXED,
@@ -2015,12 +2015,6 @@ fn acc_clause(directive: &AccDirective, index: usize) -> UnrecordedResult<&AccCl
 }
 
 fn validate_options(options: RoupParserOptions) -> UnrecordedResult<ParserRecord> {
-    if options.abi_version != ROUP_ABI_VERSION {
-        return Err(config_error(format!(
-            "ABI version {} is unsupported; expected {ROUP_ABI_VERSION}",
-            options.abi_version
-        )));
-    }
     let expected_size = u32::try_from(core::mem::size_of::<RoupParserOptions>())
         .map_err(|_| internal_failure("parser option size exceeds u32"))?;
     if options.struct_size != expected_size {
@@ -6173,7 +6167,6 @@ mod tests {
 
     fn openmp_options() -> RoupParserOptions {
         RoupParserOptions {
-            abi_version: ROUP_ABI_VERSION,
             struct_size: core::mem::size_of::<RoupParserOptions>() as u32,
             dialect: ROUP_DIALECT_OPENMP,
             version_policy: ROUP_VERSION_ANY,
@@ -6197,16 +6190,6 @@ mod tests {
         let mut options = openmp_options();
         options.dialect = ROUP_DIALECT_OPENACC;
         options
-    }
-
-    #[test]
-    fn previous_abi_version_is_a_hard_error() {
-        let mut options = openacc_options();
-        options.abi_version = ROUP_ABI_VERSION - 1;
-        assert!(
-            validate_options(options).is_err(),
-            "the numbers of the previous version must not be used"
-        );
     }
 
     fn only_field(fields: &[ClauseField], id: u32) -> &FieldValue {

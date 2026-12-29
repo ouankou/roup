@@ -6,7 +6,8 @@
 - Removed the C++ compatibility libraries for ompparser and accparser and their
   submodules. The C ABI in `roup-capi` is the interface for other languages.
 - Removed the extension modes of the parsers for these two forks and their
-  options in Rust and C. The version of the C ABI is 4.
+  options in Rust and C.
+- Removed the version number of the C ABI, which is still experimental.
 - Added `tests/corpus`, the directives of the upstream test suites that the
   compatibility libraries ran. They are parsed, written as text and read again,
   and visited through the C ABI.

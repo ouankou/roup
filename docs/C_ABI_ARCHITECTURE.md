@@ -1,9 +1,11 @@
 # C ABI architecture
 
-The current interface is ABI version 5. Expressions have no copy of the source
-text: a node for a whole expression has its canonical spelling, and the nodes
-in it have fields for their parts. Option records of other versions are
-rejected.
+The interface has no version number while it is experimental. It changes
+freely, so a program has to be compiled with the header of the library that it
+uses.
+
+Expressions have no copy of the source text: a node for a whole expression has
+its canonical spelling, and the nodes in it have fields for their parts.
 
 ROUP's parser is the safe Rust package at the workspace root. It builds as an
 `rlib`, contains no C-facing layout annotations, and forbids unsafe Rust. The

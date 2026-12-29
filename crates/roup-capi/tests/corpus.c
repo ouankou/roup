@@ -243,7 +243,6 @@ static void visit_error(RoupErrorHandle error) {
 
 static RoupParserHandle create_parser(int is_openacc, const char *heading) {
     RoupParserOptions options = {0};
-    options.abi_version = ROUP_ABI_VERSION;
     options.struct_size = (uint32_t)sizeof(options);
     options.dialect = is_openacc ? ROUP_DIALECT_OPENACC : ROUP_DIALECT_OPENMP;
     options.version_policy = ROUP_VERSION_ANY;

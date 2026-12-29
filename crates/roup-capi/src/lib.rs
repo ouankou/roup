@@ -13,14 +13,6 @@ mod handle;
 
 mod service;
 
-/// Current version of the redesigned handle-based C ABI.
-///
-/// Version 3 makes host-language expressions and type syntax recursively
-/// queryable, exposes node spans and related diagnostic locations, and names
-/// extension dialects explicitly. Older callers are rejected instead of
-/// observing a partially typed schema.
-pub const ROUP_ABI_VERSION: u32 = 5;
-
 pub const ROUP_DIALECT_OPENMP: u32 = 1;
 pub const ROUP_DIALECT_OPENACC: u32 = 2;
 
@@ -1455,7 +1447,6 @@ define_handle!(RoupNodeHandle);
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RoupParserOptions {
-    pub abi_version: u32,
     pub struct_size: u32,
     pub dialect: u32,
     pub version_policy: u32,
@@ -1710,7 +1701,7 @@ mod tests {
         assert_eq!(align_of::<RoupParserHandle>(), align_of::<u64>());
         assert_eq!(offset_of!(RoupParserHandle, generation), 0);
         assert_eq!(offset_of!(RoupParserHandle, index), 8);
-        assert_eq!(size_of::<RoupParserOptions>(), 48);
+        assert_eq!(size_of::<RoupParserOptions>(), 44);
         assert_eq!(size_of::<RoupSpan>(), 6 * size_of::<usize>());
         assert_eq!(size_of::<RoupClauseKind>(), 8);
         assert_eq!(size_of::<RoupDirectiveKind>(), 8);
@@ -1732,18 +1723,16 @@ mod tests {
 
     #[test]
     fn successful_result_has_no_active_error() {
-        let result = RoupU32Result::success(ROUP_ABI_VERSION);
+        let result = RoupU32Result::success(7);
         assert!(result.result.status.is_ok());
         assert!(!result.result.error.is_active());
-        assert_eq!(result.value, ROUP_ABI_VERSION);
-        assert_eq!(ROUP_ABI_VERSION, 5);
+        assert_eq!(result.value, 7);
     }
 
     #[test]
     fn public_header_matches_the_exported_surface() {
         const HEADER: &str = include_str!("../include/roup.h");
         const EXPORTS: &[&str] = &[
-            "roup_abi_version",
             "roup_clause_field_count",
             "roup_clause_field_info",
             "roup_clause_field_name_copy",

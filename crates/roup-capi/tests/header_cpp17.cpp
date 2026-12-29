@@ -43,7 +43,6 @@ int fail_after_directive(
 
 int roup_cpp17_header_fixture() {
     RoupParserOptions options{};
-    options.abi_version = ROUP_ABI_VERSION;
     options.struct_size = static_cast<std::uint32_t>(sizeof(options));
     options.dialect = ROUP_DIALECT_OPENMP;
     options.version_policy = ROUP_VERSION_ANY;

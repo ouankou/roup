@@ -12,12 +12,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::service::{self, Failure, ServiceResult};
 use crate::{
-    ROUP_ABI_VERSION, RoupCallResult, RoupClauseKind, RoupClauseKindResult, RoupDirectiveHandle,
-    RoupDirectiveKind, RoupDirectiveKindResult, RoupDirectiveResult, RoupErrorHandle,
-    RoupFieldInfo, RoupFieldInfoResult, RoupNodeHandle, RoupNodeKind, RoupNodeKindResult,
-    RoupNodeResult, RoupParameterKind, RoupParameterKindResult, RoupParserHandle,
-    RoupParserOptions, RoupParserResult, RoupSizeResult, RoupSpan, RoupSpanResult, RoupU32Result,
-    RoupU64Result,
+    RoupCallResult, RoupClauseKind, RoupClauseKindResult, RoupDirectiveHandle, RoupDirectiveKind,
+    RoupDirectiveKindResult, RoupDirectiveResult, RoupErrorHandle, RoupFieldInfo,
+    RoupFieldInfoResult, RoupNodeHandle, RoupNodeKind, RoupNodeKindResult, RoupNodeResult,
+    RoupParameterKind, RoupParameterKindResult, RoupParserHandle, RoupParserOptions,
+    RoupParserResult, RoupSizeResult, RoupSpan, RoupSpanResult, RoupU32Result, RoupU64Result,
 };
 
 /// A hard failure while validating a caller-provided buffer.
@@ -206,12 +205,6 @@ unsafe fn string_copy(
         // `copy_utf8_output`, and no pointer escapes this boundary module.
         unsafe { copy_utf8_output(&text, output, capacity) }.map_err(service::boundary_failure)
     })
-}
-
-/// Return the implemented ABI version.
-#[unsafe(no_mangle)]
-pub extern "C" fn roup_abi_version() -> RoupU32Result {
-    RoupU32Result::success(ROUP_ABI_VERSION)
 }
 
 /// Create a strict OpenMP or OpenACC parser from validated raw options.
@@ -819,7 +812,6 @@ mod tests {
 
     fn openmp_options() -> RoupParserOptions {
         RoupParserOptions {
-            abi_version: ROUP_ABI_VERSION,
             struct_size: core::mem::size_of::<RoupParserOptions>() as u32,
             dialect: ROUP_DIALECT_OPENMP,
             version_policy: ROUP_VERSION_ANY,

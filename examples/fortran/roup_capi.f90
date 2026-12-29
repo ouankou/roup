@@ -3,7 +3,6 @@ module roup_capi
     implicit none
     private
 
-    integer(c_int32_t), parameter, public :: ROUP_ABI_VERSION = 5
     integer(c_int32_t), parameter, public :: ROUP_STATUS_OK = 0
     integer(c_int32_t), parameter, public :: ROUP_DIALECT_OPENMP = 1
     integer(c_int32_t), parameter, public :: ROUP_DIALECT_OPENACC = 2
@@ -37,7 +36,6 @@ module roup_capi
     end type
 
     type, bind(C), public :: RoupParserOptions
-        integer(c_int32_t) :: abi_version
         integer(c_int32_t) :: struct_size
         integer(c_int32_t) :: dialect
         integer(c_int32_t) :: version_policy
