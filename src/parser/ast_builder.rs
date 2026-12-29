@@ -867,7 +867,7 @@ fn parse_declare_mapper_param(
             (
                 type_part,
                 variable_part,
-                crate::ast::OmpDeclaratorSeparator::Space,
+                crate::ast::OmpDeclaratorSeparator::DoubleColon,
             )
         }
         HostLanguage::C | HostLanguage::Cpp => split_c_mapper_declaration(declaration)?,

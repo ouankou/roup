@@ -6,6 +6,8 @@
 //! parser becomes the single place that interprets tokens.
 #![forbid(unsafe_code)]
 
+mod display;
+
 use std::convert::TryFrom;
 use std::fmt;
 
@@ -1900,6 +1902,8 @@ pub struct OmpDeclareMapper {
 pub enum OmpDeclaratorSeparator {
     Adjacent,
     Space,
+    /// `::` between the type and the variable in Fortran.
+    DoubleColon,
 }
 
 impl OmpDeclareMapper {
