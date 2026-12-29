@@ -36,15 +36,15 @@ impl Parser<'_> {
     ) -> Result<QualifiedName, ParseError> {
         let is_dependent = matches!(root, NameRoot::Decltype(_));
         let mut segments = vec![self.name_segment(context, is_dependent)?];
-        // `C::*` declares a pointer to a member.
-        while !matches!(self.next_kind(), TokenKind::Star) && self.eat_scope()? {
+        // `C::*` declares a pointer to a member, and `[a::2]` is a section.
+        while matches!(self.next_kind(), TokenKind::Word(_)) && self.eat(&TokenKind::Scope) {
             segments.push(self.name_segment(context, true)?);
         }
         Ok(QualifiedName { root, segments })
     }
 
     fn name_root(&mut self) -> Result<NameRoot, ParseError> {
-        Ok(if self.eat_scope()? {
+        Ok(if self.eat(&TokenKind::Scope) {
             NameRoot::Global
         } else if self.at_reserved(Keyword::Decltype) {
             self.advance();
@@ -59,7 +59,7 @@ impl Parser<'_> {
     /// The name after `.` or `->`
     pub(super) fn member_name(&mut self) -> Result<QualifiedName, ParseError> {
         let mut segments = vec![self.name_segment(NameContext::Expression, true)?];
-        while self.eat_scope()? {
+        while self.eat(&TokenKind::Scope) {
             segments.push(self.name_segment(NameContext::Expression, true)?);
         }
         Ok(QualifiedName {
@@ -82,7 +82,7 @@ impl Parser<'_> {
         while !self.at_reserved(Keyword::Operator) {
             if self.kind().name().is_some() {
                 scope.push(self.name_segment(NameContext::Type, !scope.is_empty())?);
-                if self.eat_scope()? {
+                if self.eat(&TokenKind::Scope) {
                     continue;
                 }
             }
@@ -91,15 +91,6 @@ impl Parser<'_> {
         }
         self.advance();
         Ok(Some((root, scope)))
-    }
-
-    fn eat_scope(&mut self) -> Result<bool, ParseError> {
-        if self.at(&TokenKind::Scope) && self.language != HostLanguage::Cpp {
-            return Err(self.error(ParseErrorKind::UnsupportedConstruct(
-                "qualified names are available only in C++",
-            )));
-        }
-        Ok(self.eat(&TokenKind::Scope))
     }
 
     fn name_segment(

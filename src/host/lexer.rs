@@ -1280,6 +1280,8 @@ impl<'a> Lexer<'a> {
         if self.language == HostLanguage::Cpp {
             symbol!("->*", TokenKind::ArrowStar);
             symbol!(".*", TokenKind::DotStar);
+            // In the other languages, these are the two colons of a section.
+            symbol!("::", TokenKind::Scope);
         }
         symbol!("->", TokenKind::Arrow);
         symbol!("++", TokenKind::PlusPlus);
@@ -1308,7 +1310,6 @@ impl<'a> Lexer<'a> {
             symbol!("^=", TokenKind::CaretEqual);
             symbol!("<<", TokenKind::ShiftLeft);
             symbol!(">>", TokenKind::ShiftRight);
-            symbol!("::", TokenKind::Scope);
             symbol!("...", TokenKind::Ellipsis);
         }
 

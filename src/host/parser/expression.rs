@@ -534,7 +534,9 @@ impl Parser<'_> {
         }
         let lower = self.section_bound(&TokenKind::RightBracket)?;
         Ok(match lower {
-            Some(index) if !self.at(&TokenKind::Colon) => Subscript::Index(index),
+            Some(index) if !self.at(&TokenKind::Colon) && !self.at(&TokenKind::Scope) => {
+                Subscript::Index(index)
+            }
             lower => Subscript::Section(self.section(
                 SectionSemantics::CLength,
                 lower,
@@ -574,14 +576,20 @@ impl Parser<'_> {
         lower: Option<Box<Expr>>,
         close: &TokenKind,
     ) -> Result<ArraySection, ParseError> {
-        self.expect(&TokenKind::Colon)?;
-        let upper_or_length = self.section_bound(close)?;
-        let stride = if self.eat(&TokenKind::Colon) {
+        // C++ has `::` as a single token.
+        let has_no_length = self.eat(&TokenKind::Scope);
+        let upper_or_length = if has_no_length {
+            None
+        } else {
+            self.expect(&TokenKind::Colon)?;
+            self.section_bound(close)?
+        };
+        let stride = if has_no_length || self.eat(&TokenKind::Colon) {
             self.section_bound(close)?
         } else {
             None
         };
-        if self.at(&TokenKind::Colon) {
+        if self.at(&TokenKind::Colon) || self.at(&TokenKind::Scope) {
             return Err(self.error(ParseErrorKind::TooManySectionColons));
         }
         Ok(ArraySection {
@@ -593,7 +601,9 @@ impl Parser<'_> {
     }
 
     fn section_bound(&mut self, close: &TokenKind) -> Result<Option<Box<Expr>>, ParseError> {
+        // `::` belongs to the name after it, if there is one.
         let is_missing = self.at(&TokenKind::Colon)
+            || self.at(&TokenKind::Scope) && !matches!(self.next_kind(), TokenKind::Word(_))
             || self.at(close)
             || self.language == HostLanguage::Fortran && self.at(&TokenKind::Comma);
         Ok(if is_missing {

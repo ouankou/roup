@@ -1057,3 +1057,33 @@ fn integers_can_have_128_bits() {
         assert_rejected(language, &["(long __int128)a", "__int128"]);
     }
 }
+
+#[test]
+fn the_colons_of_a_section_can_touch() {
+    for language in [HostLanguage::C, HostLanguage::Cpp] {
+        assert_expressions(
+            language,
+            &[
+                ("a[::2]", "a[::2]"),
+                ("a[::]", "a[:]"),
+                ("a[1::2]", "a[1::2]"),
+                ("a[n::2]", "a[n::2]"),
+                ("a[n::(s)]", "a[n::(s)]"),
+                ("a[:n:2]", "a[:n:2]"),
+            ],
+        );
+        assert_rejected(language, &["a[:::2]", "a[1::2:3]", "a[1::2::3]", "a::2"]);
+    }
+    assert_expressions(
+        HostLanguage::C,
+        &[("a[::n]", "a[::n]"), ("a[b::n]", "a[b::n]")],
+    );
+    assert!(matches!(
+        cpp("a[b::n]").kind,
+        ExprKind::Subscript {
+            subscript: Subscript::Index(_),
+            ..
+        }
+    ));
+    assert_rejected(HostLanguage::C, &["b::n", "::n"]);
+}
