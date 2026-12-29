@@ -1104,51 +1104,7 @@ impl fmt::Display for OmpSelectorTraitValue {
         match self {
             Self::Identifier(identifier) => write!(f, "{identifier}"),
             Self::DeviceKind { spelling, .. } | Self::Vendor { spelling, .. } => spelling.fmt(f),
-            Self::StringLiteral(literal)
-                if literal.encoding == crate::host::CharacterEncoding::Fortran =>
-            {
-                let delimiter = match literal.delimiter {
-                    crate::host::StringDelimiter::SingleQuote => '\'',
-                    crate::host::StringDelimiter::DoubleQuote => '"',
-                };
-                write!(f, "{delimiter}")?;
-                for ch in literal.value.chars() {
-                    if ch == delimiter {
-                        write!(f, "{delimiter}{delimiter}")?;
-                    } else {
-                        write!(f, "{ch}")?;
-                    }
-                }
-                write!(f, "{delimiter}")
-            }
-            Self::StringLiteral(literal) => {
-                let prefix = match literal.encoding {
-                    crate::host::CharacterEncoding::Ordinary => "",
-                    crate::host::CharacterEncoding::Utf8 => "u8",
-                    crate::host::CharacterEncoding::Utf16 => "u",
-                    crate::host::CharacterEncoding::Utf32 => "U",
-                    crate::host::CharacterEncoding::Wide => "L",
-                    crate::host::CharacterEncoding::Fortran => "",
-                };
-                write!(f, "{prefix}\"")?;
-                for ch in literal.value.chars() {
-                    match ch {
-                        '\\' => f.write_str("\\\\")?,
-                        '\n' => f.write_str("\\n")?,
-                        '\r' => f.write_str("\\r")?,
-                        '\t' => f.write_str("\\t")?,
-                        '\0' => f.write_str("\\000")?,
-                        '\u{7}' => f.write_str("\\a")?,
-                        '\u{8}' => f.write_str("\\b")?,
-                        '\u{b}' => f.write_str("\\v")?,
-                        '\u{c}' => f.write_str("\\f")?,
-                        '\"' => f.write_str("\\\"")?,
-                        value if value.is_control() => write!(f, "\\u{:04x}", value as u32)?,
-                        value => write!(f, "{value}")?,
-                    }
-                }
-                f.write_str("\"")
-            }
+            Self::StringLiteral(literal) => literal.fmt(f),
         }
     }
 }
@@ -1157,9 +1113,7 @@ impl fmt::Display for OmpSelectorTraitSpelling {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Identifier(identifier) => identifier.fmt(formatter),
-            Self::StringLiteral(literal) => {
-                OmpSelectorTraitValue::StringLiteral(literal.clone()).fmt(formatter)
-            }
+            Self::StringLiteral(literal) => literal.fmt(formatter),
         }
     }
 }
