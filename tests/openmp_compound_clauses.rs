@@ -94,6 +94,8 @@ fn end_directives_permit_the_end_clauses_of_their_construct() {
     for (version, source) in [
         (OpenMpVersion::V4_5, "!$omp end do nowait"),
         (OpenMpVersion::V4_5, "!$omp end single copyprivate(x)"),
+        (OpenMpVersion::V5_2, "!$omp do nowait"),
+        (OpenMpVersion::V5_2, "!$omp single copyprivate(x)"),
         (OpenMpVersion::V5_2, "!$omp end target nowait"),
         (OpenMpVersion::V5_2, "!$omp end dispatch nowait"),
         (OpenMpVersion::V6_0, "!$omp end parallel do nowait"),
@@ -101,6 +103,8 @@ fn end_directives_permit_the_end_clauses_of_their_construct() {
         parse(version, source).unwrap_or_else(|error| panic!("rejected {source:?}: {error}"));
     }
     for (version, source) in [
+        (OpenMpVersion::V5_1, "!$omp do nowait"),
+        (OpenMpVersion::V5_1, "!$omp single copyprivate(x)"),
         (OpenMpVersion::V5_1, "!$omp end target nowait"),
         (OpenMpVersion::V5_2, "!$omp end parallel do nowait"),
     ] {
@@ -109,6 +113,7 @@ fn end_directives_permit_the_end_clauses_of_their_construct() {
     for source in [
         "!$omp end parallel nowait",
         "!$omp end sections copyprivate(x)",
+        "!$omp end do schedule(static)",
     ] {
         assert_code(
             OpenMpVersion::V6_0,

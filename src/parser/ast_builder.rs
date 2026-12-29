@@ -93,14 +93,12 @@ pub(crate) fn build_roup_directive(
     directive: &LocatedDirective<'_>,
     dialect: Dialect,
     parser_config: &ParserConfig,
-    host_language: HostLanguage,
     source: &LogicalSource<'_>,
 ) -> Result<RoupDirective, AstBuildError> {
     match dialect {
         Dialect::OpenMp => Ok(RoupDirective::OpenMp(Box::new(build_omp_directive(
             directive,
             parser_config,
-            host_language,
             source,
         )?))),
         Dialect::OpenAcc => Ok(RoupDirective::OpenAcc(Box::new(build_acc_directive(
@@ -114,7 +112,6 @@ pub(crate) fn build_roup_directive(
 fn build_omp_directive(
     directive: &LocatedDirective<'_>,
     parser_config: &ParserConfig,
-    host_language: HostLanguage,
     source: &LogicalSource<'_>,
 ) -> Result<OmpDirective, AstBuildError> {
     let directive_span = source.span_of(directive.name_source())?;
@@ -157,7 +154,7 @@ fn build_omp_directive(
         .map(|clause| convert_clause_to_omp(clause, &clause_config, kind, source))
         .collect::<Result<Vec<_>, _>>()?;
 
-    validate_omp_directive(kind, &clauses, host_language)?;
+    validate_omp_directive(kind, &clauses)?;
 
     let parameter = if has_flush_memory_order_argument {
         None
@@ -219,7 +216,6 @@ fn omp_directive_source_alias(
 fn validate_omp_directive(
     kind: OmpDirectiveKind,
     clauses: &[OmpClause],
-    host_language: HostLanguage,
 ) -> Result<(), AstBuildError> {
     let has_clause = |expected| clauses.iter().any(|clause| clause.kind() == expected);
     if kind == OmpDirectiveKind::DeclareInduction
@@ -243,28 +239,6 @@ fn validate_omp_directive(
             return Err(AstBuildError::ParseFailure(
                 "scan requires exactly one of exclusive, inclusive, or init_complete".to_string(),
             ));
-        }
-    }
-
-    if matches!(host_language, HostLanguage::Fortran) {
-        if matches!(kind, OmpDirectiveKind::Do | OmpDirectiveKind::DoSimd)
-            && clauses
-                .iter()
-                .any(|clause| matches!(clause.kind(), OmpClauseKind::Nowait))
-        {
-            return Err(AstBuildError::ParseFailure(
-                "Fortran DO directives accept NOWAIT only on the terminating directive".to_string(),
-            ));
-        }
-
-        if matches!(kind, OmpDirectiveKind::EndDo | OmpDirectiveKind::EndDoSimd) {
-            for clause in clauses {
-                if !matches!(clause.kind(), OmpClauseKind::Nowait) {
-                    return Err(AstBuildError::ParseFailure(
-                        "END DO only accepts a NOWAIT clause in Fortran".to_string(),
-                    ));
-                }
-            }
         }
     }
 

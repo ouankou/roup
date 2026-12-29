@@ -768,6 +768,7 @@ pub fn openmp_clause_syntax_availability(
     result.intersect(openmp_clause_usage_availability(
         directive_kind,
         clause.kind(),
+        host_language,
     ))
 }
 
@@ -816,6 +817,7 @@ fn openmp_nested_directive_availability(
 fn openmp_clause_usage_availability(
     directive: OmpDirectiveKind,
     clause: OmpClauseKind,
+    host_language: HostLanguage,
 ) -> FeatureAvailability<OpenMpVersion> {
     use crate::openmp_rules::{ended_directive, has_leaf};
     use OmpClauseKind as C;
@@ -824,12 +826,21 @@ fn openmp_clause_usage_availability(
 
     let ended = ended_directive(directive);
     let directive = ended.unwrap_or(directive);
-    // OpenMP 5.2 allowed the clauses on the other end directives.
-    let is_new_place = ended.is_some()
-        && !matches!(
-            directive,
-            D::Do | D::DoSimd | D::Scope | D::Sections | D::Single | D::Workshare
-        );
+    // In Fortran, clauses at the end of these constructs were on the end
+    // directive only. Since OpenMP 5.2, both places are allowed for all
+    // constructs.
+    let has_end_clauses = matches!(
+        directive,
+        D::Do | D::DoSimd | D::Scope | D::Sections | D::Single | D::Workshare
+    );
+    let is_new_place = match ended {
+        Some(_) => !has_end_clauses,
+        None => {
+            has_end_clauses
+                && host_language == HostLanguage::Fortran
+                && matches!(clause, C::Copyprivate | C::Nowait)
+        }
+    };
 
     let introduced = match (directive, clause) {
         (D::Target, C::Private | C::Firstprivate) => V::V4_5,
