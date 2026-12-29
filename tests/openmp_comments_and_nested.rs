@@ -24,7 +24,7 @@ fn comments_between_tokens_do_not_create_ast_nodes() {
     };
     assert!(matches!(
         items.as_slice(),
-        [ClauseItem::Identifier(identifier)] if identifier.as_str() == "a"
+        [ClauseItem::Variable(variable)] if variable.to_string() == "a"
     ));
 }
 

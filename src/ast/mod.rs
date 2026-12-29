@@ -826,28 +826,6 @@ impl OmpSelectorConstruct {
     }
 }
 
-/// One typed entry in an OpenMP `flush` variable list.
-#[derive(CLayout, Clone, Debug, PartialEq)]
-pub enum OmpFlushListItem {
-    /// An unqualified variable name.
-    Identifier(Identifier),
-    /// A host-language variable designator, including array sections and
-    /// structure or class members.
-    Variable(Variable),
-    /// A Fortran named common block, spelled `/name/` in source.
-    FortranCommonBlock(Identifier),
-}
-
-impl fmt::Display for OmpFlushListItem {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Identifier(identifier) => identifier.fmt(formatter),
-            Self::Variable(variable) => variable.fmt(formatter),
-            Self::FortranCommonBlock(identifier) => write!(formatter, "/{identifier}/"),
-        }
-    }
-}
-
 /// One whole storage entity accepted by OpenMP declarative storage lists.
 ///
 /// Array elements, array sections, and object members are deliberately absent:
@@ -926,7 +904,7 @@ pub enum OmpDirectiveParameter {
     Depobj(Expression),
     Construct(OmpConstructType),
     CriticalSection(Identifier),
-    FlushList(Vec<OmpFlushListItem>),
+    FlushList(Vec<ClauseItem>),
     DeclareReduction(Box<OmpDeclareReduction>),
     DeclareInduction(OmpDeclareInduction),
     DeclareSimd(OmpSimdTarget),

@@ -253,15 +253,9 @@ impl Variable {
 }
 
 impl ClauseItem {
-    /// The name or variable that the expression is
+    /// The variable that the expression is
     pub(crate) fn from_expression(expression: Expression) -> Option<Self> {
-        if let Some(identifier) = expression.ast().simple_identifier() {
-            Some(Self::Identifier(identifier.clone()))
-        } else if is_designator(expression.ast()) {
-            Some(Self::Variable(Variable { expression }))
-        } else {
-            None
-        }
+        is_designator(expression.ast()).then_some(Self::Variable(Variable { expression }))
     }
 }
 

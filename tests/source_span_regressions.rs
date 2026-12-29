@@ -1,6 +1,6 @@
 use roup::api::{OpenAccConfig, OpenMpConfig};
 use roup::ast::{AccClauseKind, OmpClauseKind, OmpDirectiveKind, OmpSelectorEntry};
-use roup::ir::OmpClausePayload;
+use roup::ir::{ClauseItem, OmpClausePayload};
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn c23() -> HostLanguageProfile {
@@ -54,6 +54,35 @@ fn canonical_alias_keeps_the_exact_source_name_span() {
     assert_eq!(clause.kind(), OmpClauseKind::Doacross);
     assert_eq!(clause.span().slice(source), Ok("depend"));
     assert_eq!(clause.span().start().column(), 21);
+}
+
+#[test]
+fn listed_variables_have_their_positions() {
+    let source = "#pragma omp parallel for private(first, second[0:n]) firstprivate(third)";
+    let parsed = OpenMpConfig::new(c23(), SourceForm::Pragma)
+        .unwrap()
+        .parser()
+        .parse(source)
+        .unwrap();
+    let clauses = parsed.directive().clauses();
+    let (
+        OmpClausePayload::Private { items },
+        OmpClausePayload::Firstprivate {
+            items: captured, ..
+        },
+    ) = (clauses[0].payload(), clauses[1].payload())
+    else {
+        panic!("expected two lists");
+    };
+    let words: Vec<_> = items
+        .iter()
+        .chain(captured)
+        .map(|item| match item {
+            ClauseItem::Variable(variable) => variable.ast().span.slice(source).unwrap(),
+            ClauseItem::FortranCommonBlock(_) => panic!("C has no common blocks"),
+        })
+        .collect();
+    assert_eq!(words, ["first", "second[0:n]", "third"]);
 }
 
 #[test]

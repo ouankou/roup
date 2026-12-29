@@ -48,8 +48,8 @@ fn c_backslash_newline_splices_without_losing_typed_clauses() {
     };
     assert!(matches!(
         items.as_slice(),
-        [ClauseItem::Identifier(first), ClauseItem::Identifier(second)]
-            if first.as_str() == "i" && second.as_str() == "j"
+        [ClauseItem::Variable(first), ClauseItem::Variable(second)]
+            if first.to_string() == "i" && second.to_string() == "j"
     ));
 }
 

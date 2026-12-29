@@ -6,10 +6,9 @@ use crate::ast::{
     OmpClauseSourceSeparator, OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator,
     OmpDeclareInduction, OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax,
     OmpDeclareTargetListItem, OmpDeclareVariantTarget, OmpDirectiveKind, OmpDirectiveParameter,
-    OmpFlushListItem, OmpFortranAssignment, OmpFortranReductionIntrinsic, OmpIdExpression,
-    OmpInductionIdentifier, OmpInductionTypeSpecifier, OmpInductorExpression, OmpMapperId,
-    OmpReductionCombiner, OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget,
-    OmpStorageListItem,
+    OmpFortranAssignment, OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
+    OmpInductionTypeSpecifier, OmpInductorExpression, OmpMapperId, OmpReductionCombiner,
+    OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget, OmpStorageListItem,
 };
 use crate::host::parser::Parser;
 use crate::host::{
@@ -62,7 +61,7 @@ impl Parser<'_> {
             Kind::Threadprivate => Argument::ThreadprivateList(self.names(Self::storage)?),
             Kind::Groupprivate => Argument::GroupprivateList(self.names(Self::storage)?),
             Kind::DeclareTarget => Argument::DeclareTargetList(self.names(Self::declared_target)?),
-            Kind::Flush => Argument::FlushList(self.names(Self::flushed)?),
+            Kind::Flush => Argument::FlushList(self.names(Self::clause_item)?),
             Kind::Depobj => Argument::Depobj(self.parenthesized(Self::depend_object)?),
             Kind::Critical | Kind::EndCritical => Argument::CriticalSection(
                 self.parenthesized(|parser| parser.identifier("name of a critical section"))?,
@@ -158,14 +157,6 @@ impl Parser<'_> {
         Ok(match self.common_block()? {
             Some(name) => OmpDeclareTargetListItem::FortranCommonBlock(name),
             None => OmpDeclareTargetListItem::Name(self.name()?),
-        })
-    }
-
-    fn flushed(&mut self) -> Result<OmpFlushListItem, ParseError> {
-        Ok(match self.clause_item()? {
-            ClauseItem::Identifier(name) => OmpFlushListItem::Identifier(name),
-            ClauseItem::Variable(variable) => OmpFlushListItem::Variable(variable),
-            ClauseItem::FortranCommonBlock(name) => OmpFlushListItem::FortranCommonBlock(name),
         })
     }
 
