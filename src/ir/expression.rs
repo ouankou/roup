@@ -2,17 +2,12 @@
 //!
 //! Every `Expression` owns a fully classified [`crate::host`] syntax tree.
 //! Unsupported or malformed input is an error: there is no string-only mode,
-//! opaque node, or best-effort fallback.  Source text is retained solely as
-//! backing storage for the byte spans carried by the tree; rendering always
-//! walks typed syntax.
+//! opaque node, or best-effort fallback.  The tree carries spans of the source
+//! that it was read from, and no text of it.
 
 use std::fmt;
 
-use crate::host::{
-    self, ArraySection, AssignmentOp, BinaryOp, CppTemplateArgument, Expr, ExprKind,
-    FortranArgument, HostLanguage, MemberAccess, PostfixOp, Subscript, UnaryOp,
-};
-use crate::source::{SourceError, Span};
+use crate::host::{self, HostLanguage};
 use crate::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, VersionPolicy,
 };
@@ -125,43 +120,28 @@ impl From<HostLanguage> for ParserConfig {
 /// A fully parsed host-language expression.
 #[derive(Debug, Clone)]
 pub struct Expression {
-    source: Box<str>,
     profile: HostLanguageProfile,
     ast: host::Expr,
 }
 
 impl Expression {
     /// Parse an expression using the language profile and source policy in `config`.
-    pub fn new(source: impl Into<String>, config: &ParserConfig) -> Result<Self, ExpressionError> {
-        let source = source.into().into_boxed_str();
-        let ast = host::parse_expression_with_profile(&source, config.profile())?;
-        Ok(Self {
-            source,
-            profile: config.profile(),
-            ast,
-        })
+    pub fn new(source: impl AsRef<str>, config: &ParserConfig) -> Result<Self, ExpressionError> {
+        Self::parse_with_profile(source, config.profile())
     }
 
     /// Parse an expression for a concrete C, C++, or Fortran host language.
-    pub fn parse(
-        source: impl Into<String>,
-        language: HostLanguage,
-    ) -> Result<Self, ExpressionError> {
+    pub fn parse(source: impl AsRef<str>, language: HostLanguage) -> Result<Self, ExpressionError> {
         Self::parse_with_profile(source, HostLanguageProfile::latest(language))
     }
 
     /// Parse using an exact host-language standard profile.
     pub fn parse_with_profile(
-        source: impl Into<String>,
+        source: impl AsRef<str>,
         profile: HostLanguageProfile,
     ) -> Result<Self, ExpressionError> {
-        let source = source.into().into_boxed_str();
-        let ast = host::parse_expression_with_profile(&source, profile)?;
-        Ok(Self {
-            source,
-            profile,
-            ast,
-        })
+        let ast = host::parse_expression_with_profile(source.as_ref(), profile)?;
+        Ok(Self { profile, ast })
     }
 
     /// The authoritative typed syntax tree.
@@ -182,311 +162,12 @@ impl Expression {
         self.profile
     }
 
-    /// Source backing for AST spans.  Semantic consumers should use [`Self::ast`]
-    /// and rendering should use [`fmt::Display`].
-    #[must_use]
-    pub fn source(&self) -> &str {
-        &self.source
-    }
-
-    /// Resolve a checked AST span against this expression's source backing.
-    pub fn span_text(&self, span: Span) -> Result<&str, SourceError> {
-        span.slice(&self.source)
-    }
-
-    /// Exact source spelling covered by the root of this typed expression.
-    /// [`Self::ast`] is the expression, and [`fmt::Display`] writes it.
-    #[must_use]
-    pub fn source_spelling(&self) -> &str {
-        self.ast
-            .span
-            .slice(&self.source)
-            .expect("typed expression root span must match its source backing")
-    }
-
-    /// Render the typed host expression with separators only where two tokens
-    /// need one.
-    ///
-    /// This walks the classified syntax tree; it does not rescan or normalize
-    /// an opaque source string. Literal token spellings come from their checked
-    /// AST spans so bases, suffixes, quoting, and case remain lossless.
-    #[must_use]
-    pub fn compact_source_spelling(&self) -> String {
-        let mut rendered = String::new();
-        render_compact_expression(&mut rendered, &self.source, self.language(), &self.ast);
-        rendered
-    }
-
-    /// Retain a typed subtree as its own expression without rendering or
-    /// reparsing it. The original source backing is shared by cloning so every
-    /// span in the subtree remains valid.
+    /// Retain a typed subtree as its own expression.
     pub(crate) fn subtree(&self, ast: &host::Expr) -> Self {
         Self {
-            source: self.source.clone(),
             profile: self.profile,
             ast: ast.clone(),
         }
-    }
-}
-
-fn render_compact_expression(
-    output: &mut String,
-    source: &str,
-    language: HostLanguage,
-    expression: &Expr,
-) {
-    match &expression.kind {
-        ExprKind::Literal(_) => output.push_str(
-            expression
-                .span
-                .slice(source)
-                .expect("typed expression leaf span must match its source backing"),
-        ),
-        ExprKind::Name(name) => {
-            if name.global {
-                output.push_str("::");
-            }
-            for (index, segment) in name.segments.iter().enumerate() {
-                if index > 0 {
-                    output.push_str("::");
-                }
-                output.push_str(segment.as_str());
-            }
-        }
-        ExprKind::This => output.push_str("this"),
-        ExprKind::Sizeof(operand) => {
-            output.push_str("sizeof(");
-            match operand {
-                host::SizeofOperand::Type(type_name) => {
-                    output.push_str(&type_name.compact_source_spelling());
-                }
-                host::SizeofOperand::Expression(expression)
-                | host::SizeofOperand::Ambiguous { expression, .. } => {
-                    render_compact_expression(output, source, language, expression);
-                }
-            }
-            output.push(')');
-        }
-        ExprKind::CppTemplateId {
-            template,
-            arguments,
-        } => {
-            render_compact_expression(output, source, language, template);
-            output.push('<');
-            for (index, argument) in arguments.iter().enumerate() {
-                if index != 0 {
-                    output.push(',');
-                }
-                match argument {
-                    CppTemplateArgument::Type(type_name) => {
-                        output.push_str(&type_name.compact_source_spelling());
-                    }
-                    CppTemplateArgument::Expression(expression)
-                    | CppTemplateArgument::Ambiguous { expression, .. } => {
-                        render_compact_expression(output, source, language, expression);
-                    }
-                }
-            }
-            output.push('>');
-        }
-        ExprKind::Parenthesized(inner) => {
-            output.push('(');
-            render_compact_expression(output, source, language, inner);
-            output.push(')');
-        }
-        ExprKind::Unary { op, operand } => {
-            output.push_str(compact_unary_operator(*op, language));
-            render_compact_expression(output, source, language, operand);
-        }
-        ExprKind::FortranDefinedUnary { operator, operand } => {
-            output.push('.');
-            output.push_str(operator.as_str());
-            output.push('.');
-            render_compact_expression(output, source, language, operand);
-        }
-        ExprKind::Binary { op, left, right } => {
-            render_compact_expression(output, source, language, left);
-            output.push_str(compact_binary_operator(*op, language));
-            render_compact_expression(output, source, language, right);
-        }
-        ExprKind::FortranDefinedBinary {
-            operator,
-            left,
-            right,
-        } => {
-            render_compact_expression(output, source, language, left);
-            output.push('.');
-            output.push_str(operator.as_str());
-            output.push('.');
-            render_compact_expression(output, source, language, right);
-        }
-        ExprKind::Conditional {
-            condition,
-            then_expr,
-            else_expr,
-        } => {
-            render_compact_expression(output, source, language, condition);
-            output.push('?');
-            render_compact_expression(output, source, language, then_expr);
-            output.push(':');
-            render_compact_expression(output, source, language, else_expr);
-        }
-        ExprKind::Assignment { op, target, value } => {
-            render_compact_expression(output, source, language, target);
-            output.push_str(compact_assignment_operator(*op));
-            render_compact_expression(output, source, language, value);
-        }
-        ExprKind::Call { callee, arguments } => {
-            render_compact_expression(output, source, language, callee);
-            output.push('(');
-            for (index, argument) in arguments.iter().enumerate() {
-                if index > 0 {
-                    output.push(',');
-                }
-                render_compact_expression(output, source, language, argument);
-            }
-            output.push(')');
-        }
-        ExprKind::Subscript { base, subscript } => {
-            render_compact_expression(output, source, language, base);
-            output.push('[');
-            match subscript {
-                Subscript::Index(index) => {
-                    render_compact_expression(output, source, language, index);
-                }
-                Subscript::Section(section) => {
-                    render_compact_section(output, source, language, section);
-                }
-            }
-            output.push(']');
-        }
-        ExprKind::Member {
-            base,
-            access,
-            member,
-        } => {
-            render_compact_expression(output, source, language, base);
-            output.push_str(match access {
-                MemberAccess::Dot => ".",
-                MemberAccess::Arrow => "->",
-                MemberAccess::Scope => "::",
-                MemberAccess::FortranComponent => "%",
-            });
-            output.push_str(member.as_str());
-        }
-        ExprKind::Postfix { op, operand } => {
-            render_compact_expression(output, source, language, operand);
-            output.push_str(match op {
-                PostfixOp::Increment => "++",
-                PostfixOp::Decrement => "--",
-            });
-        }
-        ExprKind::FortranApply {
-            designator,
-            arguments,
-        } => {
-            render_compact_expression(output, source, language, designator);
-            output.push('(');
-            for (index, argument) in arguments.iter().enumerate() {
-                if index > 0 {
-                    output.push(',');
-                }
-                match argument {
-                    FortranArgument::Positional(value) => {
-                        render_compact_expression(output, source, language, value);
-                    }
-                    FortranArgument::Keyword { name, value } => {
-                        output.push_str(name.as_str());
-                        output.push('=');
-                        render_compact_expression(output, source, language, value);
-                    }
-                    FortranArgument::Section(section) => {
-                        render_compact_section(output, source, language, section);
-                    }
-                }
-            }
-            output.push(')');
-        }
-    }
-}
-
-fn render_compact_section(
-    output: &mut String,
-    source: &str,
-    language: HostLanguage,
-    section: &ArraySection,
-) {
-    if let Some(lower) = &section.lower {
-        render_compact_expression(output, source, language, lower);
-    }
-    output.push(':');
-    if let Some(upper_or_length) = &section.upper_or_length {
-        render_compact_expression(output, source, language, upper_or_length);
-    }
-    if let Some(stride) = &section.stride {
-        output.push(':');
-        render_compact_expression(output, source, language, stride);
-    }
-}
-
-const fn compact_unary_operator(operator: UnaryOp, language: HostLanguage) -> &'static str {
-    match operator {
-        UnaryOp::Plus => "+",
-        UnaryOp::Minus => "-",
-        UnaryOp::LogicalNot if matches!(language, HostLanguage::Fortran) => ".not.",
-        UnaryOp::LogicalNot => "!",
-        UnaryOp::BitwiseNot => "~",
-        UnaryOp::Dereference => "*",
-        UnaryOp::AddressOf => "&",
-        UnaryOp::PreIncrement => "++",
-        UnaryOp::PreDecrement => "--",
-    }
-}
-
-const fn compact_binary_operator(operator: BinaryOp, language: HostLanguage) -> &'static str {
-    match operator {
-        BinaryOp::Power => "**",
-        BinaryOp::Multiply => "*",
-        BinaryOp::Divide => "/",
-        BinaryOp::Remainder => "%",
-        BinaryOp::Add => "+",
-        BinaryOp::Subtract => "-",
-        BinaryOp::Concatenate => "//",
-        BinaryOp::ShiftLeft => "<<",
-        BinaryOp::ShiftRight => ">>",
-        BinaryOp::Less => "<",
-        BinaryOp::LessEqual => "<=",
-        BinaryOp::Greater => ">",
-        BinaryOp::GreaterEqual => ">=",
-        BinaryOp::Equal => "==",
-        BinaryOp::NotEqual if matches!(language, HostLanguage::Fortran) => "/=",
-        BinaryOp::NotEqual => "!=",
-        BinaryOp::BitwiseAnd => "&",
-        BinaryOp::BitwiseXor => "^",
-        BinaryOp::BitwiseOr => "|",
-        BinaryOp::LogicalAnd if matches!(language, HostLanguage::Fortran) => ".and.",
-        BinaryOp::LogicalAnd => "&&",
-        BinaryOp::LogicalOr if matches!(language, HostLanguage::Fortran) => ".or.",
-        BinaryOp::LogicalOr => "||",
-        BinaryOp::LogicalEqv => ".eqv.",
-        BinaryOp::LogicalNeqv => ".neqv.",
-        BinaryOp::Comma => ",",
-    }
-}
-
-const fn compact_assignment_operator(operator: AssignmentOp) -> &'static str {
-    match operator {
-        AssignmentOp::Assign => "=",
-        AssignmentOp::AddAssign => "+=",
-        AssignmentOp::SubtractAssign => "-=",
-        AssignmentOp::MultiplyAssign => "*=",
-        AssignmentOp::DivideAssign => "/=",
-        AssignmentOp::RemainderAssign => "%=",
-        AssignmentOp::ShiftLeftAssign => "<<=",
-        AssignmentOp::ShiftRightAssign => ">>=",
-        AssignmentOp::BitwiseAndAssign => "&=",
-        AssignmentOp::BitwiseXorAssign => "^=",
-        AssignmentOp::BitwiseOrAssign => "|=",
     }
 }
 
@@ -618,28 +299,25 @@ mod tests {
             global.ast().kind,
             ExprKind::Sizeof(crate::host::SizeofOperand::Ambiguous { .. })
         ));
-        assert_eq!(global.compact_source_spelling(), "sizeof(::std::size_t)");
+        assert_eq!(global.to_string(), "sizeof(::std::size_t)");
     }
 
     #[test]
-    fn compact_cpp_template_arguments_keep_required_token_separators() {
+    fn cpp_template_arguments_keep_required_token_separators() {
         let expression = Expression::new("factory<unsigned long>()", &ParserConfig::cpp()).unwrap();
-        assert_eq!(
-            expression.compact_source_spelling(),
-            "factory<unsigned long>()"
-        );
+        assert_eq!(expression.to_string(), "factory<unsigned long>()");
     }
 
     #[test]
-    fn compact_sizeof_preserves_required_type_token_separators() {
+    fn sizeof_preserves_required_type_token_separators() {
         for (source, expected) in [
             ("sizeof(unsigned long)", "sizeof(unsigned long)"),
             ("sizeof(struct item)", "sizeof(struct item)"),
-            ("sizeof(n + 1)", "sizeof(n+1)"),
+            ("sizeof(n + 1)", "sizeof(n + 1)"),
             ("sizeof n", "sizeof(n)"),
         ] {
             let expression = Expression::new(source, &ParserConfig::c()).unwrap();
-            assert_eq!(expression.compact_source_spelling(), expected);
+            assert_eq!(expression.to_string(), expected);
         }
     }
 
@@ -669,14 +347,11 @@ mod tests {
     }
 
     #[test]
-    fn display_is_canonical_not_the_source_buffer() {
-        let expression = Expression::new("  a+b * c  ", &ParserConfig::c()).unwrap();
-        assert_eq!(expression.source(), "  a+b * c  ");
+    fn display_is_canonical_and_spans_belong_to_the_source() {
+        let source = "  a+b * c  ";
+        let expression = Expression::new(source, &ParserConfig::c()).unwrap();
         assert_eq!(expression.to_string(), "a + b * c");
-        assert_eq!(
-            expression.span_text(expression.ast().span).unwrap(),
-            "a+b * c"
-        );
+        assert_eq!(expression.ast().span.slice(source).unwrap(), "a+b * c");
     }
 
     #[test]

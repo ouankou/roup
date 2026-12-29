@@ -49,7 +49,7 @@ fn context_selectors_and_nested_directive_are_fully_typed() {
     ));
     assert!(matches!(
         &selector.entries()[2],
-        OmpSelectorEntry::User { condition, .. } if condition.source() == "enabled"
+        OmpSelectorEntry::User { condition, .. } if condition.to_string() == "enabled"
     ));
     assert!(matches!(
         selector.entries()[3],

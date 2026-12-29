@@ -1586,7 +1586,7 @@ mod tests {
                 if matches!(callee.kind, ExprKind::CppTemplateId { ref arguments, .. }
                     if arguments.len() == 1
                         && arguments[0].type_name().is_some_and(|type_name|
-                            type_name.compact_source_spelling() == "std::vector<int>"))
+                            type_name.to_string() == "std::vector<int>"))
         ));
 
         let nested_qualified =
@@ -1600,7 +1600,7 @@ mod tests {
             } if matches!(base.kind, ExprKind::CppTemplateId { ref arguments, .. }
                     if arguments.len() == 1
                         && arguments[0].type_name().is_some_and(|type_name|
-                            type_name.compact_source_spelling() == "std::vector<int>"))
+                            type_name.to_string() == "std::vector<int>"))
                 && member.as_str() == "enabled"
         ));
     }
@@ -1654,7 +1654,7 @@ mod tests {
             CppTemplateArgument::Ambiguous {
                 type_name,
                 expression,
-            } if type_name.compact_source_spelling() == "N"
+            } if type_name.to_string() == "N"
                 && matches!(expression.kind, ExprKind::Name(_))
                 && expression.span.slice(source).unwrap() == "N"
         ));

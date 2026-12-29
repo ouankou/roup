@@ -37,7 +37,7 @@ fn task_dependencies_are_not_left_as_raw_text() {
     let ClauseData::If { condition } = directive.clauses()[0].payload() else {
         panic!("if must retain a typed expression");
     };
-    assert_eq!(condition.source(), "inbranch");
+    assert_eq!(condition.to_string(), "inbranch");
 
     let ClauseData::Depend {
         dependence,
@@ -66,7 +66,7 @@ fn taskloop_granularity_and_reduction_are_typed() {
         panic!("expected grainsize payload");
     };
     assert!(modifier.is_none());
-    assert_eq!(grain.source(), "4");
+    assert_eq!(grain.to_string(), "4");
 
     let ClauseData::Reduction {
         operator, items, ..
@@ -88,7 +88,7 @@ fn taskloop_granularity_and_reduction_are_typed() {
         panic!("expected num_tasks payload");
     };
     assert!(modifier.is_none());
-    assert_eq!(num.source(), "16");
+    assert_eq!(num.to_string(), "16");
 }
 
 #[test]

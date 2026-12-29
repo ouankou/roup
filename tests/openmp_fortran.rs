@@ -25,12 +25,12 @@ fn exact_parser(version: OpenMpVersion, form: SourceForm) -> OpenMpParser {
     .parser()
 }
 
-fn item_name(item: &ClauseItem) -> &str {
+fn item_name(item: &ClauseItem) -> String {
     match item {
-        ClauseItem::Identifier(identifier) => identifier.as_str(),
-        ClauseItem::Variable(variable) => variable.expression().source(),
-        ClauseItem::FortranCommonBlock(name) => name.as_str(),
-        ClauseItem::Expression(expression) => expression.source(),
+        ClauseItem::Identifier(identifier) => identifier.to_string(),
+        ClauseItem::Variable(variable) => variable.to_string(),
+        ClauseItem::FortranCommonBlock(name) => name.to_string(),
+        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 
@@ -52,7 +52,7 @@ fn free_and_fixed_forms_use_the_same_typed_ast() {
     let ClauseData::NumThreads { nthreads, .. } = free.directive().clauses()[1].payload() else {
         panic!("num_threads must retain its expression");
     };
-    assert_eq!(nthreads[0].source(), "4");
+    assert_eq!(nthreads[0].to_string(), "4");
 }
 
 #[test]
@@ -132,7 +132,10 @@ fn fortran_clause_payloads_are_structured() {
         panic!("expected schedule payload");
     };
     assert_eq!(*kind, ScheduleKind::Dynamic);
-    assert_eq!(chunk_size.as_ref().map(|value| value.source()), Some("4"));
+    assert_eq!(
+        chunk_size.as_ref().map(ToString::to_string).as_deref(),
+        Some("4")
+    );
 
     let target = parser(SourceForm::FortranFree)
         .parse("!$OMP TARGET MAP(TO: A(1:N)) MAP(FROM: B(:, 1:M))")

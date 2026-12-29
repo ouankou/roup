@@ -154,7 +154,7 @@ fn new_openmp_6_clause_payloads_have_exact_typed_shapes() {
     assert!(matches!(
         looprange.directive().clauses()[0].payload(),
         ClauseData::Looprange { first, count }
-            if first.source() == "2" && count.source() == "number_of_loops"
+            if first.to_string() == "2" && count.to_string() == "number_of_loops"
     ));
 
     let bare = c("#pragma omp taskgraph graph_reset").unwrap();
@@ -167,7 +167,7 @@ fn new_openmp_6_clause_payloads_have_exact_typed_shapes() {
         conditional.directive().clauses()[0].payload(),
         ClauseData::GraphReset {
             condition: Some(condition)
-        } if condition.source() == "should_reset"
+        } if condition.to_string() == "should_reset"
     ));
 }
 

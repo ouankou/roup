@@ -19,7 +19,7 @@ mod service;
 /// queryable, exposes node spans and related diagnostic locations, and names
 /// extension dialects explicitly. Older callers are rejected instead of
 /// observing a partially typed schema.
-pub const ROUP_ABI_VERSION: u32 = 4;
+pub const ROUP_ABI_VERSION: u32 = 5;
 
 pub const ROUP_DIALECT_OPENMP: u32 = 1;
 pub const ROUP_DIALECT_OPENACC: u32 = 2;
@@ -219,30 +219,28 @@ pub const ROUP_FIELD_QUOTE_STYLE: u32 = 127;
 pub const ROUP_FIELD_DECLARATOR_ATTACHED: u32 = 128;
 pub const ROUP_FIELD_LENGTH: u32 = 129;
 pub const ROUP_FIELD_STRIDE: u32 = 130;
-pub const ROUP_FIELD_SOURCE_SPELLING: u32 = 131;
-pub const ROUP_FIELD_OPERAND: u32 = 132;
-pub const ROUP_FIELD_LEFT: u32 = 133;
-pub const ROUP_FIELD_RIGHT: u32 = 134;
-pub const ROUP_FIELD_THEN_EXPRESSION: u32 = 135;
-pub const ROUP_FIELD_ELSE_EXPRESSION: u32 = 136;
-pub const ROUP_FIELD_TARGET: u32 = 137;
-pub const ROUP_FIELD_CALLEE: u32 = 138;
-pub const ROUP_FIELD_MEMBER: u32 = 139;
-pub const ROUP_FIELD_ACCESS: u32 = 140;
-pub const ROUP_FIELD_SEMANTICS: u32 = 141;
-pub const ROUP_FIELD_TOKENS: u32 = 142;
-pub const ROUP_FIELD_PROFILE: u32 = 143;
-pub const ROUP_FIELD_HIGH: u32 = 144;
-pub const ROUP_FIELD_LOW: u32 = 145;
-pub const ROUP_FIELD_FRACTIONAL_DIGITS: u32 = 146;
-pub const ROUP_FIELD_EXPONENT: u32 = 147;
-pub const ROUP_FIELD_NEGATIVE: u32 = 148;
-pub const ROUP_FIELD_UNSIGNED: u32 = 149;
-pub const ROUP_FIELD_SIZE_T: u32 = 150;
-pub const ROUP_FIELD_SYNTAX: u32 = 151;
-pub const ROUP_FIELD_LANGUAGE: u32 = 152;
-pub const ROUP_FIELD_COMPACT_SPELLING: u32 = 153;
-pub const ROUP_FIELD_CANONICAL_SPELLING: u32 = 154;
+pub const ROUP_FIELD_OPERAND: u32 = 131;
+pub const ROUP_FIELD_LEFT: u32 = 132;
+pub const ROUP_FIELD_RIGHT: u32 = 133;
+pub const ROUP_FIELD_THEN_EXPRESSION: u32 = 134;
+pub const ROUP_FIELD_ELSE_EXPRESSION: u32 = 135;
+pub const ROUP_FIELD_TARGET: u32 = 136;
+pub const ROUP_FIELD_CALLEE: u32 = 137;
+pub const ROUP_FIELD_MEMBER: u32 = 138;
+pub const ROUP_FIELD_ACCESS: u32 = 139;
+pub const ROUP_FIELD_SEMANTICS: u32 = 140;
+pub const ROUP_FIELD_TOKENS: u32 = 141;
+pub const ROUP_FIELD_PROFILE: u32 = 142;
+pub const ROUP_FIELD_HIGH: u32 = 143;
+pub const ROUP_FIELD_LOW: u32 = 144;
+pub const ROUP_FIELD_FRACTIONAL_DIGITS: u32 = 145;
+pub const ROUP_FIELD_EXPONENT: u32 = 146;
+pub const ROUP_FIELD_NEGATIVE: u32 = 147;
+pub const ROUP_FIELD_UNSIGNED: u32 = 148;
+pub const ROUP_FIELD_SIZE_T: u32 = 149;
+pub const ROUP_FIELD_SYNTAX: u32 = 150;
+pub const ROUP_FIELD_LANGUAGE: u32 = 151;
+pub const ROUP_FIELD_CANONICAL_SPELLING: u32 = 152;
 
 pub const ROUP_OMP_CLAUSE_ALIAS_DEPEND_SOURCE: u32 = 1;
 pub const ROUP_OMP_CLAUSE_ALIAS_DEPEND_SOURCE_CURRENT: u32 = 2;
@@ -340,8 +338,6 @@ pub const ROUP_NODE_FAMILY_HOST_LITERAL_CODE_UNIT: u32 = 88;
 pub const ROUP_NODE_FAMILY_HOST_TYPE_SYNTAX: u32 = 89;
 pub const ROUP_NODE_FAMILY_HOST_INTEGER_SUFFIX: u32 = 90;
 pub const ROUP_NODE_FAMILY_HOST_REAL_SUFFIX: u32 = 91;
-pub const ROUP_NODE_FAMILY_HOST_VARIABLE: u32 = 92;
-pub const ROUP_NODE_FAMILY_HOST_LVALUE: u32 = 93;
 
 pub const ROUP_HOST_EXPR_LITERAL: u32 = 1;
 pub const ROUP_HOST_EXPR_NAME: u32 = 2;
@@ -1708,7 +1704,7 @@ mod tests {
         assert!(result.result.status.is_ok());
         assert!(!result.result.error.is_active());
         assert_eq!(result.value, ROUP_ABI_VERSION);
-        assert_eq!(ROUP_ABI_VERSION, 4);
+        assert_eq!(ROUP_ABI_VERSION, 5);
     }
 
     #[test]

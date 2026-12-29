@@ -1228,7 +1228,7 @@ impl OmpCppTemplateId {
 
 impl fmt::Display for OmpCppTemplateId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt_compact(formatter)
+        self.0.fmt(formatter)
     }
 }
 

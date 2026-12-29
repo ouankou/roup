@@ -149,7 +149,7 @@ impl AbiStringLeaf for roup::ir::Variable {
     const IS_NODE: bool = true;
 
     fn render_node(&self) -> NodeRecord {
-        host_variable_node(self)
+        host_expression_node(self.expression())
     }
 }
 
@@ -157,7 +157,7 @@ impl AbiStringLeaf for roup::ir::LValue {
     const IS_NODE: bool = true;
 
     fn render_node(&self) -> NodeRecord {
-        host_lvalue_node(self)
+        host_expression_node(self.expression())
     }
 }
 
@@ -254,7 +254,7 @@ impl ClauseField {
     }
 
     fn variable(id: u32, name: &'static str, value: &roup::ir::Variable) -> Self {
-        Self::node(id, name, host_variable_node(value))
+        Self::node(id, name, host_expression_node(value.expression()))
     }
 
     fn type_name(id: u32, name: &'static str, value: &roup::host::TypeName) -> Self {
@@ -3769,65 +3769,18 @@ fn host_node(
 }
 
 fn host_expression_node(expression: &roup::ir::Expression) -> NodeRecord {
-    let mut node = host_expr_node(expression.ast(), expression.source(), expression.profile());
+    let mut node = host_expr_node(expression.ast());
     node.fields.push(ClauseField::string(
-        crate::ROUP_FIELD_COMPACT_SPELLING,
-        "compact_spelling",
-        expression.compact_source_spelling().as_str(),
+        crate::ROUP_FIELD_CANONICAL_SPELLING,
+        "canonical_spelling",
+        expression.to_string().as_str(),
     ));
+    node.fields.extend(profile_fields(expression.profile()));
     node
 }
 
-fn host_variable_node(variable: &roup::ir::Variable) -> NodeRecord {
-    host_designator_node(crate::ROUP_NODE_FAMILY_HOST_VARIABLE, variable.expression())
-}
-
-fn host_lvalue_node(value: &roup::ir::LValue) -> NodeRecord {
-    host_designator_node(crate::ROUP_NODE_FAMILY_HOST_LVALUE, value.expression())
-}
-
-fn host_designator_node(family: u32, expression: &roup::ir::Expression) -> NodeRecord {
-    host_node(
-        family,
-        1,
-        expression.ast().span,
-        vec![
-            ClauseField::string(
-                crate::ROUP_FIELD_SOURCE_SPELLING,
-                "source_spelling",
-                expression.source_spelling(),
-            ),
-            ClauseField::string(
-                crate::ROUP_FIELD_COMPACT_SPELLING,
-                "compact_spelling",
-                expression.compact_source_spelling().as_str(),
-            ),
-            ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "expression",
-                host_expression_node(expression),
-            ),
-        ],
-    )
-}
-
-fn host_expr_node(
-    expression: &roup::host::Expr,
-    source: &str,
-    profile: HostLanguageProfile,
-) -> NodeRecord {
-    use roup::host::{CppTemplateArgument as T, ExprKind as E, SizeofOperand};
-
-    let child = |expression: &roup::host::Expr| host_expr_node(expression, source, profile);
-    let mut fields = vec![
-        ClauseField::string(
-            crate::ROUP_FIELD_SOURCE_SPELLING,
-            "source_spelling",
-            expression
-                .span
-                .slice(source)
-                .expect("host expression span must match its source backing"),
-        ),
+fn profile_fields(profile: HostLanguageProfile) -> [ClauseField; 2] {
+    [
         ClauseField::u32(
             crate::ROUP_FIELD_PROFILE,
             "host_profile",
@@ -3838,7 +3791,14 @@ fn host_expr_node(
             "host_language",
             host_profile_language(profile),
         ),
-    ];
+    ]
+}
+
+fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
+    use roup::host::{CppTemplateArgument as T, ExprKind as E, SizeofOperand};
+
+    let child = |expression: &roup::host::Expr| host_expr_node(expression);
+    let mut fields = Vec::new();
     let variant = match &expression.kind {
         E::Literal(literal) => {
             fields.push(ClauseField::node(
@@ -4087,7 +4047,7 @@ fn host_expr_node(
             fields.push(ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "subscript",
-                host_subscript_node(subscript, source, profile),
+                host_subscript_node(subscript),
             ));
             crate::ROUP_HOST_EXPR_SUBSCRIPT
         }
@@ -4148,10 +4108,7 @@ fn host_expr_node(
             fields.push(ClauseField::nodes(
                 crate::ROUP_FIELD_ARGUMENTS,
                 "arguments",
-                arguments
-                    .iter()
-                    .map(|argument| host_fortran_argument_node(argument, source, profile))
-                    .collect(),
+                arguments.iter().map(host_fortran_argument_node).collect(),
             ));
             crate::ROUP_HOST_EXPR_FORTRAN_APPLY
         }
@@ -4318,11 +4275,7 @@ fn host_literal_code_unit_node(unit: &roup::host::LiteralCodeUnit) -> NodeRecord
     }
 }
 
-fn host_subscript_node(
-    subscript: &roup::host::Subscript,
-    source: &str,
-    profile: HostLanguageProfile,
-) -> NodeRecord {
+fn host_subscript_node(subscript: &roup::host::Subscript) -> NodeRecord {
     match subscript {
         roup::host::Subscript::Index(index) => semantic_node(
             crate::ROUP_NODE_FAMILY_HOST_SUBSCRIPT,
@@ -4330,7 +4283,7 @@ fn host_subscript_node(
             vec![ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "index",
-                host_expr_node(index, source, profile),
+                host_expr_node(index),
             )],
         ),
         roup::host::Subscript::Section(section) => semantic_node(
@@ -4339,17 +4292,13 @@ fn host_subscript_node(
             vec![ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "section",
-                host_array_section_node(section, source, profile),
+                host_array_section_node(section),
             )],
         ),
     }
 }
 
-fn host_array_section_node(
-    section: &roup::host::ArraySection,
-    source: &str,
-    profile: HostLanguageProfile,
-) -> NodeRecord {
+fn host_array_section_node(section: &roup::host::ArraySection) -> NodeRecord {
     let mut fields = vec![ClauseField::u32(
         crate::ROUP_FIELD_SEMANTICS,
         "semantics",
@@ -4370,11 +4319,7 @@ fn host_array_section_node(
         (crate::ROUP_FIELD_STRIDE, "stride", &section.stride),
     ] {
         if let Some(value) = value {
-            fields.push(ClauseField::node(
-                id,
-                name,
-                host_expr_node(value, source, profile),
-            ));
+            fields.push(ClauseField::node(id, name, host_expr_node(value)));
         }
     }
     semantic_node(
@@ -4384,29 +4329,21 @@ fn host_array_section_node(
     )
 }
 
-fn host_fortran_argument_node(
-    argument: &roup::host::FortranArgument,
-    source: &str,
-    profile: HostLanguageProfile,
-) -> NodeRecord {
+fn host_fortran_argument_node(argument: &roup::host::FortranArgument) -> NodeRecord {
     let (variant, fields) = match argument {
         roup::host::FortranArgument::Positional(value) => (
             crate::ROUP_HOST_FORTRAN_ARGUMENT_POSITIONAL,
             vec![ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "value",
-                host_expr_node(value, source, profile),
+                host_expr_node(value),
             )],
         ),
         roup::host::FortranArgument::Keyword { name, value } => (
             crate::ROUP_HOST_FORTRAN_ARGUMENT_KEYWORD,
             vec![
                 ClauseField::string(crate::ROUP_FIELD_NAME, "name", name),
-                ClauseField::node(
-                    crate::ROUP_FIELD_VALUE,
-                    "value",
-                    host_expr_node(value, source, profile),
-                ),
+                ClauseField::node(crate::ROUP_FIELD_VALUE, "value", host_expr_node(value)),
             ],
         ),
         roup::host::FortranArgument::Section(section) => (
@@ -4414,7 +4351,7 @@ fn host_fortran_argument_node(
             vec![ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "section",
-                host_array_section_node(section, source, profile),
+                host_array_section_node(section),
             )],
         ),
     };
@@ -4439,11 +4376,6 @@ fn host_type_name_node(type_name: &roup::host::TypeName) -> NodeRecord {
                 crate::ROUP_FIELD_LANGUAGE,
                 "host_language",
                 host_profile_language(type_name.profile()),
-            ),
-            ClauseField::string(
-                crate::ROUP_FIELD_SOURCE_SPELLING,
-                "source_spelling",
-                type_name.source_spelling(),
             ),
             ClauseField::string(
                 crate::ROUP_FIELD_CANONICAL_SPELLING,
@@ -6647,10 +6579,10 @@ mod tests {
     #[test]
     fn previous_abi_version_is_a_hard_error() {
         let mut options = openacc_options();
-        options.abi_version = 2;
+        options.abi_version = ROUP_ABI_VERSION - 1;
         assert!(
             validate_options(options).is_err(),
-            "ABI v2 must not observe ABI v3 ordinal definitions"
+            "the numbers of the previous version must not be used"
         );
     }
 
@@ -6663,23 +6595,20 @@ mod tests {
         &matches[0].value
     }
 
-    fn host_node_source(node: &NodeRecord) -> &str {
+    fn host_node_spelling(node: &NodeRecord) -> &str {
         assert!(matches!(
             node.kind.family,
-            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION
-                | crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
-                | crate::ROUP_NODE_FAMILY_HOST_VARIABLE
-                | crate::ROUP_NODE_FAMILY_HOST_LVALUE
+            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION | crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
         ));
-        match only_field(&node.fields, crate::ROUP_FIELD_SOURCE_SPELLING) {
+        match only_field(&node.fields, crate::ROUP_FIELD_CANONICAL_SPELLING) {
             FieldValue::String(value) => value,
-            other => panic!("host source spelling must be a string, got {other:?}"),
+            other => panic!("host spelling must be a string, got {other:?}"),
         }
     }
 
-    fn host_leaf_source(value: &FieldValue) -> &str {
+    fn host_leaf_spelling(value: &FieldValue) -> &str {
         match value {
-            FieldValue::Node(node) => host_node_source(node),
+            FieldValue::Node(node) => host_node_spelling(node),
             other => panic!("host leaf must be a typed node, got {other:?}"),
         }
     }
@@ -7094,13 +7023,9 @@ mod tests {
                 variant: crate::ROUP_CLAUSE_ITEM_VARIABLE,
             }
         );
-        let FieldValue::Node(variable) = only_field(&item.fields, crate::ROUP_FIELD_VARIABLE)
+        let FieldValue::Node(expression) = only_field(&item.fields, crate::ROUP_FIELD_VARIABLE)
         else {
-            panic!("private variable must be a typed host-variable node");
-        };
-        let FieldValue::Node(expression) = only_field(&variable.fields, crate::ROUP_FIELD_VALUE)
-        else {
-            panic!("host variable must expose its typed expression");
+            panic!("private variable must be a typed expression");
         };
         assert_eq!(
             expression.kind,
@@ -7196,7 +7121,7 @@ mod tests {
             panic!("grid indices must be typed expressions");
         };
         assert_eq!(
-            indices.iter().map(host_node_source).collect::<Vec<_>>(),
+            indices.iter().map(host_node_spelling).collect::<Vec<_>>(),
             ["1"]
         );
         let FieldValue::Nodes(applied) = only_field(apply, crate::ROUP_FIELD_APPLIED_DIRECTIVES)
@@ -7265,7 +7190,7 @@ mod tests {
             FieldValue::U32(crate::ROUP_OMP_DEPOBJ_UPDATE_INOUT)
         ));
         assert_eq!(
-            host_leaf_source(only_field(update, crate::ROUP_FIELD_VARIABLE)),
+            host_leaf_spelling(only_field(update, crate::ROUP_FIELD_VARIABLE)),
             "dependence_object"
         );
     }
@@ -7303,14 +7228,14 @@ mod tests {
         ));
         assert_eq!(parameters[1].kind.variant, crate::ROUP_OMP_PARAMETER_RANGE);
         assert_eq!(
-            host_leaf_source(only_field(
+            host_leaf_spelling(only_field(
                 &parameters[1].fields,
                 crate::ROUP_FIELD_LOWER_BOUND
             )),
             "3"
         );
         assert_eq!(
-            host_leaf_source(only_field(
+            host_leaf_spelling(only_field(
                 &parameters[1].fields,
                 crate::ROUP_FIELD_UPPER_BOUND
             )),
@@ -7426,7 +7351,7 @@ mod tests {
             crate::ROUP_SELECTOR_DEVICE_NUM
         );
         assert_eq!(
-            host_leaf_source(only_field(
+            host_leaf_spelling(only_field(
                 &target_traits[0].fields,
                 crate::ROUP_FIELD_VALUE
             )),
@@ -7457,7 +7382,7 @@ mod tests {
             crate::ROUP_SELECTOR_IMPLEMENTATION_NAME_LIST
         );
         assert_eq!(
-            host_leaf_source(only_field(
+            host_leaf_spelling(only_field(
                 &implementation_traits[0].fields,
                 crate::ROUP_FIELD_SCORE
             )),
@@ -7527,7 +7452,7 @@ mod tests {
             crate::ROUP_REQUIRE_UNIFIED_ADDRESS
         );
         assert_eq!(
-            host_leaf_source(only_field(
+            host_leaf_spelling(only_field(
                 &requirements[0].fields,
                 crate::ROUP_FIELD_REQUIRED
             )),
@@ -7562,11 +7487,11 @@ mod tests {
         );
         assert_eq!(entries[3].kind.variant, crate::ROUP_SELECTOR_ENTRY_USER);
         assert_eq!(
-            host_leaf_source(only_field(&entries[3].fields, crate::ROUP_FIELD_SCORE)),
+            host_leaf_spelling(only_field(&entries[3].fields, crate::ROUP_FIELD_SCORE)),
             "5"
         );
         assert_eq!(
-            host_leaf_source(only_field(&entries[3].fields, crate::ROUP_FIELD_CONDITION)),
+            host_leaf_spelling(only_field(&entries[3].fields, crate::ROUP_FIELD_CONDITION)),
             "runtime_flag"
         );
     }
@@ -7583,7 +7508,7 @@ mod tests {
             .map(|(_, fields)| fields)
             .expect("allocate clause");
         assert_eq!(
-            host_leaf_source(only_field(fields, crate::ROUP_FIELD_ALLOCATOR_EXPRESSION)),
+            host_leaf_spelling(only_field(fields, crate::ROUP_FIELD_ALLOCATOR_EXPRESSION)),
             "select_allocator(device)"
         );
         assert!(
@@ -7606,11 +7531,11 @@ mod tests {
             .map(|(_, fields)| fields)
             .expect("allocate clause");
         assert_eq!(
-            host_leaf_source(only_field(fields, crate::ROUP_FIELD_ALLOCATOR_EXPRESSION)),
+            host_leaf_spelling(only_field(fields, crate::ROUP_FIELD_ALLOCATOR_EXPRESSION)),
             "select_allocator(device)"
         );
         assert_eq!(
-            host_leaf_source(only_field(fields, crate::ROUP_FIELD_ALIGNMENT_EXPRESSION)),
+            host_leaf_spelling(only_field(fields, crate::ROUP_FIELD_ALIGNMENT_EXPRESSION)),
             "64"
         );
         assert!(matches!(
@@ -7628,7 +7553,7 @@ mod tests {
             .map(|(_, fields)| fields)
             .expect("allocator clause");
         assert_eq!(
-            host_leaf_source(only_field(fields, crate::ROUP_FIELD_ALLOCATOR_EXPRESSION)),
+            host_leaf_spelling(only_field(fields, crate::ROUP_FIELD_ALLOCATOR_EXPRESSION)),
             "select_allocator(device)"
         );
     }

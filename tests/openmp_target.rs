@@ -11,12 +11,12 @@ fn parser() -> OpenMpParser {
         .parser()
 }
 
-fn item_name(item: &ClauseItem) -> &str {
+fn item_name(item: &ClauseItem) -> String {
     match item {
-        ClauseItem::Identifier(identifier) => identifier.as_str(),
-        ClauseItem::Variable(variable) => variable.expression().source(),
-        ClauseItem::FortranCommonBlock(name) => name.as_str(),
-        ClauseItem::Expression(expression) => expression.source(),
+        ClauseItem::Identifier(identifier) => identifier.to_string(),
+        ClauseItem::Variable(variable) => variable.to_string(),
+        ClauseItem::FortranCommonBlock(name) => name.to_string(),
+        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 
@@ -83,7 +83,10 @@ fn deeply_combined_target_keeps_allocator_and_reduction_data() {
         panic!("expected schedule payload");
     };
     assert_eq!(*kind, ScheduleKind::Dynamic);
-    assert_eq!(chunk_size.as_ref().map(|value| value.source()), Some("8"));
+    assert_eq!(
+        chunk_size.as_ref().map(ToString::to_string).as_deref(),
+        Some("8")
+    );
 
     let ClauseData::Reduction {
         operator, items, ..
