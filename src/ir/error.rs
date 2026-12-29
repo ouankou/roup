@@ -36,6 +36,9 @@ pub enum ClauseError {
     LowerBoundAboveUpperBound,
     /// `schedule(auto)` and `schedule(runtime)` choose the chunks themselves.
     ChunkWithoutUse,
+    RepeatedMapType,
+    MisplacedAllMemory,
+    SectionOfDependObject,
 }
 
 /// The integers that a clause accepts
@@ -63,6 +66,11 @@ impl std::fmt::Display for ClauseError {
             Self::ConflictingModifiers => "the modifiers contradict each other",
             Self::LowerBoundAboveUpperBound => "the lower bound is above the upper bound",
             Self::ChunkWithoutUse => "this kind of schedule has no chunk size",
+            Self::RepeatedMapType => "a clause has only one map type",
+            Self::MisplacedAllMemory => {
+                "`omp_all_memory` is only allowed in `depend` clauses with `out` or `inout`"
+            }
+            Self::SectionOfDependObject => "a depend object cannot be an array section",
         })
     }
 }

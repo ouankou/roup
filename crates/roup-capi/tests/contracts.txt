@@ -512,7 +512,7 @@ entry"
               variable: "i"
               offset_kind: 2
               offset:
-                node 80.1 1:5-1:6
+                node 80.1 1:12-1:13
                   literal:
                     node 81.3
                       base: 10
@@ -536,7 +536,7 @@ entry"
               variable: "i"
               offset_kind: 2
               offset:
-                node 80.1 1:5-1:6
+                node 80.1 1:13-1:14
                   literal:
                     node 81.3
                       base: 10
@@ -612,7 +612,7 @@ entry"
           locators:
             node 31.1
               lvalue:
-                node 80.2 1:1-1:2
+                node 80.2 1:6-1:7
                   name:
                     node 90.1
                       segments:
@@ -632,7 +632,7 @@ entry"
           locators:
             node 31.1
               lvalue:
-                node 80.2 1:1-1:2
+                node 80.2 1:6-1:7
                   name:
                     node 90.1
                       segments:
@@ -703,7 +703,7 @@ entry"
       locators:
         node 31.1
           lvalue:
-            node 80.2 1:1-1:2
+            node 80.2 1:23-1:24
               name:
                 node 90.1
                   segments:
@@ -728,7 +728,7 @@ entry"
       locators:
         node 31.1
           lvalue:
-            node 80.2 1:1-1:2
+            node 80.2 1:22-1:23
               name:
                 node 90.1
                   segments:
@@ -1258,11 +1258,11 @@ entry"
 #pragma omp for schedule(static
   error 2001: parse failed: unexpected trailing tokens: "schedule(static"
 #pragma omp target map(to: obj.dist_data(x))
-  error 3002: clause conversion failed: Invalid clause syntax: expression is not an lvalue
+  error 3002: clause conversion failed: Invalid clause syntax: expected lvalue, found identifier
 #pragma omp target map(to: foo(a, dist_data(b)))
-  error 3002: clause conversion failed: Invalid clause syntax: expression is not an lvalue
+  error 3002: clause conversion failed: Invalid clause syntax: expected lvalue, found identifier
 #pragma omp target map(to: foo + dist_data(duplicate))
-  error 3002: clause conversion failed: Invalid clause syntax: expression is not an lvalue
+  error 3002: clause conversion failed: Invalid clause syntax: expected lvalue, found identifier
 #pragma omp allocate(::ns::value, Type::storage)
   directive 0 1:13-1:21
     parameter 1
@@ -1299,11 +1299,11 @@ entry"
       locators:
         node 31.1
           lvalue:
-            node 80.13 1:1-1:22
+            node 80.13 1:2-1:23
               base:
-                node 80.14 1:1-1:13
+                node 80.14 1:2-1:14
                   base:
-                    node 80.3 1:1-1:5
+                    node 80.3 1:2-1:6
                   access: 2
                   member:
                     node 90.1
@@ -1318,7 +1318,7 @@ entry"
                     node 85.1
                       semantics: 1
                       lower_bound:
-                        node 80.1 1:14-1:15
+                        node 80.1 1:15-1:16
                           literal:
                             node 81.3
                               base: 10
@@ -1327,7 +1327,7 @@ entry"
                               suffix:
                                 node 88.1
                       upper_or_length:
-                        node 80.2 1:16-1:21
+                        node 80.2 1:17-1:22
                           name:
                             node 90.1
                               segments:

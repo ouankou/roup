@@ -232,7 +232,7 @@ impl Parser<'_> {
     }
 
     /// `/name/` in Fortran
-    fn common_block(&mut self) -> Result<Option<Identifier>, ParseError> {
+    pub(super) fn common_block(&mut self) -> Result<Option<Identifier>, ParseError> {
         if self.language() != HostLanguage::Fortran || !self.eat(&TokenKind::Slash) {
             return Ok(None);
         }
@@ -267,15 +267,21 @@ impl Parser<'_> {
         ))
     }
 
+    pub(super) fn mapper(&mut self) -> Result<OmpMapperId, ParseError> {
+        if self.kind().keyword() == Some(Keyword::Default) {
+            self.advance();
+            Ok(OmpMapperId::Default)
+        } else {
+            Ok(OmpMapperId::User(self.identifier("name of a mapper")?))
+        }
+    }
+
     /// `[identifier :] type name`
     fn mapper_declaration(&mut self) -> Result<OmpDeclareMapper, ParseError> {
         let identifier = if !self.at_label() {
             None
-        } else if self.kind().keyword() == Some(Keyword::Default) {
-            self.advance();
-            Some(OmpMapperId::Default)
         } else {
-            Some(OmpMapperId::User(self.identifier("name of a mapper")?))
+            Some(self.mapper()?)
         };
         if identifier.is_some() {
             self.expect(&TokenKind::Colon)?;

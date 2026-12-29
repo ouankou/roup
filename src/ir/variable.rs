@@ -118,6 +118,38 @@ impl From<ExpressionError> for LValueError {
     }
 }
 
+/// Whether only the declarations of the program tell if the expression denotes
+/// an object: functions can return references in C++, and in Fortran `a(1)` can
+/// be an element or the call of a function with a pointer as result.
+pub(super) fn can_be_lvalue(expression: &Expr, language: HostLanguage) -> bool {
+    match language {
+        HostLanguage::C => false,
+        HostLanguage::Cpp => match &expression.kind {
+            ExprKind::Parenthesized(inner) => can_be_lvalue(inner, language),
+            ExprKind::Cast { type_name, .. } => type_name.can_name_reference(),
+            ExprKind::Call { .. }
+            | ExprKind::Conditional { .. }
+            | ExprKind::Assignment { .. }
+            | ExprKind::Binary {
+                op: BinaryOp::Comma,
+                ..
+            } => true,
+            _ => false,
+        },
+        HostLanguage::Fortran => is_designator(expression) && has_fortran_arguments(expression),
+    }
+}
+
+fn has_fortran_arguments(designator: &Expr) -> bool {
+    match &designator.kind {
+        ExprKind::FortranApply { .. } => true,
+        ExprKind::Parenthesized(inner) | ExprKind::Member { base: inner, .. } => {
+            has_fortran_arguments(inner)
+        }
+        _ => false,
+    }
+}
+
 fn is_c_or_cpp_lvalue(expression: &Expr, language: HostLanguage) -> bool {
     match &expression.kind {
         ExprKind::Name(_) | ExprKind::Member { .. } | ExprKind::Subscript { .. } => true,
