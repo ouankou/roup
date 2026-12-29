@@ -9,14 +9,14 @@ use std::collections::{HashMap, HashSet};
 
 use crate::ast::{
     AccClause, AccClauseKind, AccClausePayload, AccDeviceType, AccDirective, AccDirectiveKind,
-    AccGangArgument, AccVectorClause, AccWorkerClause, OmpClauseKind, OmpDirective,
+    AccGangArgument, AccVectorClause, AccWorkerClause, OmpClause, OmpClauseKind, OmpDirective,
     OmpDirectiveKind, OmpDirectiveParameter, OmpSelector, OmpSelectorDeviceTrait, OmpSelectorEntry,
     OmpSelectorExtensionProperty, OmpSelectorImplementationTraitKind,
 };
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::ir::{
-    ClauseData, DefaultmapCategory, Expression, OmpApplyLoopKind, OmpCount, OmpLocator,
-    OmpParameterListItem, ScheduleModifier,
+    ClauseData, DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpCount, OmpLocator,
+    OmpParameterListItem, RequireModifier, ScheduleModifier,
 };
 use crate::openmp_rules::{
     ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
@@ -1129,7 +1129,7 @@ pub fn validate_openmp(
         if openmp_clause_is_unique(clause.kind())
             && directive.clauses()[..index]
                 .iter()
-                .any(|previous| previous.kind() == clause.kind())
+                .any(|previous| is_same_unique_clause(previous, clause))
         {
             return Err(Diagnostic::new(
                 DiagnosticCode::DuplicateClause,
@@ -4526,6 +4526,23 @@ fn require_acc_positive_constant_integer(
             format!("{site:?} requires a positive constant integer value"),
         )),
         IntegerEvaluation::NonNegative(_) => unreachable!("positive value matched above"),
+    }
+}
+
+/// Whether two clauses are the same one. All implementation-defined
+/// requirements have one kind here, but each name is a clause of its own.
+fn is_same_unique_clause(first: &OmpClause, second: &OmpClause) -> bool {
+    first.kind() == second.kind()
+        && implementation_defined_requirement(first) == implementation_defined_requirement(second)
+}
+
+fn implementation_defined_requirement(clause: &OmpClause) -> Option<&Identifier> {
+    match clause.payload() {
+        ClauseData::Requirement {
+            requirement: RequireModifier::ExtImplementationDefinedRequirement(name),
+            ..
+        } => name.as_ref(),
+        _ => None,
     }
 }
 
