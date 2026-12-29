@@ -194,7 +194,10 @@ mod tests {
             ("sizeof(unsigned long)", "sizeof(unsigned long)"),
             ("sizeof(struct item)", "sizeof(struct item)"),
             ("sizeof(n + 1)", "sizeof(n + 1)"),
-            ("sizeof n", "sizeof(n)"),
+            ("sizeof(n)", "sizeof(n)"),
+            // In parentheses `n` could be a type.
+            ("sizeof n", "sizeof n"),
+            ("sizeof n[4]", "sizeof n[4]"),
         ] {
             let expression = Expression::parse(source, HostLanguage::C).unwrap();
             assert_eq!(expression.to_string(), expected);
