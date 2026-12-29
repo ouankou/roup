@@ -26,7 +26,8 @@
 use std::fmt;
 use std::num::NonZeroU64;
 
-use super::{Expression, Identifier, LValue, Variable};
+use super::variable::can_be_lvalue;
+use super::{Expression, Identifier, LValue, LValueError, Variable};
 use crate::ast::{
     OmpClauseKind, OmpDirective, OmpInductionIdentifier, OmpInductorExpression,
     OmpReductionIdentifier,
@@ -1445,6 +1446,18 @@ pub enum OmpArrayShapingSubscript {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OmpDistDataPolicy {
     Duplicate,
+}
+
+impl TryFrom<Expression> for OmpLocator {
+    type Error = LValueError;
+
+    fn try_from(expression: Expression) -> Result<Self, LValueError> {
+        if can_be_lvalue(expression.ast(), expression.language()) {
+            Ok(Self::PotentialLValue(expression))
+        } else {
+            LValue::from_expression(expression).map(Self::LValue)
+        }
+    }
 }
 
 impl fmt::Display for OmpLocator {

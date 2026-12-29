@@ -448,6 +448,86 @@ fn array_shaping_locator_has_typed_dimensions_and_subscripts() {
 }
 
 #[test]
+fn a_shape_binds_like_a_cast() {
+    for source in [
+        "#pragma omp target update from(([n])p)",
+        "#pragma omp target update from(([n])p->q)",
+        "#pragma omp target update from((([n])p->q))",
+        "#pragma omp target update from(([n])*p, x)",
+        "#pragma omp task depend(in: ([n][m])p)",
+    ] {
+        let parsed = c()
+            .parse(source)
+            .unwrap_or_else(|error| panic!("{source}: {error:?}"));
+        let (ClauseData::From { locators, .. }
+        | ClauseData::Depend {
+            dependence: OmpDependence::Locators { locators, .. },
+            ..
+        }) = parsed.directive().clauses()[0].payload()
+        else {
+            panic!("{source}: expected locators");
+        };
+        assert!(
+            matches!(&locators[0], OmpLocator::ArrayShaping { subscripts, .. } if subscripts.is_empty()),
+            "{source}"
+        );
+    }
+    for source in [
+        "#pragma omp target update from(([n])p + 1)",
+        "#pragma omp target update from((([n])p + 1)[0])",
+        "#pragma omp target update from(([])p)",
+        "#pragma omp target update from(([n]))",
+        "#pragma omp parallel private(([n])p)",
+    ] {
+        assert!(c().parse(source).is_err(), "unexpectedly accepted {source}");
+    }
+}
+
+#[test]
+fn fortran_locators_are_designators() {
+    for source in [
+        "!$omp target update from(a(1))",
+        "!$omp target update from(a(1)%b)",
+        "!$omp target update from(a%b(:, 2))",
+        "!$omp target update from(pointer_to(x))",
+    ] {
+        fortran()
+            .parse(source)
+            .unwrap_or_else(|error| panic!("{source}: {error:?}"));
+    }
+    for source in [
+        "!$omp target update from(a(1) + b)",
+        "!$omp target update from(-a(1))",
+        "!$omp target update from(a(1) .and. b)",
+    ] {
+        assert!(
+            fortran().parse(source).is_err(),
+            "unexpectedly accepted {source}"
+        );
+    }
+}
+
+#[test]
+fn all_memory_belongs_to_output_dependences() {
+    for source in [
+        "#pragma omp task depend(out: omp_all_memory)",
+        "#pragma omp task depend(inout: x, omp_all_memory)",
+    ] {
+        c().parse(source)
+            .unwrap_or_else(|error| panic!("{source}: {error:?}"));
+    }
+    for source in [
+        "#pragma omp task depend(in: omp_all_memory)",
+        "#pragma omp task depend(depobj: omp_all_memory)",
+        "#pragma omp task depend(out: omp_all_memory[0])",
+        "#pragma omp task affinity(omp_all_memory)",
+        "#pragma omp target update to(omp_all_memory)",
+    ] {
+        assert!(c().parse(source).is_err(), "unexpectedly accepted {source}");
+    }
+}
+
+#[test]
 fn dereferenced_depobj_is_a_checked_lvalue() {
     let parsed = c()
         .parse("#pragma omp task depend(depobj: *obj)")

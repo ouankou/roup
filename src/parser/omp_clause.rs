@@ -1,6 +1,6 @@
 //! The arguments of OpenMP clauses.
 
-use crate::ast::OmpClauseKind;
+use crate::ast::{OmpClauseKind, OmpDirectiveKind};
 use crate::host::parser::{Parser, parse_all};
 use crate::host::{
     Expr, ExprKind, HostLanguage, Literal, ParseError, ParseErrorKind, TokenKind, UnaryOp,
@@ -18,9 +18,12 @@ use crate::keyword::Keyword;
 
 use super::clause::ClauseKind;
 
+mod storage;
+
 /// The data of a clause, or nothing if [`super::semantic`] still reads it.
 pub(super) fn parse_clause_argument(
     kind: OmpClauseKind,
+    directive: OmpDirectiveKind,
     argument: &ClauseKind<'_>,
     config: &ParserConfig,
 ) -> Result<Option<ClauseData>, ParseError> {
@@ -32,7 +35,7 @@ pub(super) fn parse_clause_argument(
         }
     };
     parse_all(&source, config.profile(), |parser| {
-        let data = parser.omp_clause(kind)?;
+        let data = parser.omp_clause(kind, directive)?;
         while data.is_none() && !parser.at(&TokenKind::End) {
             parser.advance();
         }
@@ -42,7 +45,11 @@ pub(super) fn parse_clause_argument(
 
 impl Parser<'_> {
     /// What follows the name of a clause
-    fn omp_clause(&mut self, kind: OmpClauseKind) -> Result<Option<ClauseData>, ParseError> {
+    fn omp_clause(
+        &mut self,
+        kind: OmpClauseKind,
+        directive: OmpDirectiveKind,
+    ) -> Result<Option<ClauseData>, ParseError> {
         use OmpClauseKind as Kind;
 
         Ok(Some(match kind {
@@ -242,6 +249,21 @@ impl Parser<'_> {
                 items: self.variables()?,
             },
             Kind::Enter => self.enter()?,
+            // The clause was renamed in OpenMP 5.2.
+            Kind::To
+                if matches!(
+                    directive,
+                    OmpDirectiveKind::DeclareTarget | OmpDirectiveKind::BeginDeclareTarget
+                ) =>
+            {
+                self.enter()?
+            }
+            Kind::To => self.to()?,
+            Kind::From => self.from()?,
+            Kind::Map => self.map()?,
+            Kind::Affinity => self.affinity()?,
+            Kind::Depend => self.depend()?,
+            Kind::Doacross => self.doacross()?,
 
             Kind::Device => self.device()?,
             Kind::NumThreads => self.num_threads()?,

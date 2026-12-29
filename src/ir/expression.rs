@@ -165,14 +165,6 @@ impl Expression {
     pub const fn profile(&self) -> HostLanguageProfile {
         self.profile
     }
-
-    /// Retain a typed subtree as its own expression.
-    pub(crate) fn subtree(&self, ast: &host::Expr) -> Self {
-        Self {
-            profile: self.profile,
-            ast: ast.clone(),
-        }
-    }
 }
 
 impl PartialEq for Expression {

@@ -440,7 +440,7 @@ impl<'t> Parser<'t> {
         self.enclosed(&TokenKind::LeftParen, rule, &TokenKind::RightParen)
     }
 
-    fn bracketed<T>(
+    pub(crate) fn bracketed<T>(
         &mut self,
         rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
     ) -> Result<T, ParseError> {
@@ -480,7 +480,7 @@ impl<'t> Parser<'t> {
     }
 
     /// The kinds of the tokens from the current one on
-    pub(crate) fn kinds(&self) -> impl Iterator<Item = &'t TokenKind> {
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = &'t TokenKind> + use<'t> {
         self.tokens[self.place.cursor..]
             .iter()
             .map(|token| &token.kind)

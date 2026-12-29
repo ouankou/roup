@@ -53,6 +53,11 @@ impl Parser<'_> {
         })
     }
 
+    /// The operand of a cast in C and C++
+    pub(crate) fn cast_expression(&mut self) -> Result<Expr, ParseError> {
+        self.binding_power(Self::C_PREFIX)
+    }
+
     /// An expression whose operators bind at least as tightly as `minimum`
     fn binding_power(&mut self, minimum: u8) -> Result<Expr, ParseError> {
         self.nested(|parser| {
@@ -226,7 +231,7 @@ impl Parser<'_> {
                     return Ok(ExprKind::Cast {
                         style: CastStyle::Parenthesized,
                         type_name: Box::new(type_name),
-                        operand: Box::new(self.binding_power(Self::C_PREFIX)?),
+                        operand: Box::new(self.cast_expression()?),
                     });
                 }
                 // The reading that got further is the one that was meant.
@@ -420,7 +425,7 @@ impl Parser<'_> {
             // `sizeof (T){1}` that of the compound literal.
             self.place = start;
         }
-        let operand = self.binding_power(Self::C_PREFIX)?;
+        let operand = self.cast_expression()?;
         Ok(TypeOrExpression::Expression(Box::new(operand)))
     }
 
@@ -528,7 +533,7 @@ impl Parser<'_> {
         })
     }
 
-    fn subscript(&mut self) -> Result<Subscript, ParseError> {
+    pub(crate) fn subscript(&mut self) -> Result<Subscript, ParseError> {
         if self.at(&TokenKind::RightBracket) {
             return Err(self.error(ParseErrorKind::EmptySubscript));
         }
