@@ -28,8 +28,8 @@ fn commas_and_delimiters_inside_comments_do_not_split_variable_lists() {
     };
     assert!(matches!(
         items.as_slice(),
-        [ClauseItem::Identifier(a), ClauseItem::Identifier(b)]
-            if a.as_str() == "a" && b.as_str() == "b"
+        [ClauseItem::Variable(a), ClauseItem::Variable(b)]
+            if a.to_string() == "a" && b.to_string() == "b"
     ));
 
     let mapped = parse("#pragma omp target map(to: a /*, ) ] } : ?*/, b)");

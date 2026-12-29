@@ -1,10 +1,9 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{
-    OmpClauseKind, OmpDirectiveKind, OmpDirectiveParameter, OmpFlushListItem, OmpMapperId,
-    OmpReductionIdentifier,
+    OmpClauseKind, OmpDirectiveKind, OmpDirectiveParameter, OmpMapperId, OmpReductionIdentifier,
 };
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::ir::{LinearModifier, MapModifier, MapType, MemoryOrder, OmpClausePayload};
+use roup::ir::{ClauseItem, LinearModifier, MapModifier, MapType, MemoryOrder, OmpClausePayload};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn c(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
@@ -452,7 +451,7 @@ fn flush_lists_preserve_typed_designators_and_fortran_common_blocks() {
     };
     assert!(matches!(
         items.as_slice(),
-        [OmpFlushListItem::Variable(array), OmpFlushListItem::Variable(member)]
+        [ClauseItem::Variable(array), ClauseItem::Variable(member)]
             if array.to_string() == "array[1:length]"
                 && member.to_string() == "object.member"
     ));
@@ -467,9 +466,9 @@ fn flush_lists_preserve_typed_designators_and_fortran_common_blocks() {
         matches!(
             items.as_slice(),
             [
-                OmpFlushListItem::Variable(array),
-                OmpFlushListItem::Variable(member),
-                OmpFlushListItem::FortranCommonBlock(block),
+                ClauseItem::Variable(array),
+                ClauseItem::Variable(member),
+                ClauseItem::FortranCommonBlock(block),
             ] if array.dimensions() == 1
                 && array.root_identifier().is_some_and(|name| name.as_str() == "a")
                 && member.root_identifier().is_some_and(|name| name.as_str() == "obj")

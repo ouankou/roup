@@ -316,9 +316,15 @@ impl Parser<'_> {
             },
             Kind::Uniform => OmpClausePayload::Uniform {
                 parameters: self.list(|parser| {
-                    Ok(ClauseItem::Identifier(
-                        parser.identifier("name of a parameter")?,
-                    ))
+                    let error = parser.unexpected("name of a parameter");
+                    match parser.clause_item()? {
+                        ClauseItem::Variable(variable)
+                            if variable.simple_identifier().is_some() =>
+                        {
+                            Ok(ClauseItem::Variable(variable))
+                        }
+                        _ => Err(error),
+                    }
                 })?,
             },
             Kind::Inclusive => OmpClausePayload::Scan {

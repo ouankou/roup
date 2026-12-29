@@ -1166,44 +1166,20 @@ impl fmt::Display for DependIterator {
 /// Item that can appear in a clause list
 ///
 /// Many OpenMP clauses accept lists of items that can be:
-/// - Simple identifiers: `private(x, y, z)`
-/// - Variables with array sections: `map(to: arr[0:N])`
+/// - Variables, also with array sections: `private(x, y, z)`, `map(to: arr[0:N])`
 /// - Fortran named common blocks: `private(/workspace/)`
-/// - Expressions: `if(n > 100)`
 ///
 /// ## Examples
 ///
 /// ```
 /// # use roup::host::HostLanguage;
-/// # use roup::ir::{ClauseItem, Identifier, Variable, Expression};
-/// // Simple identifier
-/// let item = ClauseItem::Identifier(Identifier::new("x").expect("valid identifier"));
-/// assert_eq!(item.to_string(), "x");
-///
-/// // Variable with array section
-/// let var = Variable::parse("arr", HostLanguage::C).expect("valid variable");
-/// let item = ClauseItem::Variable(var);
-/// assert_eq!(item.to_string(), "arr");
+/// # use roup::ir::{ClauseItem, Variable};
+/// let variable = Variable::parse("arr[0:n]", HostLanguage::C).expect("valid variable");
+/// let item = ClauseItem::Variable(variable);
+/// assert_eq!(item.to_string(), "arr[0:n]");
 /// ```
-///
-/// ## Learning: Enums with Data
-///
-/// Unlike the modifier enums (which are just unit variants), ClauseItem
-/// is an enum where each variant **contains data**:
-///
-/// ```text
-/// enum ClauseItem {
-///     Identifier(Identifier),  // Contains an Identifier
-///     Variable(Variable),       // Contains a Variable
-///     FortranCommonBlock(Identifier), // Contains a named common block
-/// }
-/// ```
-///
-/// This is like a tagged union in C, but type-safe.
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum ClauseItem {
-    /// Simple identifier (e.g., `x` in `private(x)`)
-    Identifier(Identifier),
     /// Variable with optional array sections (e.g., `arr[0:N]` in `map(to: arr[0:N])`)
     Variable(Variable),
     /// Fortran named common block (e.g., `/workspace/` in `private(/workspace/)`).
@@ -1213,16 +1189,9 @@ pub enum ClauseItem {
 impl fmt::Display for ClauseItem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ClauseItem::Identifier(id) => write!(f, "{id}"),
             ClauseItem::Variable(var) => write!(f, "{var}"),
             ClauseItem::FortranCommonBlock(name) => write!(f, "/{name}/"),
         }
-    }
-}
-
-impl From<Identifier> for ClauseItem {
-    fn from(id: Identifier) -> Self {
-        ClauseItem::Identifier(id)
     }
 }
 
@@ -2395,13 +2364,6 @@ mod tests {
     // ========================================================================
 
     #[test]
-    fn test_clause_item_from_identifier() {
-        let id = Identifier::new("x").expect("valid identifier");
-        let item = ClauseItem::from(id);
-        assert_eq!(item.to_string(), "x");
-    }
-
-    #[test]
     fn test_clause_item_from_variable() {
         let var = test_variable("arr");
         let item = ClauseItem::from(var);
@@ -2410,7 +2372,7 @@ mod tests {
 
     #[test]
     fn test_clause_item_display_identifier() {
-        let item = ClauseItem::Identifier(Identifier::new("my_var").expect("valid identifier"));
+        let item = ClauseItem::Variable(test_variable("my_var"));
         assert_eq!(item.to_string(), "my_var");
     }
 
@@ -2423,16 +2385,16 @@ mod tests {
 
     #[test]
     fn test_clause_item_equality() {
-        let item1 = ClauseItem::Identifier(Identifier::new("x").expect("valid identifier"));
-        let item2 = ClauseItem::Identifier(Identifier::new("x").expect("valid identifier"));
-        let item3 = ClauseItem::Identifier(Identifier::new("y").expect("valid identifier"));
+        let item1 = ClauseItem::Variable(test_variable("x"));
+        let item2 = ClauseItem::Variable(test_variable("x"));
+        let item3 = ClauseItem::Variable(test_variable("y"));
         assert_eq!(item1, item2);
         assert_ne!(item1, item3);
     }
 
     #[test]
     fn test_clause_item_clone() {
-        let item1 = ClauseItem::Identifier(Identifier::new("x").expect("valid identifier"));
+        let item1 = ClauseItem::Variable(test_variable("x"));
         let item2 = item1.clone();
         assert_eq!(item1, item2);
     }
@@ -2457,9 +2419,7 @@ mod tests {
 
     #[test]
     fn test_clause_data_clone() {
-        let items = vec![ClauseItem::Identifier(
-            Identifier::new("x").expect("valid identifier"),
-        )];
+        let items = vec![ClauseItem::Variable(test_variable("x"))];
         let clause1 = OmpClausePayload::Private { items };
         let clause2 = clause1.clone();
         assert_eq!(clause1, clause2);

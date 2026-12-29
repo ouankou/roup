@@ -99,7 +99,7 @@ fn induction_is_one_typed_specification_not_an_ordered_expression_bag() {
     assert_eq!(*modifier, Some(OmpInductionModifier::Strict));
     assert_eq!(step.to_string(), "delta");
     assert!(matches!(identifier, OmpInductionIdentifier::Multiply));
-    assert!(matches!(items[0], ClauseItem::Identifier(_)));
+    assert!(matches!(items[0], ClauseItem::Variable(_)));
     assert!(matches!(items[1], ClauseItem::Variable(_)));
 
     for source in [

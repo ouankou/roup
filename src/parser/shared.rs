@@ -293,7 +293,7 @@ mod tests {
             let items = items(source, language).unwrap();
             assert!(matches!(
                 items.as_slice(),
-                [ClauseItem::Variable(_), ClauseItem::Identifier(_)]
+                [ClauseItem::Variable(_), ClauseItem::Variable(_)]
             ));
         }
     }

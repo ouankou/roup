@@ -494,8 +494,6 @@ typedef enum RoupAccClauseSourceAlias {
 } RoupAccClauseSourceAlias;
 
 typedef enum RoupClauseItemTag {
-    /* Simple identifier (e.g., `x` in `private(x)`) */
-    ROUP_CLAUSE_ITEM_IDENTIFIER,
     /*
      * Variable with optional array sections (e.g., `arr[0:N]` in `map(to:
      * arr[0:N])`)
@@ -2043,18 +2041,6 @@ typedef enum RoupOmpReductionInitializerTag {
     ROUP_OMP_REDUCTION_INITIALIZER_FORTRAN_SUBROUTINE_CALL,
 } RoupOmpReductionInitializerTag;
 
-typedef enum RoupOmpFlushListItemTag {
-    /* An unqualified variable name. */
-    ROUP_OMP_FLUSH_LIST_ITEM_IDENTIFIER,
-    /*
-     * A host-language variable designator, including array sections and
-     * structure or class members.
-     */
-    ROUP_OMP_FLUSH_LIST_ITEM_VARIABLE,
-    /* A Fortran named common block, spelled `/name/` in source. */
-    ROUP_OMP_FLUSH_LIST_ITEM_FORTRAN_COMMON_BLOCK,
-} RoupOmpFlushListItemTag;
-
 typedef enum RoupOmpDeclareTargetListItemTag {
     /* A whole variable or procedure name. */
     ROUP_OMP_DECLARE_TARGET_LIST_ITEM_NAME,
@@ -2216,7 +2202,6 @@ typedef struct RoupOmpInductionTypeSpecifier RoupOmpInductionTypeSpecifier;
 typedef struct RoupOmpReductionCombiner RoupOmpReductionCombiner;
 typedef struct RoupOmpDeclareReduction RoupOmpDeclareReduction;
 typedef struct RoupOmpReductionInitializer RoupOmpReductionInitializer;
-typedef struct RoupOmpFlushListItem RoupOmpFlushListItem;
 typedef struct RoupOmpDeclareTargetListItem RoupOmpDeclareTargetListItem;
 typedef struct RoupOmpStorageListItem RoupOmpStorageListItem;
 
@@ -2459,11 +2444,6 @@ typedef struct RoupOmpDeclareTargetListItemList {
     const RoupOmpDeclareTargetListItem *items;
     size_t count;
 } RoupOmpDeclareTargetListItemList;
-
-typedef struct RoupOmpFlushListItemList {
-    const RoupOmpFlushListItem *items;
-    size_t count;
-} RoupOmpFlushListItemList;
 
 typedef struct RoupTypeNameList {
     const RoupTypeName *items;
@@ -2922,7 +2902,6 @@ struct RoupAccClause {
 struct RoupClauseItem {
     RoupClauseItemTag tag;
     union {
-        RoupString identifier;
         RoupExpr variable;
         RoupString fortran_common_block;
     };
@@ -4067,7 +4046,7 @@ struct RoupOmpDirectiveParameter {
         RoupExpr depobj;
         RoupOmpConstructType construct;
         RoupString critical_section;
-        RoupOmpFlushListItemList flush_list;
+        RoupClauseItemList flush_list;
         const RoupOmpDeclareReduction *declare_reduction;
         RoupOmpDeclareInduction declare_induction;
         RoupString declare_simd;
@@ -4126,16 +4105,6 @@ struct RoupOmpReductionInitializer {
         RoupExpr c_or_cpp_function_call;
         const RoupOmpFortranAssignment *fortran_assignment;
         RoupExpr fortran_subroutine_call;
-    };
-};
-
-/* One typed entry in an OpenMP `flush` variable list. */
-struct RoupOmpFlushListItem {
-    RoupOmpFlushListItemTag tag;
-    union {
-        RoupString identifier;
-        RoupExpr variable;
-        RoupString fortran_common_block;
     };
 };
 
