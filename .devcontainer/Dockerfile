@@ -1,8 +1,10 @@
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
+# The version of LLVM. No other file has it.
+ARG LLVM_VERSION=23
+
 # Build args (can be overridden by devcontainer.json or docker build --build-arg)
 ARG DEBIAN_FRONTEND=noninteractive
-ARG LLVM_VERSION=23
 ARG RUST_VERSION=stable
 ARG INSTALL_RUST=true
 
