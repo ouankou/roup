@@ -30,7 +30,7 @@ impl Parser<'_> {
         self.advance();
         let payload = if self.at(&TokenKind::LeftParen) {
             if has_no_argument(kind) {
-                let argument = ParseErrorKind::TrailingToken(self.kind().description());
+                let argument = ParseErrorKind::TrailingToken(self.kind().into());
                 return Err(self.error(argument));
             }
             self.parenthesized(|parser| parser.acc_clause_argument(kind, directive))?
