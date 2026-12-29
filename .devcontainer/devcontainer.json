@@ -5,13 +5,13 @@
     "context": "..",
     "args": {
       "LLVM_VERSION": "21",
-      "RUST_VERSION": "1.90",
+      "RUST_VERSION": "stable",
       "INSTALL_RUST": "true"
     }
   },
   "remoteEnv": {
     "LLVM_VERSION": "21",
-    "RUST_VERSION": "1.90"
+    "RUST_VERSION": "stable"
   },
   "customizations": {
     "vscode": {

@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 # Build args (can be overridden by devcontainer.json or docker build --build-arg)
 ARG DEBIAN_FRONTEND=noninteractive
 ARG LLVM_VERSION=21
-ARG RUST_VERSION=1.90
+ARG RUST_VERSION=stable
 ARG INSTALL_RUST=true
 
 # Export sensible runtime envs

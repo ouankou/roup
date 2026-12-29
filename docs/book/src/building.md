@@ -5,9 +5,9 @@ ROUP is a Cargo workspace with two packages:
 - `roup`: the complete safe Rust parser (`rlib` only)
 - `roup-capi`: an optional C ABI (`rlib`, `staticlib`, and `cdylib`)
 
-Both packages use the Rust 2024 edition. The repository MSRV is Rust 1.88,
-which covers the complete required dependency and tooling graph, including the
-pinned mdBook 0.5.4 documentation tool.
+Both packages use the Rust 2024 edition and need the latest stable Rust
+release. Older releases are not supported. `rust-toolchain.toml` selects the
+stable toolchain, and `rustup update stable` brings it up to date.
 
 The root package is the default workspace member, so an ordinary build does
 not compile or link the ABI:

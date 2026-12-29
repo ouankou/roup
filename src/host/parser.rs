@@ -431,12 +431,12 @@ impl<'a> Parser<'a> {
         let open = self.current().span;
         let mut depth = 0usize;
         let mut close_index = None;
-        for index in open_index..self.tokens.len() {
-            match self.tokens[index].kind {
+        for (index, token) in self.tokens.iter().enumerate().skip(open_index) {
+            match token.kind {
                 TokenKind::LeftParen => depth += 1,
                 TokenKind::RightParen => {
                     depth = depth.checked_sub(1).ok_or(ParseError {
-                        span: self.tokens[index].span,
+                        span: token.span,
                         kind: ParseErrorKind::InternalInvariant(
                             "sizeof parenthesis depth underflowed",
                         ),
