@@ -139,3 +139,23 @@ fn only_a_nonmonotonic_schedule_conflicts_with_ordered() {
         DiagnosticCode::ConflictingClauses,
     );
 }
+
+#[test]
+fn each_implementation_defined_requirement_is_a_clause_of_its_own() {
+    parse(
+        OpenMpVersion::V5_1,
+        "#pragma omp requires ext_first ext_second",
+    )
+    .expect("two requirements");
+    assert_code(
+        OpenMpVersion::V5_1,
+        "#pragma omp requires ext_first ext_first",
+        DiagnosticCode::DuplicateClause,
+    );
+    // They have no argument.
+    assert_code(
+        OpenMpVersion::V5_1,
+        "#pragma omp requires ext_first(1)",
+        DiagnosticCode::InvalidClause,
+    );
+}
