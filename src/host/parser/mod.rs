@@ -36,9 +36,9 @@ pub enum ParseErrorKind {
     Lexical(LexErrorKind),
     UnexpectedToken {
         expected: &'static str,
-        found: &'static str,
+        found: Found,
     },
-    TrailingToken(&'static str),
+    TrailingToken(Found),
     EmptySubscript,
     TooManySectionColons,
     InvalidAssignmentTarget,
@@ -54,6 +54,14 @@ pub enum ParseErrorKind {
     /// More text follows on a line that does not belong to the directive.
     LineNotContinued,
     NestingLimitExceeded,
+}
+
+/// The token that an error is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Found {
+    Word(Identifier),
+    /// The kind of a token that is no word
+    Other(&'static str),
 }
 
 /// Why the words and operators of a type do not form one.
@@ -95,6 +103,24 @@ impl fmt::Display for TypeError {
             Self::VoidParameter => "a parameter cannot have type `void`",
             Self::UnqualifiedTypename => "`typename` needs a qualified name",
         })
+    }
+}
+
+impl From<&TokenKind> for Found {
+    fn from(token: &TokenKind) -> Self {
+        match token {
+            TokenKind::Word(word) => Self::Word(word.identifier().clone()),
+            token => Self::Other(token.description()),
+        }
+    }
+}
+
+impl fmt::Display for Found {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Word(word) => write!(f, "`{word}`"),
+            Self::Other(kind) => f.write_str(kind),
+        }
     }
 }
 
@@ -435,7 +461,7 @@ impl<'t> Parser<'t> {
         let start = self.place;
         let error = match rule(self) {
             Ok(result) if self.at_end_of(context) => return Ok(Ok(result)),
-            Ok(_) => self.error(ParseErrorKind::TrailingToken(self.kind().description())),
+            Ok(_) => self.error(ParseErrorKind::TrailingToken(self.kind().into())),
             Err(error) if error.kind == ParseErrorKind::NestingLimitExceeded => return Err(error),
             Err(error) => error,
         };
@@ -587,7 +613,7 @@ impl<'t> Parser<'t> {
         if self.at(&TokenKind::End) {
             Ok(())
         } else {
-            Err(self.error(ParseErrorKind::TrailingToken(self.kind().description())))
+            Err(self.error(ParseErrorKind::TrailingToken(self.kind().into())))
         }
     }
 
@@ -682,7 +708,7 @@ impl<'t> Parser<'t> {
     pub(crate) fn unexpected(&self, expected: &'static str) -> ParseError {
         self.error(ParseErrorKind::UnexpectedToken {
             expected,
-            found: self.kind().description(),
+            found: self.kind().into(),
         })
     }
 }

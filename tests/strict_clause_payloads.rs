@@ -197,6 +197,22 @@ fn unknown_openacc_clauses_do_not_use_a_generic_payload() {
 }
 
 #[test]
+fn errors_name_the_word_that_does_not_fit() {
+    for (source, message) in [
+        (
+            "#pragma acc parallel typo_clause(value)",
+            "expected clause, found `typo_clause`",
+        ),
+        (
+            "#pragma acc parallel copy(a, b c)",
+            "expected `)`, found `c`",
+        ),
+    ] {
+        assert_eq!(acc(source).unwrap_err().message(), message);
+    }
+}
+
+#[test]
 fn standardized_historical_openacc_aliases_remain_accepted() {
     for source in [
         "#pragma acc parallel pcopy(a)",
