@@ -817,51 +817,67 @@ fn openmp_clause_usage_availability(
     directive: OmpDirectiveKind,
     clause: OmpClauseKind,
 ) -> FeatureAvailability<OpenMpVersion> {
+    use crate::openmp_rules::{ended_directive, has_leaf};
     use OmpClauseKind as C;
     use OmpDirectiveKind as D;
     use OpenMpVersion as V;
 
+    let ended = ended_directive(directive);
+    let directive = ended.unwrap_or(directive);
+    // OpenMP 5.2 allowed the clauses on the other end directives.
+    let is_new_place = ended.is_some()
+        && !matches!(
+            directive,
+            D::Do | D::DoSimd | D::Scope | D::Sections | D::Single | D::Workshare
+        );
+
     let introduced = match (directive, clause) {
-        (D::Target, C::Private | C::Firstprivate | C::Nowait | C::Depend) => V::V4_5,
+        (D::Target, C::Private | C::Firstprivate) => V::V4_5,
+        // Until OpenMP 5.2 these clauses were refused on a construct that
+        // starts with `parallel` or, in case of `copyin`, with `target`.
+        (directive, C::Nowait | C::InReduction)
+            if has_leaf(directive, &[D::Parallel]) && !has_leaf(directive, &[D::Target]) =>
+        {
+            V::V6_0
+        }
+        (directive, C::CopyIn) if has_leaf(directive, &[D::Target]) => V::V6_0,
+        (directive, C::Nowait | C::Depend) if has_leaf(directive, &[D::Target]) => V::V4_5,
         (D::For | D::Do | D::ParallelFor | D::ParallelDo, C::Linear) => V::V4_5,
-        (directive, C::If) if is_simd_directive(directive) => V::V5_0,
-        (directive, C::Hint) if is_atomic_directive(directive) => V::V5_0,
+        (directive, C::If) if has_leaf(directive, &[D::Simd]) => V::V5_0,
+        (D::Atomic, C::Hint) => V::V5_0,
         (D::Taskwait, C::Depend) => V::V5_0,
         (D::Target, C::ThreadLimit) => V::V5_1,
         (D::Taskwait, C::Nowait) | (D::Flush, C::SeqCst) => V::V5_1,
-        (directive, C::If) if is_teams_directive(directive) => V::V5_2,
+        (directive, C::If) if has_leaf(directive, &[D::Teams]) => V::V5_2,
         (D::Scope, C::Allocate | C::Firstprivate) => V::V5_2,
-        (D::Target | D::TargetData, C::Default) => V::V6_0,
+        (D::Target, C::Default | C::DeviceType) => V::V6_0,
+        // Up to OpenMP 5.2 the construct didn't generate a task.
+        (
+            D::TargetData,
+            C::Affinity
+            | C::Allocate
+            | C::Default
+            | C::Depend
+            | C::Detach
+            | C::Firstprivate
+            | C::InReduction
+            | C::Mergeable
+            | C::Nogroup
+            | C::Nowait
+            | C::Priority
+            | C::Private
+            | C::Shared,
+        ) => V::V6_0,
         (directive, C::Message | C::Severity) if directive != D::Error => V::V6_0,
-        (directive, C::Priority) if is_target_directive(directive) => V::V6_0,
-        (D::Target, C::DeviceType) => V::V6_0,
+        (D::TargetEnterData | D::TargetExitData | D::TargetUpdate, C::Priority) => V::V6_0,
+        (directive, C::Priority) if has_leaf(directive, &[D::Target]) => V::V6_0,
         _ => V::V1_0,
     };
-    omp(introduced)
-}
-
-fn is_atomic_directive(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(kind, D::Atomic)
-}
-
-fn is_simd_directive(kind: OmpDirectiveKind) -> bool {
-    kind.as_str()
-        .split_ascii_whitespace()
-        .any(|word| word == "simd")
-}
-
-fn is_teams_directive(kind: OmpDirectiveKind) -> bool {
-    kind.as_str()
-        .split_ascii_whitespace()
-        .any(|word| word == "teams")
-}
-
-fn is_target_directive(kind: OmpDirectiveKind) -> bool {
-    kind.as_str()
-        .split_ascii_whitespace()
-        .next()
-        .is_some_and(|word| word == "target")
+    omp(if is_new_place {
+        std::cmp::max(introduced, V::V5_2)
+    } else {
+        introduced
+    })
 }
 
 /// Classifies syntax carried by an OpenACC directive parameter.

@@ -22,10 +22,8 @@
 #pragma omp task depend( in:B) shared(B) affinity(A[0:N])
 #pragma omp taskwait
 #pragma omp begin declare variant match(device={kind(host)})
-  ! ClauseNotAllowed
 #pragma omp end declare variant
 #pragma omp begin declare variant match(device={kind(nohost)})
-  ! ClauseNotAllowed
 #pragma omp parallel num_threads(omp_get_num_procs())
 #pragma omp parallel num_threads( omp_get_num_procs() )
 #pragma omp parallel num_threads( omp_get_num_procs()/2 )
@@ -329,13 +327,9 @@
 #pragma omp declare variant( avx512_saxpy ) match( device={isa("core-avx512")} )
 #pragma omp parallel for simd simdlen(16) aligned(x,y:64)
 #pragma omp begin declare variant match(implementation={vendor(nvidia)})
-  ! ClauseNotAllowed
 #pragma omp begin declare variant match(device={isa(sm_70)})
-  ! ClauseNotAllowed
 #pragma omp begin declare variant match(device={isa(sm_80)})
-  ! ClauseNotAllowed
 #pragma omp begin declare variant match(implementation={vendor(amd)})
-  ! ClauseNotAllowed
 #pragma omp target map(tofrom: array[0:64])
 #pragma omp declare variant(foo_variant1) match(user={condition(foo_sub)})
 #pragma omp declare variant(foo_variant2) match(construct={dispatch},user={condition(foo_sub)})
@@ -490,10 +484,8 @@
 #pragma omp declare induction(next : (Point, float)) inductor (omp_var = omp_var.nextPoint(omp_step)) collector(omp_step * omp_idx)
 #pragma omp parallel for induction(step(Separation), next : P)
 #pragma omp begin declare variant match(device={kind(host)})
-  ! ClauseNotAllowed
 #pragma omp end declare variant
 #pragma omp begin declare variant match(device={kind(nohost)})
-  ! ClauseNotAllowed
 #pragma omp for reduction(original(private),+: sum_v)
 #pragma omp parallel
 #pragma omp for
