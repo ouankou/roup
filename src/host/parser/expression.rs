@@ -497,6 +497,10 @@ impl Parser<'_> {
             | ExprKind::Unary {
                 op: UnaryOp::Dereference,
                 ..
+            }
+            | ExprKind::Binary {
+                op: BinaryOp::MemberPointerDot | BinaryOp::MemberPointerArrow,
+                ..
             } => true,
             // It is an object of its own in C.
             ExprKind::CompoundLiteral { .. } => self.language == HostLanguage::C,
@@ -681,6 +685,8 @@ impl Parser<'_> {
             TokenKind::Star => (BinaryOp::Multiply, 22),
             TokenKind::Slash => (BinaryOp::Divide, 22),
             TokenKind::Remainder => (BinaryOp::Remainder, 22),
+            TokenKind::DotStar => (BinaryOp::MemberPointerDot, 24),
+            TokenKind::ArrowStar => (BinaryOp::MemberPointerArrow, 24),
             _ => return None,
         })
     }

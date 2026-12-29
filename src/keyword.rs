@@ -52,6 +52,7 @@ keywords! {
     CThreadLocal = "_Thread_local",
     GnuAlignof = "__alignof",
     GnuAlignofUnderscored = "__alignof__",
+    GnuInt128 = "__int128",
     GnuRestrict = "__restrict",
     GnuRestrictUnderscored = "__restrict__",
     GnuTypeof = "__typeof",
@@ -557,6 +558,7 @@ impl Keyword {
             self,
             Self::GnuAlignof
                 | Self::GnuAlignofUnderscored
+                | Self::GnuInt128
                 | Self::GnuRestrict
                 | Self::GnuRestrictUnderscored
                 | Self::GnuTypeof

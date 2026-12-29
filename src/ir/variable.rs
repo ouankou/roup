@@ -7,7 +7,7 @@
 
 use std::fmt;
 
-use crate::host::{Expr, ExprKind, FortranArgument, HostLanguage, UnaryOp};
+use crate::host::{BinaryOp, Expr, ExprKind, FortranArgument, HostLanguage, UnaryOp};
 
 use super::{ClauseItem, Expression, ExpressionError, ParserConfig};
 
@@ -131,6 +131,10 @@ fn is_c_or_cpp_lvalue(expression: &Expr, language: HostLanguage) -> bool {
         ExprKind::CompoundLiteral { .. } => language == HostLanguage::C,
         ExprKind::Unary {
             op: UnaryOp::Dereference,
+            ..
+        }
+        | ExprKind::Binary {
+            op: BinaryOp::MemberPointerDot | BinaryOp::MemberPointerArrow,
             ..
         } => true,
         ExprKind::Literal(_)

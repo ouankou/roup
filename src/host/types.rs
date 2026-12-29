@@ -199,6 +199,8 @@ pub enum FundamentalType {
     UnsignedLong,
     LongLong,
     UnsignedLongLong,
+    Int128,
+    UnsignedInt128,
     Float,
     Double,
     LongDouble,

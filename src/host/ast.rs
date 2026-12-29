@@ -517,6 +517,10 @@ pub enum PostfixOp {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinaryOp {
+    /// `object.*member`
+    MemberPointerDot,
+    /// `pointer->*member`
+    MemberPointerArrow,
     Power,
     Multiply,
     Divide,

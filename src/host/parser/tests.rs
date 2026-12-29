@@ -1027,3 +1027,33 @@ fn operators_on_types_are_expressions() {
         &["noexcept x", "sizeof...(int)", "sizeof... Ts", "alignof"],
     );
 }
+
+#[test]
+fn pointers_to_members_are_applied() {
+    assert_expressions(
+        HostLanguage::Cpp,
+        &[
+            ("a.*b", "a.*b"),
+            ("(this->*f)(x)", "(this->*f)(x)"),
+            ("*a.*b * 2", "*a.*b * 2"),
+            ("a->*b = 1", "a->*b = 1"),
+        ],
+    );
+    assert_rejected(HostLanguage::Cpp, &["a.*", ".*b"]);
+    assert_rejected(HostLanguage::C, &["a.*b", "a->*b"]);
+}
+
+#[test]
+fn integers_can_have_128_bits() {
+    for language in [HostLanguage::C, HostLanguage::Cpp] {
+        assert_expressions(
+            language,
+            &[
+                ("(__int128)a", "(__int128)a"),
+                ("(__int128 unsigned)a", "(unsigned __int128)a"),
+                ("sizeof(signed __int128)", "sizeof(__int128)"),
+            ],
+        );
+        assert_rejected(language, &["(long __int128)a", "__int128"]);
+    }
+}

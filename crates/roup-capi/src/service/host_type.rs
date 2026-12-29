@@ -364,6 +364,8 @@ fn fundamental_type(fundamental: FundamentalType) -> u32 {
         F::UnsignedLong => crate::ROUP_HOST_C_UNSIGNED_LONG,
         F::LongLong => crate::ROUP_HOST_C_LONG_LONG,
         F::UnsignedLongLong => crate::ROUP_HOST_C_UNSIGNED_LONG_LONG,
+        F::Int128 => crate::ROUP_HOST_C_INT128,
+        F::UnsignedInt128 => crate::ROUP_HOST_C_UNSIGNED_INT128,
         F::Float => crate::ROUP_HOST_C_FLOAT,
         F::Double => crate::ROUP_HOST_C_DOUBLE,
         F::LongDouble => crate::ROUP_HOST_C_LONG_DOUBLE,
