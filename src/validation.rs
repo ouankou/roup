@@ -1321,15 +1321,15 @@ fn validate_openmp_directive_specific_clause(
         ClauseData::Depend { dependence, .. } => {
             if let crate::ir::OmpDependence::Locators { kind, locators } = dependence
                 && locators.contains(&OmpLocator::AllMemory)
-                && (!matches!(
+                && !matches!(
                     kind,
                     crate::ir::DependType::Out | crate::ir::DependType::Inout
-                ) || locators.len() != 1)
+                )
             {
                 return Err(Diagnostic::new(
                     DiagnosticCode::InvalidClause,
                     span,
-                    "omp_all_memory must be the only locator and use out or inout dependence",
+                    "omp_all_memory needs an out or inout dependence",
                 ));
             }
             Ok(())

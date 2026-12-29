@@ -209,6 +209,11 @@ fn depend_objects_all_memory_and_doacross_are_distinct_typed_nodes() {
             ..
         } if locators.as_slice() == [OmpLocator::AllMemory]
     ));
+    parse_c(
+        OpenMpVersion::V6_0,
+        "#pragma omp task depend(inout: other, omp_all_memory)",
+    )
+    .expect("omp_all_memory next to another item");
     assert_eq!(
         parse_c(
             OpenMpVersion::V5_0,
@@ -258,7 +263,6 @@ fn depend_objects_all_memory_and_doacross_are_distinct_typed_nodes() {
 fn malformed_dependence_shapes_are_hard_errors() {
     for source in [
         "#pragma omp task depend(in: omp_all_memory)",
-        "#pragma omp task depend(out: omp_all_memory, other)",
         "#pragma omp task depend(depobj: dependency[0:1])",
         "#pragma omp task depend(depobj: dependency + 1)",
         "#pragma omp ordered depend(source: outer)",
