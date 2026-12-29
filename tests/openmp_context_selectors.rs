@@ -69,6 +69,26 @@ fn device_and_target_device_are_distinct_sets_with_versioned_traits() {
 }
 
 #[test]
+fn string_properties_are_written_from_their_code_units() {
+    let source =
+        r#"#pragma omp metadirective when(device={isa(u8"gpu\001", "\x7f\n", L"\"")}: nothing)"#;
+    let parsed = parse(OpenMpVersion::V6_0, source).expect("encoded string properties");
+    let OmpSelectorEntry::Device { traits } = &selector(&parsed).entries()[0] else {
+        panic!("expected device selector");
+    };
+    let OmpSelectorDeviceTrait::NameList(isa) = &traits[0] else {
+        panic!("expected one grouped isa trait");
+    };
+    assert_eq!(
+        isa.properties()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        [r#"u8"gpu\001""#, r#""\x7f\n""#, r#"L"\"""#]
+    );
+}
+
+#[test]
 fn name_list_traits_group_properties_and_reject_every_duplicate_form() {
     let parsed = parse(
         OpenMpVersion::V6_0,

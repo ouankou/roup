@@ -230,43 +230,7 @@ impl Renderer {
                 write_literal_code_unit(f, &value.code_unit, '\'')?;
                 f.write_str("'")
             }
-            Literal::String(value) => {
-                if value.encoding == CharacterEncoding::Fortran {
-                    let delimiter = match value.delimiter {
-                        crate::host::StringDelimiter::SingleQuote => '\'',
-                        crate::host::StringDelimiter::DoubleQuote => '"',
-                    };
-                    write!(f, "{delimiter}")?;
-                    for unit in &value.code_units {
-                        let LiteralCodeUnit::Scalar(ch) = unit else {
-                            return Err(fmt::Error);
-                        };
-                        if *ch == delimiter {
-                            write!(f, "{delimiter}{delimiter}")?;
-                        } else {
-                            write!(f, "{ch}")?;
-                        }
-                    }
-                    write!(f, "{delimiter}")
-                } else {
-                    f.write_str(character_prefix(value.encoding))?;
-                    f.write_str("\"")?;
-                    for (index, unit) in value.code_units.iter().enumerate() {
-                        write_literal_code_unit(f, unit, '"')?;
-                        if matches!(
-                            unit,
-                            LiteralCodeUnit::NumericEscape {
-                                radix: LiteralEscapeRadix::Hexadecimal,
-                                ..
-                            }
-                        ) && matches!(value.code_units.get(index + 1), Some(LiteralCodeUnit::Scalar(next)) if next.is_ascii_hexdigit())
-                        {
-                            f.write_str("\"\"")?;
-                        }
-                    }
-                    f.write_str("\"")
-                }
-            }
+            Literal::String(value) => write!(f, "{value}"),
         }
     }
 
@@ -537,6 +501,45 @@ fn character_prefix(encoding: CharacterEncoding) -> &'static str {
         CharacterEncoding::Utf16 => "u",
         CharacterEncoding::Utf32 => "U",
         CharacterEncoding::Wide => "L",
+    }
+}
+
+impl fmt::Display for StringLiteral {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.encoding == CharacterEncoding::Fortran {
+            let delimiter = match self.delimiter {
+                StringDelimiter::SingleQuote => '\'',
+                StringDelimiter::DoubleQuote => '"',
+            };
+            write!(f, "{delimiter}")?;
+            for unit in &self.code_units {
+                let LiteralCodeUnit::Scalar(ch) = unit else {
+                    return Err(fmt::Error);
+                };
+                if *ch == delimiter {
+                    write!(f, "{delimiter}{delimiter}")?;
+                } else {
+                    write!(f, "{ch}")?;
+                }
+            }
+            return write!(f, "{delimiter}");
+        }
+        f.write_str(character_prefix(self.encoding))?;
+        f.write_str("\"")?;
+        for (index, unit) in self.code_units.iter().enumerate() {
+            write_literal_code_unit(f, unit, '"')?;
+            if matches!(
+                unit,
+                LiteralCodeUnit::NumericEscape {
+                    radix: LiteralEscapeRadix::Hexadecimal,
+                    ..
+                }
+            ) && matches!(self.code_units.get(index + 1), Some(LiteralCodeUnit::Scalar(next)) if next.is_ascii_hexdigit())
+            {
+                f.write_str("\"\"")?;
+            }
+        }
+        f.write_str("\"")
     }
 }
 
