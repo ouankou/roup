@@ -984,3 +984,46 @@ fn braces_need_a_standard_that_has_them() {
     assert!(!cpp(CppStandard::Cpp17, "T{.a = 1}"));
     assert!(cpp(CppStandard::Cpp20, "T{.a = 1}"));
 }
+
+#[test]
+fn operators_on_types_are_expressions() {
+    assert_expressions(
+        HostLanguage::C,
+        &[
+            ("_Alignof(struct p *) + 1", "_Alignof(struct p *) + 1"),
+            ("alignof(int[2])", "_Alignof(int[2])"),
+            ("__alignof(T)", "__alignof__(T)"),
+            ("__alignof__ x.a", "__alignof__(x.a)"),
+            (
+                "_Generic(x, int: a, struct p *: b, default: c)[1]",
+                "_Generic(x, int: a, struct p *: b, default: c)[1]",
+            ),
+            ("_Generic(x, int: a) = 1", "_Generic(x, int: a) = 1"),
+        ],
+    );
+    assert_expressions(
+        HostLanguage::Cpp,
+        &[
+            ("alignof(std::vector<int>)", "alignof(std::vector<int>)"),
+            ("noexcept(f(x), g())", "noexcept(f(x) , g())"),
+            ("sizeof...(Ts) * 2", "sizeof...(Ts) * 2"),
+            ("sizeof ... ( Ts )", "sizeof...(Ts)"),
+        ],
+    );
+    assert_rejected(
+        HostLanguage::C,
+        &[
+            "sizeof...(Ts)",
+            "_Generic(x)",
+            "_Generic(x, int: 1, default: a + b) = 1",
+            "_Generic(x, default: a, default: b)",
+            "_Generic(x, a, b)",
+            "_Alignof()",
+            "noexcept(int)",
+        ],
+    );
+    assert_rejected(
+        HostLanguage::Cpp,
+        &["noexcept x", "sizeof...(int)", "sizeof... Ts", "alignof"],
+    );
+}

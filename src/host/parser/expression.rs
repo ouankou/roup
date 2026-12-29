@@ -3,9 +3,10 @@
 use super::name::NameContext;
 use super::{Context, ParseError, ParseErrorKind, Parser};
 use crate::host::ast::{
-    ArraySection, AssignmentOp, BinaryOp, CastStyle, ConstructorArguments, Expr, ExprKind,
-    FortranArgument, HostLanguage, Identifier, InitializerList, Literal, MemberAccess, PostfixOp,
-    QualifiedName, SectionSemantics, Subscript, TypeOrExpression, UnaryOp,
+    AlignofOperator, ArraySection, AssignmentOp, BinaryOp, CastStyle, ConstructorArguments, Expr,
+    ExprKind, FortranArgument, GenericAssociation, HostLanguage, Identifier, InitializerList,
+    Literal, MemberAccess, PostfixOp, QualifiedName, SectionSemantics, Subscript, TypeOrExpression,
+    UnaryOp,
 };
 use crate::host::lexer::TokenKind;
 use crate::host::types::{CType, CTypeKind, TypeName, TypeNameKind};
@@ -167,7 +168,23 @@ impl Parser<'_> {
             }
             Some(Keyword::Sizeof) => {
                 self.advance();
-                Ok(ExprKind::Sizeof(self.sizeof_operand()?))
+                if self.at(&TokenKind::Ellipsis) {
+                    return self.pack_size();
+                }
+                Ok(ExprKind::Sizeof(self.type_operand()?))
+            }
+            Some(Keyword::Alignof | Keyword::CAlignof) => self.alignof(AlignofOperator::Required),
+            Some(Keyword::GnuAlignof | Keyword::GnuAlignofUnderscored) => {
+                self.alignof(AlignofOperator::Preferred)
+            }
+            Some(Keyword::Noexcept) => {
+                self.advance();
+                let operand = self.parenthesized(Self::expression)?;
+                Ok(ExprKind::Noexcept(Box::new(operand)))
+            }
+            Some(Keyword::CGeneric) => {
+                self.advance();
+                self.parenthesized(Self::generic_selection)
             }
             Some(Keyword::StaticCast) => self.named_cast(CastStyle::Static),
             Some(Keyword::DynamicCast) => self.named_cast(CastStyle::Dynamic),
@@ -343,7 +360,55 @@ impl Parser<'_> {
         Ok(Expr::new(span, ExprKind::Literal(literal)))
     }
 
-    fn sizeof_operand(&mut self) -> Result<TypeOrExpression, ParseError> {
+    /// The `...(pack)` behind `sizeof`
+    fn pack_size(&mut self) -> Result<ExprKind, ParseError> {
+        if self.language != HostLanguage::Cpp {
+            return Err(self.unexpected("expression"));
+        }
+        self.require_cpp11("size of a parameter pack")?;
+        self.advance();
+        let pack = self.parenthesized(|parser| parser.identifier("name of a parameter pack"))?;
+        Ok(ExprKind::SizeofPack(pack))
+    }
+
+    fn alignof(&mut self, operator: AlignofOperator) -> Result<ExprKind, ParseError> {
+        self.advance();
+        Ok(ExprKind::Alignof {
+            operator,
+            operand: self.type_operand()?,
+        })
+    }
+
+    fn generic_selection(&mut self) -> Result<ExprKind, ParseError> {
+        let controlling = Box::new(self.assignment_expression()?);
+        self.expect(&TokenKind::Comma)?;
+        let mut has_default = false;
+        let associations = self.list(|parser| {
+            let is_default = parser.kind().keyword() == Some(Keyword::Default);
+            if is_default && std::mem::replace(&mut has_default, true) {
+                return Err(parser.unexpected("type"));
+            }
+            let type_name = if is_default {
+                parser.advance();
+                None
+            } else {
+                Some(parser.type_name()?)
+            };
+            parser.expect(&TokenKind::Colon)?;
+            Ok(GenericAssociation {
+                type_name,
+                value: parser.assignment_expression()?,
+            })
+        })?;
+        Ok(ExprKind::GenericSelection {
+            controlling,
+            associations,
+        })
+    }
+
+    /// The operand of `sizeof` or `alignof`. Compilers take the alignment of
+    /// expressions as an extension.
+    fn type_operand(&mut self) -> Result<TypeOrExpression, ParseError> {
         let start = self.place;
         if self.at(&TokenKind::LeftParen) {
             let operand =
@@ -435,6 +500,10 @@ impl Parser<'_> {
             } => true,
             // It is an object of its own in C.
             ExprKind::CompoundLiteral { .. } => self.language == HostLanguage::C,
+            // It is what the chosen value is.
+            ExprKind::GenericSelection { associations, .. } => associations
+                .iter()
+                .any(|association| self.is_assignable(&association.value)),
             // They can be references in C++.
             ExprKind::Call { .. } | ExprKind::Cast { .. } => self.language == HostLanguage::Cpp,
             ExprKind::Parenthesized(inner) => self.is_assignable(inner),

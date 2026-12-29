@@ -62,6 +62,37 @@ impl Renderer {
                 self.type_or_expression(f, operand)?;
                 f.write_str(")")?;
             }
+            ExprKind::SizeofPack(pack) => write!(f, "sizeof...({pack})")?,
+            ExprKind::Alignof { operator, operand } => {
+                f.write_str(match (operator, self.language) {
+                    (AlignofOperator::Preferred, _) => "__alignof__(",
+                    // C has `alignof` only since C23, but `_Alignof` before, too.
+                    (AlignofOperator::Required, HostLanguage::C) => "_Alignof(",
+                    (AlignofOperator::Required, _) => "alignof(",
+                })?;
+                self.type_or_expression(f, operand)?;
+                f.write_str(")")?;
+            }
+            ExprKind::Noexcept(operand) => {
+                f.write_str("noexcept(")?;
+                self.expression(f, operand, 0)?;
+                f.write_str(")")?;
+            }
+            ExprKind::GenericSelection {
+                controlling,
+                associations,
+            } => {
+                f.write_str("_Generic(")?;
+                self.expression(f, controlling, 2)?;
+                for association in associations {
+                    match &association.type_name {
+                        Some(type_name) => write!(f, ", {type_name}: ")?,
+                        None => f.write_str(", default: ")?,
+                    }
+                    self.expression(f, &association.value, 2)?;
+                }
+                f.write_str(")")?;
+            }
             ExprKind::Parenthesized(inner) => {
                 f.write_str("(")?;
                 self.expression(f, inner, 0)?;
@@ -364,6 +395,10 @@ impl Renderer {
             | ExprKind::Name(_)
             | ExprKind::This
             | ExprKind::Sizeof(_)
+            | ExprKind::SizeofPack(_)
+            | ExprKind::Alignof { .. }
+            | ExprKind::Noexcept(_)
+            | ExprKind::GenericSelection { .. }
             | ExprKind::Parenthesized(_) => 110,
             ExprKind::Call { .. }
             | ExprKind::Subscript { .. }

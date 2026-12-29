@@ -3807,6 +3807,50 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
             ));
             crate::ROUP_HOST_EXPR_SIZEOF
         }
+        E::SizeofPack(pack) => {
+            fields.push(ClauseField::string(crate::ROUP_FIELD_NAME, "name", pack));
+            crate::ROUP_HOST_EXPR_SIZEOF_PACK
+        }
+        E::Alignof { operator, operand } => {
+            fields.push(ClauseField::u32(
+                crate::ROUP_FIELD_KIND,
+                "operator",
+                match operator {
+                    roup::host::AlignofOperator::Required => crate::ROUP_HOST_ALIGNOF_REQUIRED,
+                    roup::host::AlignofOperator::Preferred => crate::ROUP_HOST_ALIGNOF_PREFERRED,
+                },
+            ));
+            fields.push(ClauseField::node(
+                crate::ROUP_FIELD_OPERAND,
+                "operand",
+                type_or_expression_node(operand),
+            ));
+            crate::ROUP_HOST_EXPR_ALIGNOF
+        }
+        E::Noexcept(operand) => {
+            fields.push(ClauseField::node(
+                crate::ROUP_FIELD_OPERAND,
+                "operand",
+                child(operand),
+            ));
+            crate::ROUP_HOST_EXPR_NOEXCEPT
+        }
+        E::GenericSelection {
+            controlling,
+            associations,
+        } => {
+            fields.push(ClauseField::node(
+                crate::ROUP_FIELD_OPERAND,
+                "controlling",
+                child(controlling),
+            ));
+            fields.push(ClauseField::nodes(
+                crate::ROUP_FIELD_ASSOCIATIONS,
+                "associations",
+                associations.iter().map(generic_association_node).collect(),
+            ));
+            crate::ROUP_HOST_EXPR_GENERIC_SELECTION
+        }
         E::Parenthesized(operand) => {
             fields.push(ClauseField::node(
                 crate::ROUP_FIELD_OPERAND,
@@ -4071,6 +4115,28 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
         crate::ROUP_NODE_FAMILY_HOST_EXPRESSION,
         variant,
         expression.span,
+        fields,
+    )
+}
+
+/// The association for `default` has no type.
+fn generic_association_node(association: &roup::host::GenericAssociation) -> NodeRecord {
+    let mut fields = Vec::new();
+    if let Some(type_name) = &association.type_name {
+        fields.push(ClauseField::type_name(
+            crate::ROUP_FIELD_TYPE_NAME,
+            "type_name",
+            type_name,
+        ));
+    }
+    fields.push(ClauseField::node(
+        crate::ROUP_FIELD_VALUE,
+        "value",
+        host_expr_node(&association.value),
+    ));
+    semantic_node(
+        crate::ROUP_NODE_FAMILY_HOST_GENERIC_ASSOCIATION,
+        crate::ROUP_NODE_RECORD,
         fields,
     )
 }

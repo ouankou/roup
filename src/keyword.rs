@@ -50,6 +50,8 @@ keywords! {
     CNoreturn = "_Noreturn",
     CStaticAssert = "_Static_assert",
     CThreadLocal = "_Thread_local",
+    GnuAlignof = "__alignof",
+    GnuAlignofUnderscored = "__alignof__",
     GnuRestrict = "__restrict",
     GnuRestrictUnderscored = "__restrict__",
     GnuTypeof = "__typeof",
@@ -549,6 +551,19 @@ keywords! {
 }
 
 impl Keyword {
+    /// Whether the word is an extension that every C and C++ compiler has.
+    const fn is_gnu(self) -> bool {
+        matches!(
+            self,
+            Self::GnuAlignof
+                | Self::GnuAlignofUnderscored
+                | Self::GnuRestrict
+                | Self::GnuRestrictUnderscored
+                | Self::GnuTypeof
+                | Self::GnuTypeofUnderscored
+        )
+    }
+
     /// Whether the host language reserves the word, so that nothing can have it
     /// as its name.
     #[must_use]
@@ -557,6 +572,7 @@ impl Keyword {
 
         match profile {
             HostLanguageProfile::Fortran(_) => false,
+            HostLanguageProfile::C(_) | HostLanguageProfile::Cpp(_) if self.is_gnu() => true,
             HostLanguageProfile::C(standard) => match self {
                 K::Auto
                 | K::Break
