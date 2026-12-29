@@ -1521,7 +1521,7 @@ entry"
             node 87.1
               value: "vector"
             node 87.40
-            node 87.1
+            node 87.2
               value: "int"
             node 87.42
           syntax:
@@ -1542,7 +1542,7 @@ entry"
                   items:
                     node 89.1
                       token:
-                        node 87.1
+                        node 87.2
                           value: "int"
       combiner:
         node 26.1
@@ -1577,12 +1577,12 @@ entry"
                               source_spelling: "int"
                               canonical_spelling: "int"
                               tokens:
-                                node 87.1
+                                node 87.2
                                   value: "int"
                               syntax:
                                 node 89.1
                                   token:
-                                    node 87.1
+                                    node 87.2
                                       value: "int"
                   arguments:
               arguments:

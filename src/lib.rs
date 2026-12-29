@@ -20,6 +20,7 @@ pub mod diagnostic;
 pub mod feature_availability;
 pub mod host;
 pub mod ir;
+pub mod keyword;
 mod lexer;
 mod parser;
 pub mod source;

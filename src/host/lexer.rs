@@ -3,6 +3,7 @@ use crate::host::ast::{
     HostLanguage, Identifier, IntegerBase, IntegerLiteral, IntegerSuffix, RealExponent,
     RealExponentKind, RealLiteral, RealSuffix, StringLiteral,
 };
+use crate::keyword::Keyword;
 use crate::source::{SourceError, Span};
 use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 use std::fmt;
@@ -13,10 +14,54 @@ pub struct Token {
     pub span: Span,
 }
 
+/// A word: a name, a keyword, or a keyword that is used as a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Word {
+    identifier: Identifier,
+    keyword: Option<Keyword>,
+    reserved: bool,
+}
+
+impl Word {
+    fn new(text: &str, profile: HostLanguageProfile) -> Self {
+        let identifier = match profile {
+            HostLanguageProfile::Fortran(_) => Identifier::from_lexed(&text.to_lowercase()),
+            HostLanguageProfile::C(_) | HostLanguageProfile::Cpp(_) => Identifier::from_lexed(text),
+        };
+        let keyword = Keyword::from_text(identifier.as_str());
+        Self {
+            identifier,
+            keyword,
+            reserved: keyword.is_some_and(|keyword| keyword.is_reserved(profile)),
+        }
+    }
+
+    /// The word as a name. Fortran's names are in lower case.
+    #[must_use]
+    pub const fn identifier(&self) -> &Identifier {
+        &self.identifier
+    }
+
+    #[must_use]
+    pub const fn keyword(&self) -> Option<Keyword> {
+        self.keyword
+    }
+
+    /// Whether the host language reserves the word, so that it names nothing.
+    #[must_use]
+    pub const fn is_reserved(&self) -> bool {
+        self.reserved
+    }
+
+    pub(crate) const fn into_unreserved(mut self) -> Self {
+        self.reserved = false;
+        self
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenKind {
-    Identifier(Identifier),
-    ReservedKeyword(Identifier),
+    Word(Word),
     Integer(IntegerLiteral),
     Real(RealLiteral),
     Character(CharacterLiteral),
@@ -76,10 +121,27 @@ pub enum TokenKind {
 }
 
 impl TokenKind {
+    /// The name that the token spells, if it is a word that can be one.
+    #[must_use]
+    pub fn name(&self) -> Option<&Identifier> {
+        match self {
+            Self::Word(word) if !word.is_reserved() => Some(word.identifier()),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn keyword(&self) -> Option<Keyword> {
+        match self {
+            Self::Word(word) => word.keyword(),
+            _ => None,
+        }
+    }
+
     pub fn description(&self) -> &'static str {
         match self {
-            TokenKind::Identifier(_) => "identifier",
-            TokenKind::ReservedKeyword(_) => "reserved keyword",
+            TokenKind::Word(word) if word.is_reserved() => "reserved keyword",
+            TokenKind::Word(_) => "identifier",
             TokenKind::Integer(_) => "integer literal",
             TokenKind::Real(_) => "real literal",
             TokenKind::Character(_) => "character literal",
@@ -158,7 +220,6 @@ pub enum LexErrorKind {
     UnsupportedLiteral(&'static str),
     UnsupportedOperator(&'static str),
     NotAvailableInProfile(&'static str),
-    UnsupportedKeyword,
     InvalidSpan(SourceError),
     InternalInvariant(&'static str),
 }
@@ -193,9 +254,6 @@ impl fmt::Display for LexErrorKind {
                     "{feature} is not available in the configured host language standard"
                 )
             }
-            LexErrorKind::UnsupportedKeyword => {
-                f.write_str("keyword is outside the supported expression subset")
-            }
             LexErrorKind::InvalidSpan(error) => write!(f, "invalid lexer source span: {error}"),
             LexErrorKind::InternalInvariant(message) => {
                 write!(f, "lexer invariant failed: {message}")
@@ -213,8 +271,6 @@ pub struct Lexer<'a> {
     profile: HostLanguageProfile,
     language: HostLanguage,
     offset: usize,
-    allow_reserved_words: bool,
-    tokenize_reserved_words: bool,
 }
 
 impl<'a> Lexer<'a> {
@@ -228,60 +284,6 @@ impl<'a> Lexer<'a> {
             profile,
             language: profile.language(),
             offset: 0,
-            allow_reserved_words: false,
-            tokenize_reserved_words: false,
-        }
-    }
-
-    /// Create a lexer for host-language syntax whose grammar, rather than the
-    /// expression lexer, classifies reserved words. This is used by the typed
-    /// type-name parser: words such as `int`, `struct`, and `typename` are
-    /// meaningful tokens there instead of unsupported expression keywords.
-    pub(crate) fn for_type_name_with_profile(
-        source: &'a str,
-        profile: HostLanguageProfile,
-    ) -> Self {
-        Self {
-            source,
-            profile,
-            language: profile.language(),
-            offset: 0,
-            allow_reserved_words: true,
-            tokenize_reserved_words: false,
-        }
-    }
-
-    /// Create a compatibility lexer in which host keywords may occupy name
-    /// positions after the strict expression grammar has declined the input.
-    pub(crate) fn for_extension_expression_with_profile(
-        source: &'a str,
-        profile: HostLanguageProfile,
-    ) -> Self {
-        Self {
-            source,
-            profile,
-            language: profile.language(),
-            offset: 0,
-            allow_reserved_words: true,
-            tokenize_reserved_words: false,
-        }
-    }
-
-    /// Create a lexer for the strict expression parser. Reserved words are
-    /// emitted as distinct typed tokens so a C++ template-argument grammar can
-    /// consume type keywords while ordinary expression positions still reject
-    /// them.
-    pub(crate) fn for_expression_with_profile(
-        source: &'a str,
-        profile: HostLanguageProfile,
-    ) -> Self {
-        Self {
-            source,
-            profile,
-            language: profile.language(),
-            offset: 0,
-            allow_reserved_words: false,
-            tokenize_reserved_words: true,
         }
     }
 
@@ -529,52 +531,37 @@ impl<'a> Lexer<'a> {
             self.advance_char();
         }
         let text = &self.source[start..self.offset];
-        // C and C++ keywords are case-sensitive.  Fortran identifiers remain
-        // identifiers here; only its dotted operators are case-insensitive.
-        let kind = match (self.language, text) {
-            (HostLanguage::C, "true")
-                if matches!(self.profile, HostLanguageProfile::C(CStandard::C23)) =>
-            {
-                TokenKind::Boolean(true)
-            }
-            (HostLanguage::C, "false")
-                if matches!(self.profile, HostLanguageProfile::C(CStandard::C23)) =>
-            {
-                TokenKind::Boolean(false)
-            }
-            (HostLanguage::Cpp, "true") => TokenKind::Boolean(true),
-            (HostLanguage::Cpp, "false") => TokenKind::Boolean(false),
-            (HostLanguage::C | HostLanguage::Cpp, "nullptr")
-                if self.supports_null_pointer_literal() =>
-            {
-                TokenKind::NullPointer
-            }
-            (HostLanguage::Cpp, "and") => TokenKind::LogicalAnd,
-            (HostLanguage::Cpp, "or") => TokenKind::LogicalOr,
-            (HostLanguage::Cpp, "not") => TokenKind::LogicalNot,
-            (HostLanguage::Cpp, "bitand") => TokenKind::Ampersand,
-            (HostLanguage::Cpp, "bitor") => TokenKind::Pipe,
-            (HostLanguage::Cpp, "xor") => TokenKind::Caret,
-            (HostLanguage::Cpp, "compl") => TokenKind::BitwiseNot,
-            (HostLanguage::Cpp, "not_eq") => TokenKind::NotEqual,
-            (HostLanguage::Cpp, "and_eq") => TokenKind::AmpersandEqual,
-            (HostLanguage::Cpp, "or_eq") => TokenKind::PipeEqual,
-            (HostLanguage::Cpp, "xor_eq") => TokenKind::CaretEqual,
-            _ if !self.allow_reserved_words && is_reserved_keyword(self.profile, text) => {
-                if self.tokenize_reserved_words {
-                    TokenKind::ReservedKeyword(Identifier::from_lexed(text))
-                } else {
-                    return Err(self.error(start, self.offset, LexErrorKind::UnsupportedKeyword));
-                }
-            }
-            (HostLanguage::Fortran, _) => {
-                TokenKind::Identifier(Identifier::from_lexed(&text.to_lowercase()))
-            }
-            _ => TokenKind::Identifier(Identifier::from_lexed(text)),
-        };
+        let word = Word::new(text, self.profile);
+        let kind = self
+            .literal_or_operator(&word)
+            .unwrap_or(TokenKind::Word(word));
         Ok(Token {
             kind,
             span: self.span(start, self.offset)?,
+        })
+    }
+
+    /// Some words of C and C++ are literals or operators.
+    fn literal_or_operator(&self, word: &Word) -> Option<TokenKind> {
+        let keyword = word.keyword()?;
+        let cpp = self.language == HostLanguage::Cpp;
+        let boolean = cpp || matches!(self.profile, HostLanguageProfile::C(CStandard::C23));
+        Some(match keyword {
+            Keyword::True if boolean => TokenKind::Boolean(true),
+            Keyword::False if boolean => TokenKind::Boolean(false),
+            Keyword::Nullptr if self.supports_null_pointer_literal() => TokenKind::NullPointer,
+            Keyword::And if cpp => TokenKind::LogicalAnd,
+            Keyword::Or if cpp => TokenKind::LogicalOr,
+            Keyword::Not if cpp => TokenKind::LogicalNot,
+            Keyword::Bitand if cpp => TokenKind::Ampersand,
+            Keyword::Bitor if cpp => TokenKind::Pipe,
+            Keyword::Xor if cpp => TokenKind::Caret,
+            Keyword::Compl if cpp => TokenKind::BitwiseNot,
+            Keyword::NotEq if cpp => TokenKind::NotEqual,
+            Keyword::AndEq if cpp => TokenKind::AmpersandEqual,
+            Keyword::OrEq if cpp => TokenKind::PipeEqual,
+            Keyword::XorEq if cpp => TokenKind::CaretEqual,
+            _ => return None,
         })
     }
 
@@ -1407,174 +1394,6 @@ fn is_identifier_continue(ch: char) -> bool {
     ch == '_' || ch.is_alphanumeric()
 }
 
-pub(crate) fn is_reserved_keyword(profile: HostLanguageProfile, text: &str) -> bool {
-    match profile {
-        HostLanguageProfile::Fortran(_) => false,
-        HostLanguageProfile::C(standard) => {
-            let c89 = matches!(
-                text,
-                "auto"
-                    | "break"
-                    | "case"
-                    | "char"
-                    | "const"
-                    | "continue"
-                    | "default"
-                    | "do"
-                    | "double"
-                    | "else"
-                    | "enum"
-                    | "extern"
-                    | "float"
-                    | "for"
-                    | "goto"
-                    | "if"
-                    | "int"
-                    | "long"
-                    | "register"
-                    | "return"
-                    | "short"
-                    | "signed"
-                    | "sizeof"
-                    | "static"
-                    | "struct"
-                    | "switch"
-                    | "typedef"
-                    | "union"
-                    | "unsigned"
-                    | "void"
-                    | "volatile"
-                    | "while"
-            );
-            let c99 = standard >= CStandard::C99
-                && matches!(
-                    text,
-                    "inline" | "restrict" | "_Bool" | "_Complex" | "_Imaginary"
-                );
-            let c11 = standard >= CStandard::C11
-                && matches!(
-                    text,
-                    "_Alignas"
-                        | "_Alignof"
-                        | "_Atomic"
-                        | "_Generic"
-                        | "_Noreturn"
-                        | "_Static_assert"
-                        | "_Thread_local"
-                );
-            let c23 = standard >= CStandard::C23
-                && matches!(
-                    text,
-                    "alignas"
-                        | "alignof"
-                        | "bool"
-                        | "constexpr"
-                        | "static_assert"
-                        | "thread_local"
-                        | "typeof"
-                        | "typeof_unqual"
-                        | "_BitInt"
-                        | "_Decimal128"
-                        | "_Decimal32"
-                        | "_Decimal64"
-                );
-            c89 || c99 || c11 || c23
-        }
-        HostLanguageProfile::Cpp(standard) => {
-            let cpp98 = matches!(
-                text,
-                "asm"
-                    | "auto"
-                    | "bool"
-                    | "break"
-                    | "case"
-                    | "catch"
-                    | "char"
-                    | "class"
-                    | "const"
-                    | "const_cast"
-                    | "continue"
-                    | "default"
-                    | "delete"
-                    | "do"
-                    | "double"
-                    | "dynamic_cast"
-                    | "else"
-                    | "enum"
-                    | "explicit"
-                    | "export"
-                    | "extern"
-                    | "float"
-                    | "for"
-                    | "friend"
-                    | "goto"
-                    | "if"
-                    | "inline"
-                    | "int"
-                    | "long"
-                    | "mutable"
-                    | "namespace"
-                    | "new"
-                    | "operator"
-                    | "private"
-                    | "protected"
-                    | "public"
-                    | "register"
-                    | "reinterpret_cast"
-                    | "return"
-                    | "short"
-                    | "signed"
-                    | "sizeof"
-                    | "static"
-                    | "static_cast"
-                    | "struct"
-                    | "switch"
-                    | "template"
-                    | "this"
-                    | "throw"
-                    | "try"
-                    | "typedef"
-                    | "typeid"
-                    | "typename"
-                    | "union"
-                    | "unsigned"
-                    | "using"
-                    | "virtual"
-                    | "void"
-                    | "volatile"
-                    | "wchar_t"
-                    | "while"
-            );
-            let cpp11 = standard >= CppStandard::Cpp11
-                && matches!(
-                    text,
-                    "alignas"
-                        | "alignof"
-                        | "char16_t"
-                        | "char32_t"
-                        | "constexpr"
-                        | "decltype"
-                        | "noexcept"
-                        | "static_assert"
-                        | "thread_local"
-                );
-            let cpp20 = standard >= CppStandard::Cpp20
-                && matches!(
-                    text,
-                    "char8_t"
-                        | "co_await"
-                        | "co_return"
-                        | "co_yield"
-                        | "concept"
-                        | "consteval"
-                        | "constinit"
-                        | "requires"
-                );
-            cpp98 || cpp11 || cpp20
-        }
-    }
-}
-
 fn strip_digit_separators(text: &str) -> String {
     text.chars().filter(|ch| *ch != '\'').collect()
 }
@@ -1655,17 +1474,18 @@ mod tests {
         let upper = Lexer::new("TRUE AND", HostLanguage::Cpp)
             .tokenize()
             .unwrap();
-        assert!(matches!(upper[0].kind, TokenKind::Identifier(_)));
-        assert!(matches!(upper[1].kind, TokenKind::Identifier(_)));
+        assert!(upper[0].kind.name().is_some());
+        assert!(upper[1].kind.name().is_some());
 
-        for (language, source) in [
-            (HostLanguage::C, "sizeof"),
-            (HostLanguage::C, "_Generic"),
-            (HostLanguage::Cpp, "new"),
-            (HostLanguage::Cpp, "static_cast"),
+        for (language, source, keyword) in [
+            (HostLanguage::C, "sizeof", Keyword::Sizeof),
+            (HostLanguage::C, "_Generic", Keyword::CGeneric),
+            (HostLanguage::Cpp, "new", Keyword::New),
+            (HostLanguage::Cpp, "static_cast", Keyword::StaticCast),
         ] {
-            let error = Lexer::new(source, language).tokenize().unwrap_err();
-            assert_eq!(error.kind, LexErrorKind::UnsupportedKeyword);
+            let tokens = Lexer::new(source, language).tokenize().unwrap();
+            assert_eq!(tokens[0].kind.keyword(), Some(keyword));
+            assert_eq!(tokens[0].kind.name(), None);
         }
     }
 

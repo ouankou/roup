@@ -7,6 +7,7 @@
 
 use std::fmt;
 
+use crate::keyword::Keyword;
 use crate::source::Span;
 
 use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
@@ -61,7 +62,7 @@ impl TypeName {
             return Err(TypeNameError::Empty);
         }
 
-        let mut tokens = Lexer::for_type_name_with_profile(source, profile).tokenize()?;
+        let mut tokens = Lexer::with_profile(source, profile).tokenize()?;
         let Some(end) = tokens.pop() else {
             return Err(TypeNameError::Empty);
         };
@@ -79,7 +80,7 @@ impl TypeName {
         let mut kinds = Vec::with_capacity(tokens.len());
         for token in &tokens {
             match token.kind {
-                TokenKind::Identifier(_) => has_word = true,
+                TokenKind::Word(_) => has_word = true,
                 TokenKind::LeftParen => delimiters.push((Delimiter::Parenthesis, token.span)),
                 TokenKind::LeftBracket => delimiters.push((Delimiter::Bracket, token.span)),
                 TokenKind::RightParen => {
@@ -92,7 +93,7 @@ impl TypeName {
                     let template_prefix = matches!(
                         kinds.last(),
                         Some(
-                            TokenKind::Identifier(_)
+                            TokenKind::Word(_)
                                 | TokenKind::Greater
                                 | TokenKind::ShiftRight
                                 | TokenKind::RightParen
@@ -137,14 +138,11 @@ impl TypeName {
         if !has_word {
             return Err(TypeNameError::MissingTypeWord);
         }
-        let valid_start = matches!(
-            kinds.first(),
-            Some(TokenKind::Identifier(_) | TokenKind::Scope)
-        );
+        let valid_start = matches!(kinds.first(), Some(TokenKind::Word(_) | TokenKind::Scope));
         let mut valid_end = matches!(
             kinds.last(),
             Some(
-                TokenKind::Identifier(_)
+                TokenKind::Word(_)
                     | TokenKind::RightParen
                     | TokenKind::RightBracket
                     | TokenKind::Greater
@@ -266,7 +264,7 @@ fn compact_tokens_need_space(previous: &TokenKind, current: &TokenKind) -> bool 
 fn is_word_token(token: &TokenKind) -> bool {
     matches!(
         token,
-        TokenKind::Identifier(_)
+        TokenKind::Word(_)
             | TokenKind::Integer(_)
             | TokenKind::Real(_)
             | TokenKind::Character(_)
@@ -527,10 +525,7 @@ impl<'a> TypeSyntaxParser<'a> {
             }
             TokenKind::Less
                 if language == HostLanguage::Cpp
-                    && matches!(
-                        previous.last(),
-                        Some(TypeSyntax::Token(TokenKind::Identifier(_)))
-                    ) =>
+                    && matches!(previous.last(), Some(TypeSyntax::Token(TokenKind::Word(_)))) =>
             {
                 // `<` can also be a comparison inside a non-type template
                 // argument. Try the template grammar transactionally and keep
@@ -677,8 +672,8 @@ fn validate_c_family_type(nodes: &[TypeSyntax], language: HostLanguage) -> bool 
 
     for (index, node) in nodes.iter().enumerate() {
         match node {
-            TypeSyntax::Token(TokenKind::Identifier(identifier)) => {
-                if declarator_started && !is_c_family_declarator_qualifier(identifier.as_str()) {
+            TypeSyntax::Token(TokenKind::Word(word)) => {
+                if declarator_started && !word.keyword().is_some_and(is_declarator_qualifier) {
                     return false;
                 }
                 saw_type_word = true;
@@ -692,7 +687,7 @@ fn validate_c_family_type(nodes: &[TypeSyntax], language: HostLanguage) -> bool 
                 if language != HostLanguage::Cpp
                     || !matches!(
                         nodes.get(index.wrapping_sub(1)),
-                        Some(TypeSyntax::Token(TokenKind::Identifier(_)))
+                        Some(TypeSyntax::Token(TokenKind::Word(_)))
                     )
                     || !arguments
                         .iter()
@@ -716,23 +711,27 @@ fn validate_c_family_type(nodes: &[TypeSyntax], language: HostLanguage) -> bool 
                 saw_reference = true;
             }
             TypeSyntax::Parenthesized(inner) => {
-                let preceding_identifier =
-                    nodes.get(index.wrapping_sub(1)).and_then(node_identifier);
-                let valid = match preceding_identifier {
-                    Some("decltype") => {
+                let preceding_keyword = nodes.get(index.wrapping_sub(1)).and_then(node_keyword);
+                let valid = match preceding_keyword {
+                    Some(Keyword::Decltype) => {
                         language == HostLanguage::Cpp && validate_expression(inner, language)
                     }
-                    Some("typeof" | "typeof_unqual" | "__typeof" | "__typeof__") => {
+                    Some(
+                        Keyword::Typeof
+                        | Keyword::TypeofUnqual
+                        | Keyword::GnuTypeof
+                        | Keyword::GnuTypeofUnderscored,
+                    ) => {
                         validate_c_family_type(inner, language)
                             || validate_expression(inner, language)
                     }
-                    Some("_Atomic") => {
+                    Some(Keyword::CAtomic) => {
                         language == HostLanguage::C && validate_c_family_type(inner, language)
                     }
-                    Some("_BitInt") => {
+                    Some(Keyword::CBitInt) => {
                         language == HostLanguage::C && validate_expression(inner, language)
                     }
-                    Some(name) if name == "noexcept" && declarator_started => {
+                    Some(Keyword::Noexcept) if declarator_started => {
                         language == HostLanguage::Cpp
                             && (inner.is_empty() || validate_expression(inner, language))
                     }
@@ -744,7 +743,7 @@ fn validate_c_family_type(nodes: &[TypeSyntax], language: HostLanguage) -> bool 
                 if !valid {
                     return false;
                 }
-                if preceding_identifier != Some("_BitInt") {
+                if preceding_keyword != Some(Keyword::CBitInt) {
                     declarator_started = true;
                 }
             }
@@ -766,8 +765,8 @@ fn validate_c_family_type(nodes: &[TypeSyntax], language: HostLanguage) -> bool 
 }
 
 fn validate_c_decl_specifiers(nodes: &[TypeSyntax], language: HostLanguage) -> bool {
-    let mut qualifiers = std::collections::HashSet::new();
-    let mut builtin_words = std::collections::HashMap::<&str, usize>::new();
+    let mut qualifiers = Vec::new();
+    let mut builtin_words = BuiltinWords(Vec::new());
     let mut saw_named_type = false;
     let mut saw_elaborated = false;
     let mut saw_bit_int = false;
@@ -782,66 +781,51 @@ fn validate_c_decl_specifiers(nodes: &[TypeSyntax], language: HostLanguage) -> b
                 let special = index
                     .checked_sub(1)
                     .and_then(|previous| nodes.get(previous))
-                    .and_then(node_identifier)
-                    .is_some_and(|name| {
-                        matches!(
-                            name,
-                            "decltype"
-                                | "typeof"
-                                | "typeof_unqual"
-                                | "__typeof"
-                                | "__typeof__"
-                                | "_Atomic"
-                                | "_BitInt"
-                        )
-                    });
+                    .and_then(node_keyword)
+                    .is_some_and(is_type_specifier_call);
                 if !special {
                     break;
                 }
             }
-            TypeSyntax::Token(TokenKind::Identifier(identifier)) => {
-                let word = identifier.as_str();
-                if matches!(
-                    word,
-                    "decltype"
-                        | "typeof"
-                        | "typeof_unqual"
-                        | "__typeof"
-                        | "__typeof__"
-                        | "_Atomic"
-                        | "_BitInt"
-                ) && matches!(nodes.get(index + 1), Some(TypeSyntax::Parenthesized(_)))
+            TypeSyntax::Token(TokenKind::Word(word)) => {
+                let keyword = word.keyword();
+                if keyword.is_some_and(is_type_specifier_call)
+                    && matches!(nodes.get(index + 1), Some(TypeSyntax::Parenthesized(_)))
                 {
-                    let builtin_words_are_valid = if word == "_BitInt" {
-                        validate_c_bit_int_sign(&builtin_words)
+                    let is_bit_int = keyword == Some(Keyword::CBitInt);
+                    let builtin_words_are_valid = if is_bit_int {
+                        builtin_words.is_bit_int_sign()
                     } else {
-                        builtin_words.is_empty()
+                        builtin_words.0.is_empty()
                     };
                     if saw_named_type || saw_elaborated || !builtin_words_are_valid {
                         return false;
                     }
                     saw_named_type = true;
-                    saw_bit_int = word == "_BitInt";
+                    saw_bit_int = is_bit_int;
                     index += 1;
                     continue;
                 }
-                if is_c_family_declarator_qualifier(word) {
-                    if !qualifiers.insert(word) {
+                if let Some(qualifier) = keyword.filter(|word| is_declarator_qualifier(*word)) {
+                    if qualifiers.contains(&qualifier) {
                         return false;
                     }
+                    qualifiers.push(qualifier);
                     index += 1;
                     continue;
                 }
-                if matches!(word, "struct" | "union" | "enum" | "class" | "typename") {
-                    if language == HostLanguage::C && matches!(word, "class" | "typename") {
+                if let Some(introducer) = keyword.filter(|word| is_elaborated_type(*word)) {
+                    if language == HostLanguage::C
+                        && matches!(introducer, Keyword::Class | Keyword::Typename)
+                    {
                         return false;
                     }
-                    if saw_named_type || !builtin_words.is_empty() || saw_elaborated {
+                    if saw_named_type || !builtin_words.0.is_empty() || saw_elaborated {
                         return false;
                     }
                     if !matches!(
                         nodes.get(index + 1),
-                        Some(TypeSyntax::Token(TokenKind::Identifier(_)))
+                        Some(TypeSyntax::Token(TokenKind::Word(_)))
                     ) {
                         return false;
                     }
@@ -849,15 +833,16 @@ fn validate_c_decl_specifiers(nodes: &[TypeSyntax], language: HostLanguage) -> b
                     index += 1;
                     continue;
                 }
-                if is_c_builtin_type_word(word) {
-                    let bit_int_sign = saw_bit_int && matches!(word, "signed" | "unsigned");
+                if let Some(builtin) = keyword.filter(|word| is_builtin_type_word(*word)) {
+                    let bit_int_sign =
+                        saw_bit_int && matches!(builtin, Keyword::Signed | Keyword::Unsigned);
                     if saw_elaborated || (saw_named_type && !bit_int_sign) {
                         return false;
                     }
-                    *builtin_words.entry(word).or_default() += 1;
+                    builtin_words.0.push(builtin);
                     previous_was_scope = false;
                 } else {
-                    if !builtin_words.is_empty() {
+                    if !builtin_words.0.is_empty() {
                         return false;
                     }
                     if saw_named_type && !previous_was_scope && !saw_elaborated {
@@ -870,7 +855,7 @@ fn validate_c_decl_specifiers(nodes: &[TypeSyntax], language: HostLanguage) -> b
             TypeSyntax::Token(TokenKind::Scope) => {
                 let leading_global_scope = !saw_named_type
                     && !saw_elaborated
-                    && builtin_words.is_empty()
+                    && builtin_words.0.is_empty()
                     && !previous_was_scope;
                 if language != HostLanguage::Cpp
                     || previous_was_scope
@@ -879,32 +864,18 @@ fn validate_c_decl_specifiers(nodes: &[TypeSyntax], language: HostLanguage) -> b
                     return false;
                 }
                 if leading_global_scope {
-                    let Some(TypeSyntax::Token(TokenKind::Identifier(identifier))) =
-                        nodes.get(index + 1)
+                    let Some(TypeSyntax::Token(TokenKind::Word(word))) = nodes.get(index + 1)
                     else {
                         return false;
                     };
-                    let word = identifier.as_str();
                     // A leading `::` must introduce a qualified type name, not
                     // turn a keyword-based decl-specifier into a name.
-                    if is_c_builtin_type_word(word)
-                        || is_c_family_declarator_qualifier(word)
-                        || matches!(
-                            word,
-                            "struct"
-                                | "union"
-                                | "enum"
-                                | "class"
-                                | "typename"
-                                | "decltype"
-                                | "typeof"
-                                | "typeof_unqual"
-                                | "__typeof"
-                                | "__typeof__"
-                                | "_Atomic"
-                                | "_BitInt"
-                        )
-                    {
+                    if word.keyword().is_some_and(|word| {
+                        is_builtin_type_word(word)
+                            || is_declarator_qualifier(word)
+                            || is_elaborated_type(word)
+                            || is_type_specifier_call(word)
+                    }) {
                         return false;
                     }
                 }
@@ -924,108 +895,112 @@ fn validate_c_decl_specifiers(nodes: &[TypeSyntax], language: HostLanguage) -> b
         return false;
     }
     if saw_bit_int {
-        return validate_c_bit_int_sign(&builtin_words);
+        return builtin_words.is_bit_int_sign();
     }
-    if !builtin_words.is_empty() {
-        return validate_c_builtin_combination(&builtin_words);
+    if !builtin_words.0.is_empty() {
+        return builtin_words.form_a_type();
     }
     saw_named_type || saw_elaborated
 }
 
-fn is_c_builtin_type_word(word: &str) -> bool {
+fn is_builtin_type_word(word: Keyword) -> bool {
+    is_scalar_base(word)
+        || matches!(
+            word,
+            Keyword::Short
+                | Keyword::Long
+                | Keyword::Signed
+                | Keyword::Unsigned
+                | Keyword::CComplex
+                | Keyword::CImaginary
+        )
+}
+
+fn is_scalar_base(word: Keyword) -> bool {
     matches!(
         word,
-        "void"
-            | "bool"
-            | "_Bool"
-            | "char"
-            | "wchar_t"
-            | "char8_t"
-            | "char16_t"
-            | "char32_t"
-            | "short"
-            | "int"
-            | "long"
-            | "signed"
-            | "unsigned"
-            | "float"
-            | "double"
-            | "_Complex"
-            | "_Imaginary"
-            | "_Decimal32"
-            | "_Decimal64"
-            | "_Decimal128"
+        Keyword::Void
+            | Keyword::Bool
+            | Keyword::CBool
+            | Keyword::Char
+            | Keyword::WcharT
+            | Keyword::Char8T
+            | Keyword::Char16T
+            | Keyword::Char32T
+            | Keyword::Int
+            | Keyword::Float
+            | Keyword::Double
+            | Keyword::CDecimal32
+            | Keyword::CDecimal64
+            | Keyword::CDecimal128
     )
 }
 
-fn validate_c_bit_int_sign(words: &std::collections::HashMap<&str, usize>) -> bool {
-    words.is_empty()
-        || (words.len() == 1
-            && ["signed", "unsigned"]
-                .iter()
-                .any(|sign| words.get(sign).is_some_and(|count| *count == 1)))
+/// Words that name a type together with the operand in parentheses after them.
+fn is_type_specifier_call(word: Keyword) -> bool {
+    matches!(
+        word,
+        Keyword::Decltype
+            | Keyword::Typeof
+            | Keyword::TypeofUnqual
+            | Keyword::GnuTypeof
+            | Keyword::GnuTypeofUnderscored
+            | Keyword::CAtomic
+            | Keyword::CBitInt
+    )
 }
 
-fn validate_c_builtin_combination(words: &std::collections::HashMap<&str, usize>) -> bool {
-    if words
-        .iter()
-        .any(|(word, count)| *count > if *word == "long" { 2 } else { 1 })
-    {
-        return false;
-    }
-    if words.contains_key("signed") && words.contains_key("unsigned") {
-        return false;
-    }
-    if words.contains_key("short") && words.contains_key("long") {
-        return false;
+fn is_elaborated_type(word: Keyword) -> bool {
+    matches!(
+        word,
+        Keyword::Struct | Keyword::Union | Keyword::Enum | Keyword::Class | Keyword::Typename
+    )
+}
+
+/// The words of a built-in type such as `unsigned long int`, in any order.
+struct BuiltinWords(Vec<Keyword>);
+
+impl BuiltinWords {
+    fn count(&self, word: Keyword) -> usize {
+        self.0.iter().filter(|other| **other == word).count()
     }
 
-    let scalar_bases = [
-        "void",
-        "bool",
-        "_Bool",
-        "char",
-        "wchar_t",
-        "char8_t",
-        "char16_t",
-        "char32_t",
-        "int",
-        "float",
-        "double",
-        "_Decimal32",
-        "_Decimal64",
-        "_Decimal128",
-    ];
-    let base_count = scalar_bases
-        .iter()
-        .filter(|word| words.contains_key(**word))
-        .count();
-    if base_count > 1 {
-        return false;
+    fn has(&self, word: Keyword) -> bool {
+        self.0.contains(&word)
     }
-    if words.contains_key("void") && words.len() != 1 {
-        return false;
+
+    fn is_bit_int_sign(&self) -> bool {
+        matches!(
+            self.0.as_slice(),
+            [] | [Keyword::Signed | Keyword::Unsigned]
+        )
     }
-    if words.contains_key("float")
-        && (words.contains_key("short")
-            || words.contains_key("long")
-            || words.contains_key("signed")
-            || words.contains_key("unsigned"))
-    {
-        return false;
+
+    fn form_a_type(&self) -> bool {
+        let repeated = self
+            .0
+            .iter()
+            .any(|word| self.count(*word) > if *word == Keyword::Long { 2 } else { 1 });
+        let short = self.has(Keyword::Short);
+        let long = self.has(Keyword::Long);
+        let signed = self.has(Keyword::Signed);
+        let unsigned = self.has(Keyword::Unsigned);
+        let Some(base) = self.0.iter().copied().find(|word| is_scalar_base(*word)) else {
+            return !repeated && !(signed && unsigned) && !(short && long);
+        };
+        let bases = self.0.iter().filter(|word| is_scalar_base(**word)).count();
+        !repeated
+            && !(signed && unsigned)
+            && !(short && long)
+            && bases == 1
+            && match base {
+                Keyword::Void => self.0.len() == 1,
+                Keyword::Float => !(short || long || signed || unsigned),
+                Keyword::Double => !(short || signed || unsigned) && self.count(Keyword::Long) <= 1,
+                Keyword::Char => !(short || long),
+                _ => true,
+            }
     }
-    if words.contains_key("double")
-        && (words.contains_key("short")
-            || words.contains_key("signed")
-            || words.contains_key("unsigned")
-            || words.get("long").copied().unwrap_or_default() > 1)
-    {
-        return false;
-    }
-    if words.contains_key("char") && (words.contains_key("short") || words.contains_key("long")) {
-        return false;
-    }
-    true
 }
 
 fn validate_cpp_template_argument(nodes: &[TypeSyntax]) -> bool {
@@ -1084,7 +1059,7 @@ fn validate_abstract_declarator(nodes: &[TypeSyntax], language: HostLanguage) ->
                 saw_reference = true;
                 saw_operator = true;
             }
-            TypeSyntax::Token(TokenKind::Identifier(identifier)) => {
+            TypeSyntax::Token(TokenKind::Word(word)) => {
                 let next_is_scope = matches!(
                     nodes.get(index + 1),
                     Some(TypeSyntax::Token(TokenKind::Scope))
@@ -1097,7 +1072,7 @@ fn validate_abstract_declarator(nodes: &[TypeSyntax], language: HostLanguage) ->
                         .and_then(|previous| nodes.get(previous)),
                     Some(TypeSyntax::Token(TokenKind::Scope))
                 );
-                if !is_c_family_declarator_qualifier(identifier.as_str())
+                if !word.keyword().is_some_and(is_declarator_qualifier)
                     && !next_is_scope
                     && !next_is_template
                     && !previous_is_scope
@@ -1116,7 +1091,7 @@ fn validate_abstract_declarator(nodes: &[TypeSyntax], language: HostLanguage) ->
                         index
                             .checked_sub(1)
                             .and_then(|previous| nodes.get(previous)),
-                        Some(TypeSyntax::Token(TokenKind::Identifier(_)))
+                        Some(TypeSyntax::Token(TokenKind::Word(_)))
                     )
                     || !arguments
                         .iter()
@@ -1158,7 +1133,7 @@ fn validate_fortran_type(nodes: &[TypeSyntax]) -> bool {
     let mut index = 0usize;
     while index < nodes.len() {
         match &nodes[index] {
-            TypeSyntax::Token(TokenKind::Identifier(_)) => saw_word = true,
+            TypeSyntax::Token(TokenKind::Word(_)) => saw_word = true,
             TypeSyntax::Parenthesized(inner) if saw_word && !saw_selector => {
                 if !validate_fortran_selector_list(inner) {
                     return false;
@@ -1183,24 +1158,20 @@ fn validate_fortran_type(nodes: &[TypeSyntax]) -> bool {
 }
 
 fn validate_fortran_type_head(nodes: &[TypeSyntax]) -> bool {
-    let Some(TypeSyntax::Token(TokenKind::Identifier(first))) = nodes.first() else {
+    let (Some(TypeSyntax::Token(TokenKind::Word(first))), second) = (nodes.first(), nodes.get(1))
+    else {
         return false;
     };
-    let first = first.as_str().to_ascii_lowercase();
-    let second = nodes
-        .get(1)
-        .and_then(node_identifier)
-        .map(str::to_ascii_lowercase);
-    if matches!(first.as_str(), "type" | "class") {
-        return matches!(nodes.get(1), Some(TypeSyntax::Parenthesized(_)));
+    match first.keyword() {
+        Some(Keyword::Type | Keyword::Class) => {
+            matches!(second, Some(TypeSyntax::Parenthesized(_)))
+        }
+        Some(Keyword::Double) => matches!(
+            second.and_then(node_keyword),
+            Some(Keyword::Precision | Keyword::Complex)
+        ),
+        _ => !matches!(second, Some(TypeSyntax::Token(TokenKind::Word(_)))),
     }
-    if first == "double" {
-        return matches!(second.as_deref(), Some("precision" | "complex"));
-    }
-    if second.is_some() {
-        return false;
-    }
-    true
 }
 
 fn validate_fortran_selector_list(nodes: &[TypeSyntax]) -> bool {
@@ -1210,7 +1181,7 @@ fn validate_fortran_selector_list(nodes: &[TypeSyntax]) -> bool {
     split_on_commas(nodes).is_some_and(|selectors| {
         selectors.into_iter().all(|selector| {
             if let [
-                TypeSyntax::Token(TokenKind::Identifier(_)),
+                TypeSyntax::Token(TokenKind::Word(_)),
                 TypeSyntax::Token(TokenKind::Equal),
                 rest @ ..,
             ] = selector
@@ -1239,7 +1210,7 @@ fn validate_expression(nodes: &[TypeSyntax], language: HostLanguage) -> bool {
 
     for node in nodes {
         match node {
-            TypeSyntax::Token(TokenKind::Identifier(_)) => {
+            TypeSyntax::Token(TokenKind::Word(_)) => {
                 if !expects_operand {
                     return false;
                 }
@@ -1432,11 +1403,11 @@ fn scope_has_valid_neighbors(nodes: &[TypeSyntax], index: usize) -> bool {
     let left_is_valid = index == 0
         || matches!(
             nodes.get(index - 1),
-            Some(TypeSyntax::Token(TokenKind::Identifier(_)) | TypeSyntax::TemplateArguments(_))
+            Some(TypeSyntax::Token(TokenKind::Word(_)) | TypeSyntax::TemplateArguments(_))
         );
     let right_is_valid = matches!(
         nodes.get(index + 1),
-        Some(TypeSyntax::Token(TokenKind::Identifier(_)))
+        Some(TypeSyntax::Token(TokenKind::Word(_)))
     ) || matches!(
         nodes.get(index + 1),
         Some(TypeSyntax::Token(TokenKind::Star))
@@ -1444,24 +1415,24 @@ fn scope_has_valid_neighbors(nodes: &[TypeSyntax], index: usize) -> bool {
     left_is_valid && right_is_valid
 }
 
-fn node_identifier(node: &TypeSyntax) -> Option<&str> {
-    let TypeSyntax::Token(TokenKind::Identifier(identifier)) = node else {
-        return None;
-    };
-    Some(identifier.as_str())
+fn node_keyword(node: &TypeSyntax) -> Option<Keyword> {
+    match node {
+        TypeSyntax::Token(token) => token.keyword(),
+        _ => None,
+    }
 }
 
-fn is_c_family_declarator_qualifier(name: &str) -> bool {
+fn is_declarator_qualifier(word: Keyword) -> bool {
     matches!(
-        name,
-        "const"
-            | "volatile"
-            | "restrict"
-            | "_Atomic"
-            | "noexcept"
-            | "transaction_safe"
-            | "__restrict"
-            | "__restrict__"
+        word,
+        Keyword::Const
+            | Keyword::Volatile
+            | Keyword::Restrict
+            | Keyword::CAtomic
+            | Keyword::Noexcept
+            | Keyword::TransactionSafe
+            | Keyword::GnuRestrict
+            | Keyword::GnuRestrictUnderscored
     )
 }
 
@@ -1489,21 +1460,21 @@ fn validate_profile_features(
 ) -> Result<(), TypeNameError> {
     match profile {
         HostLanguageProfile::C(standard) => {
-            if standard < CStandard::C99 && has_adjacent_identifiers(tokens, "long", "long") {
+            if standard < CStandard::C99 && has_long_long(tokens) {
                 return Err(TypeNameError::NotAvailableInProfile("long long type"));
             }
-            if standard < CStandard::C11 && has_identifier_call(tokens, "_Atomic") {
+            if standard < CStandard::C11 && has_call(tokens, Keyword::CAtomic) {
                 return Err(TypeNameError::NotAvailableInProfile(
                     "_Atomic type specifier",
                 ));
             }
             if standard < CStandard::C23 {
-                for (name, feature) in [
-                    ("_BitInt", "_BitInt type specifier"),
-                    ("typeof", "typeof type specifier"),
-                    ("typeof_unqual", "typeof_unqual type specifier"),
+                for (word, feature) in [
+                    (Keyword::CBitInt, "_BitInt type specifier"),
+                    (Keyword::Typeof, "typeof type specifier"),
+                    (Keyword::TypeofUnqual, "typeof_unqual type specifier"),
                 ] {
-                    if has_identifier_call(tokens, name) {
+                    if has_call(tokens, word) {
                         return Err(TypeNameError::NotAvailableInProfile(feature));
                     }
                 }
@@ -1511,10 +1482,10 @@ fn validate_profile_features(
         }
         HostLanguageProfile::Cpp(standard) => {
             if standard < CppStandard::Cpp11 {
-                if has_adjacent_identifiers(tokens, "long", "long") {
+                if has_long_long(tokens) {
                     return Err(TypeNameError::NotAvailableInProfile("long long type"));
                 }
-                if has_identifier_call(tokens, "decltype") {
+                if has_call(tokens, Keyword::Decltype) {
                     return Err(TypeNameError::NotAvailableInProfile(
                         "decltype type specifier",
                     ));
@@ -1536,17 +1507,17 @@ fn validate_profile_features(
                         "Fortran kind or length selector",
                     ));
                 }
-                if has_identifier_call(tokens, "type") {
+                if has_call(tokens, Keyword::Type) {
                     return Err(TypeNameError::NotAvailableInProfile("Fortran derived type"));
                 }
             }
-            if standard < FortranStandard::Fortran2003 && has_identifier_call(tokens, "class") {
+            if standard < FortranStandard::Fortran2003 && has_call(tokens, Keyword::Class) {
                 return Err(TypeNameError::NotAvailableInProfile(
                     "Fortran polymorphic class type",
                 ));
             }
             if standard < FortranStandard::Fortran2018
-                && (has_identifier_followed_by_star(tokens, "type") || has_assumed_rank(tokens))
+                && (has_assumed_type(tokens) || has_assumed_rank(tokens))
             {
                 return Err(TypeNameError::NotAvailableInProfile(
                     "Fortran assumed type or assumed rank",
@@ -1557,25 +1528,22 @@ fn validate_profile_features(
     Ok(())
 }
 
-fn identifier_is(token: &TokenKind, expected: &str) -> bool {
-    matches!(token, TokenKind::Identifier(identifier) if identifier.as_str().eq_ignore_ascii_case(expected))
+fn has_long_long(tokens: &[TokenKind]) -> bool {
+    tokens.windows(2).any(|pair| {
+        pair.iter()
+            .all(|token| token.keyword() == Some(Keyword::Long))
+    })
 }
 
-fn has_adjacent_identifiers(tokens: &[TokenKind], first: &str, second: &str) -> bool {
+fn has_call(tokens: &[TokenKind], word: Keyword) -> bool {
     tokens
         .windows(2)
-        .any(|pair| identifier_is(&pair[0], first) && identifier_is(&pair[1], second))
+        .any(|pair| pair[0].keyword() == Some(word) && matches!(pair[1], TokenKind::LeftParen))
 }
 
-fn has_identifier_call(tokens: &[TokenKind], name: &str) -> bool {
-    tokens
-        .windows(2)
-        .any(|pair| identifier_is(&pair[0], name) && matches!(pair[1], TokenKind::LeftParen))
-}
-
-fn has_identifier_followed_by_star(tokens: &[TokenKind], name: &str) -> bool {
+fn has_assumed_type(tokens: &[TokenKind]) -> bool {
     tokens.windows(3).any(|triple| {
-        identifier_is(&triple[0], name)
+        triple[0].keyword() == Some(Keyword::Type)
             && matches!(triple[1], TokenKind::LeftParen)
             && matches!(triple[2], TokenKind::Star)
     })
@@ -1613,8 +1581,7 @@ fn write_token(
     language: HostLanguage,
 ) -> fmt::Result {
     match token {
-        TokenKind::Identifier(identifier) => write!(formatter, "{identifier}"),
-        TokenKind::ReservedKeyword(identifier) => write!(formatter, "{identifier}"),
+        TokenKind::Word(word) => write!(formatter, "{}", word.identifier()),
         TokenKind::Integer(literal) => {
             write_literal(formatter, Literal::Integer(literal.clone()), language)
         }

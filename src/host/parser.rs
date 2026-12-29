@@ -1,10 +1,11 @@
 use crate::host::ast::{
     ArraySection, AssignmentOp, BinaryOp, CppTemplateArgument, Expr, ExprKind, FortranArgument,
-    HostLanguage, Literal, MemberAccess, PostfixOp, QualifiedName, SectionSemantics, SizeofOperand,
-    Subscript, UnaryOp,
+    HostLanguage, Identifier, Literal, MemberAccess, PostfixOp, QualifiedName, SectionSemantics,
+    SizeofOperand, Subscript, UnaryOp,
 };
 use crate::host::lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind};
 use crate::host::type_name::TypeName;
+use crate::keyword::Keyword;
 use crate::source::{SourceError, Span};
 use crate::version::{FortranStandard, HostLanguageProfile};
 use std::fmt;
@@ -100,12 +101,13 @@ pub(crate) fn parse_extension_expression_with_profile(
     source: &str,
     profile: HostLanguageProfile,
 ) -> Result<Expr, ParseError> {
-    Parser::with_tokens(
-        source,
-        profile,
-        Lexer::for_extension_expression_with_profile(source, profile).tokenize()?,
-    )
-    .parse()
+    let mut tokens = Lexer::with_profile(source, profile).tokenize()?;
+    for token in &mut tokens {
+        if let TokenKind::Word(word) = &token.kind {
+            token.kind = TokenKind::Word(word.clone().into_unreserved());
+        }
+    }
+    Parser::with_tokens(source, profile, tokens).parse()
 }
 
 /// Strict Pratt parser over typed tokens.
@@ -130,7 +132,7 @@ impl<'a> Parser<'a> {
     }
 
     pub fn with_profile(source: &'a str, profile: HostLanguageProfile) -> Result<Self, ParseError> {
-        let tokens = Lexer::for_expression_with_profile(source, profile).tokenize()?;
+        let tokens = Lexer::with_profile(source, profile).tokenize()?;
         Ok(Self::with_tokens(source, profile, tokens))
     }
 
@@ -282,15 +284,16 @@ impl<'a> Parser<'a> {
 
     fn parse_prefix(&mut self) -> Result<Expr, ParseError> {
         let token = self.current().clone();
-        if let TokenKind::ReservedKeyword(keyword) = &token.kind {
-            if self.language == HostLanguage::Cpp && keyword.as_str() == "this" {
-                self.advance();
-                return Ok(Expr::new(token.span, ExprKind::This));
-            }
-            if matches!(self.language, HostLanguage::C | HostLanguage::Cpp)
-                && keyword.as_str() == "sizeof"
-            {
-                return self.parse_sizeof(token);
+        if let TokenKind::Word(word) = &token.kind
+            && word.is_reserved()
+        {
+            match word.keyword() {
+                Some(Keyword::This) => {
+                    self.advance();
+                    return Ok(Expr::new(token.span, ExprKind::This));
+                }
+                Some(Keyword::Sizeof) => return self.parse_sizeof(token),
+                _ => {}
             }
         }
         if self.language == HostLanguage::Fortran
@@ -397,7 +400,8 @@ impl<'a> Parser<'a> {
                     ExprKind::Literal(Literal::String(value)),
                 ))
             }
-            TokenKind::Identifier(_) | TokenKind::Scope => self.parse_name(),
+            TokenKind::Word(word) if !word.is_reserved() => self.parse_name(),
+            TokenKind::Scope => self.parse_name(),
             TokenKind::LeftParen => {
                 self.advance();
                 let inner = self.parse_binding_power(0)?;
@@ -517,19 +521,7 @@ impl<'a> Parser<'a> {
 
         let mut segments = Vec::new();
         loop {
-            let token = self.consume_expected(
-                |kind| matches!(kind, TokenKind::Identifier(_)),
-                "identifier",
-            )?;
-            let token_span = token.span;
-            let TokenKind::Identifier(identifier) = token.kind else {
-                return Err(ParseError {
-                    span: token_span,
-                    kind: ParseErrorKind::InternalInvariant(
-                        "identifier expectation returned a different token",
-                    ),
-                });
-            };
+            let (identifier, token_span) = self.consume_name("identifier")?;
             segments.push(identifier);
             if !matches!(self.current().kind, TokenKind::Scope) {
                 let span = self.join(start, token_span)?;
@@ -682,8 +674,7 @@ impl<'a> Parser<'a> {
             && close_span.end_byte() < self.current().span.start_byte();
         let primary_or_prefix_only = matches!(
             self.current().kind,
-            TokenKind::Identifier(_)
-                | TokenKind::ReservedKeyword(_)
+            TokenKind::Word(_)
                 | TokenKind::Integer(_)
                 | TokenKind::Real(_)
                 | TokenKind::Character(_)
@@ -947,19 +938,7 @@ impl<'a> Parser<'a> {
                     MemberAccess::Arrow
                 };
                 self.advance();
-                let member_token = self.consume_expected(
-                    |kind| matches!(kind, TokenKind::Identifier(_)),
-                    "member identifier",
-                )?;
-                let member_span = member_token.span;
-                let TokenKind::Identifier(member) = member_token.kind else {
-                    return Err(ParseError {
-                        span: member_span,
-                        kind: ParseErrorKind::InternalInvariant(
-                            "member expectation returned a different token",
-                        ),
-                    });
-                };
+                let (member, member_span) = self.consume_name("member identifier")?;
                 let span = self.join(expression.span, member_span)?;
                 Ok(Expr::new(
                     span,
@@ -972,19 +951,7 @@ impl<'a> Parser<'a> {
             }
             (TokenKind::Scope, HostLanguage::Cpp) => {
                 self.advance();
-                let member_token = self.consume_expected(
-                    |kind| matches!(kind, TokenKind::Identifier(_)),
-                    "qualified identifier",
-                )?;
-                let member_span = member_token.span;
-                let TokenKind::Identifier(member) = member_token.kind else {
-                    return Err(ParseError {
-                        span: member_span,
-                        kind: ParseErrorKind::InternalInvariant(
-                            "qualified identifier expectation returned a different token",
-                        ),
-                    });
-                };
+                let (member, member_span) = self.consume_name("qualified identifier")?;
                 let span = self.join(expression.span, member_span)?;
                 Ok(Expr::new(
                     span,
@@ -997,19 +964,7 @@ impl<'a> Parser<'a> {
             }
             (TokenKind::Percent, HostLanguage::Fortran) => {
                 self.advance();
-                let member_token = self.consume_expected(
-                    |kind| matches!(kind, TokenKind::Identifier(_)),
-                    "component identifier",
-                )?;
-                let member_span = member_token.span;
-                let TokenKind::Identifier(member) = member_token.kind else {
-                    return Err(ParseError {
-                        span: member_span,
-                        kind: ParseErrorKind::InternalInvariant(
-                            "component expectation returned a different token",
-                        ),
-                    });
-                };
+                let (member, member_span) = self.consume_name("component identifier")?;
                 let span = self.join(expression.span, member_span)?;
                 Ok(Expr::new(
                     span,
@@ -1134,6 +1089,19 @@ impl<'a> Parser<'a> {
         Ok(Subscript::Index(index))
     }
 
+    fn consume_name(&mut self, expected: &'static str) -> Result<(Identifier, Span), ParseError> {
+        let token = self.consume_expected(|kind| kind.name().is_some(), expected)?;
+        match token.kind.name() {
+            Some(name) => Ok((name.clone(), token.span)),
+            None => Err(ParseError {
+                span: token.span,
+                kind: ParseErrorKind::InternalInvariant(
+                    "a name expectation returned a different token",
+                ),
+            }),
+        }
+    }
+
     fn parse_fortran_arguments(&mut self) -> Result<Vec<FortranArgument>, ParseError> {
         self.consume_expected(|kind| matches!(kind, TokenKind::LeftParen), "`(`")?;
         let mut arguments = Vec::new();
@@ -1145,7 +1113,7 @@ impl<'a> Parser<'a> {
         loop {
             let argument = if matches!(self.current().kind, TokenKind::Colon) {
                 FortranArgument::Section(self.parse_fortran_section(None)?)
-            } else if let TokenKind::Identifier(name) = &self.current().kind {
+            } else if let Some(name) = self.current().kind.name() {
                 if self
                     .tokens
                     .get(self.cursor + 1)
