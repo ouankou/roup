@@ -1,0 +1,1778 @@
+#pragma acc parallel copyin(always, readonly: a, b[0:n])
+  directive 12 1:13-1:21
+    clause 7 1:22-1:28
+      kind: 2
+      modifiers: 1 5
+      items:
+        node 18.1
+          name: "a"
+        node 18.2
+          variable:
+            node 92.1 1:1-1:7
+              source_spelling: "b[0:n]"
+              compact_spelling: "b[0:n]"
+              expression:
+                node 80.19 1:1-1:7
+                  source_spelling: "b[0:n]"
+                  host_profile: 23
+                  host_language: 1
+                  base:
+                    node 80.2 1:1-1:2
+                      source_spelling: "b"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "b"
+                  subscript:
+                    node 84.2
+                      section:
+                        node 85.1
+                          semantics: 1
+                          lower_bound:
+                            node 80.1 1:3-1:4
+                              source_spelling: "0"
+                              host_profile: 23
+                              host_language: 1
+                              literal:
+                                node 81.3
+                                  base: 10
+                                  low: 0
+                                  high: 0
+                                  suffix:
+                                    node 90.1
+                          upper_or_length:
+                            node 80.2 1:5-1:6
+                              source_spelling: "n"
+                              host_profile: 23
+                              host_language: 1
+                              global: false
+                              segments: "n"
+                  compact_spelling: "b[0:n]"
+#pragma acc parallel default(none)
+  directive 12 1:13-1:21
+    clause 10 1:22-1:29
+      kind: 1
+#pragma acc enter data create(zero: temp) attach(ptr)
+  directive 5 1:13-1:23
+    clause 9 1:24-1:30
+      kind: 1
+      modifiers: 6
+      items:
+        node 18.1
+          name: "temp"
+    clause 1 1:43-1:49
+      kind: 1
+      items:
+        node 18.1
+          name: "ptr"
+#pragma acc parallel loop collapse(force: 2) gang(4, dim: 2, static: *) worker(num: 8) vector(length: 32) tile(4, *)
+  directive 13 1:13-1:26
+    clause 5 1:27-1:35
+      force: true
+      count:
+        node 80.1 1:1-1:2
+          source_spelling: "2"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 2
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "2"
+    clause 21 1:46-1:50
+      arguments:
+        node 14.1
+          value:
+            node 13.2
+              value:
+                node 80.1 1:1-1:2
+                  source_spelling: "4"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 4
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "4"
+        node 14.3
+          value:
+            node 13.2
+              value:
+                node 80.1 1:1-1:2
+                  source_spelling: "2"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 2
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "2"
+        node 14.4
+          value:
+            node 13.1
+    clause 43 1:73-1:79
+      modifier: 1
+      value:
+        node 80.1 1:1-1:2
+          source_spelling: "8"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 8
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "8"
+    clause 40 1:88-1:94
+      modifier: 1
+      value:
+        node 80.1 1:1-1:3
+          source_spelling: "32"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 32
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "32"
+    clause 37 1:107-1:111
+      sizes:
+        node 13.2
+          value:
+            node 80.1 1:1-1:2
+              source_spelling: "4"
+              host_profile: 23
+              host_language: 1
+              literal:
+                node 81.3
+                  base: 10
+                  low: 4
+                  high: 0
+                  suffix:
+                    node 90.1
+              compact_spelling: "4"
+        node 13.1
+#pragma acc parallel loop reduction(+: total) device_type(host, gpu)
+  directive 13 1:13-1:26
+    clause 33 1:27-1:36
+      operator:
+        node 31.1
+      items:
+        node 18.1
+          name: "total"
+    clause 17 1:47-1:58
+      device_types:
+        node 30.1
+        node 30.5
+          name: "gpu"
+#pragma acc loop gang(static: *)
+  directive 11 1:13-1:17
+    clause 21 1:18-1:22
+      arguments:
+        node 14.4
+          value:
+            node 13.1
+#pragma acc wait(devnum: device: queues: first, second)
+  directive 20 1:13-1:17
+    parameter 2
+      device_num:
+        node 80.2 1:1-1:7
+          source_spelling: "device"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "device"
+          compact_spelling: "device"
+      queues:
+        node 80.2 1:1-1:6
+          source_spelling: "first"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "first"
+          compact_spelling: "first"
+        node 80.2 1:1-1:7
+          source_spelling: "second"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "second"
+          compact_spelling: "second"
+      queues_keyword: true
+#pragma acc cache(readonly: values[index], tile[0:n])
+  directive 1 1:13-1:18
+    parameter 1
+      readonly: true
+      items:
+        node 15.1
+          variable:
+            node 92.1 1:1-1:14
+              source_spelling: "values[index]"
+              compact_spelling: "values[index]"
+              expression:
+                node 80.19 1:1-1:14
+                  source_spelling: "values[index]"
+                  host_profile: 23
+                  host_language: 1
+                  base:
+                    node 80.2 1:1-1:7
+                      source_spelling: "values"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "values"
+                  subscript:
+                    node 84.1
+                      index:
+                        node 80.2 1:8-1:13
+                          source_spelling: "index"
+                          host_profile: 23
+                          host_language: 1
+                          global: false
+                          segments: "index"
+                  compact_spelling: "values[index]"
+        node 15.2
+          variable:
+            node 92.1 1:1-1:10
+              source_spelling: "tile[0:n]"
+              compact_spelling: "tile[0:n]"
+              expression:
+                node 80.19 1:1-1:10
+                  source_spelling: "tile[0:n]"
+                  host_profile: 23
+                  host_language: 1
+                  base:
+                    node 80.2 1:1-1:5
+                      source_spelling: "tile"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "tile"
+                  subscript:
+                    node 84.2
+                      section:
+                        node 85.1
+                          semantics: 1
+                          lower_bound:
+                            node 80.1 1:6-1:7
+                              source_spelling: "0"
+                              host_profile: 23
+                              host_language: 1
+                              literal:
+                                node 81.3
+                                  base: 10
+                                  low: 0
+                                  high: 0
+                                  suffix:
+                                    node 90.1
+                          upper_or_length:
+                            node 80.2 1:8-1:9
+                              source_spelling: "n"
+                              host_profile: 23
+                              host_language: 1
+                              global: false
+                              segments: "n"
+                  compact_spelling: "tile[0:n]"
+#pragma acc routine(worker_fn)
+  directive 14 1:13-1:20
+    parameter 3
+      function: "worker_fn"
+#pragma acc routine
+  directive 14 1:13-1:20
+#pragma acc routine bind(device_entry)
+  directive 14 1:13-1:20
+    clause 3 1:21-1:25
+      target:
+        node 17.1
+          value: "device_entry"
+#pragma acc routine bind("device_entry")
+  directive 14 1:13-1:20
+    clause 3 1:21-1:25
+      target:
+        node 17.2
+          value: "device_entry"
+          encoding: 1
+          quote_style: 2
+#pragma acc routine bind("device\nentry")
+  directive 14 1:13-1:20
+    clause 3 1:21-1:25
+      target:
+        node 17.2
+          value: "device
+entry"
+          encoding: 1
+          quote_style: 2
+#pragma acc parallel pcopy(a)
+  directive 12 1:13-1:21
+    clause 6 1:22-1:27
+      source_alias: 1
+      kind: 1
+      modifiers:
+      items:
+        node 18.1
+          name: "a"
+#pragma acc update host(a)
+  directive 19 1:13-1:19
+    clause 35 1:20-1:24
+      source_alias: 9
+      items:
+        node 18.1
+          name: "a"
+#pragma acc update self(a)
+  directive 19 1:13-1:19
+    clause 35 1:20-1:24
+      items:
+        node 18.1
+          name: "a"
+#pragma acc parallel copyin(a) copyin(b)
+  directive 12 1:13-1:21
+    clause 7 1:22-1:28
+      kind: 2
+      modifiers:
+      items:
+        node 18.1
+          name: "a"
+    clause 7 1:32-1:38
+      kind: 2
+      modifiers:
+      items:
+        node 18.1
+          name: "b"
+#pragma acc parallel copy()
+  error 3002: clause conversion failed: OpenACC data clause requires a non-empty variable list
+#pragma acc parallel typo_clause(value)
+  error 2001: parse failed: Failure(Error { input: "(value)", code: Fail })
+#pragma acc parallel bind()
+  error 3002: clause conversion failed: OpenACC bind parentheses require a name or string literal
+#pragma acc cache(scalar)
+  directive 1 1:13-1:18
+    parameter 1
+      readonly: false
+      items:
+        node 15.3
+          variable: "scalar"
+#pragma acc cache(values[0:n:2])
+  error 3002: clause conversion failed: OpenACC cache item must not contain a stride or keyword subscript
+#pragma acc routine()
+  error 2001: parse failed: OpenACC routine parentheses require a routine name
+#pragma acc loop worker(first, second)
+  error 3002: clause conversion failed: OpenACC worker clause requires exactly one expression
+#pragma acc loop vector(length: first, second)
+  error 3002: clause conversion failed: OpenACC vector length modifier requires exactly one expression
+#pragma acc loop device_type(gpu, host)
+  directive 11 1:13-1:17
+    clause 17 1:18-1:29
+      device_types:
+        node 30.5
+          name: "gpu"
+        node 30.1
+#pragma acc loop device_type(host, host)
+  error 3002: clause conversion failed: OpenACC device_type list must not contain duplicates
+#pragma acc routine gang(4)
+  directive 14 1:13-1:20
+    clause 21 1:21-1:25
+      arguments:
+        node 14.1
+          value:
+            node 13.2
+              value:
+                node 80.1 1:1-1:2
+                  source_spelling: "4"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 4
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "4"
+#pragma acc routine gang(num: 4)
+  directive 14 1:13-1:20
+    clause 21 1:21-1:25
+      arguments:
+        node 14.2
+          value:
+            node 13.2
+              value:
+                node 80.1 1:1-1:2
+                  source_spelling: "4"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 4
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "4"
+#pragma acc routine gang(static: 4)
+  directive 14 1:13-1:20
+    clause 21 1:21-1:25
+      arguments:
+        node 14.4
+          value:
+            node 13.2
+              value:
+                node 80.1 1:1-1:2
+                  source_spelling: "4"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 4
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "4"
+#pragma acc routine worker(4)
+  directive 14 1:13-1:20
+    clause 43 1:21-1:27
+      modifier: 2
+      value:
+        node 80.1 1:1-1:2
+          source_spelling: "4"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 4
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "4"
+#pragma acc routine vector(4)
+  directive 14 1:13-1:20
+    clause 40 1:21-1:27
+      modifier: 2
+      value:
+        node 80.1 1:1-1:2
+          source_spelling: "4"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 4
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "4"
+#pragma acc routine bind(a + b)
+  error 3002: clause conversion failed: OpenACC bind target must be one host-language name or string literal
+#pragma acc routine bind(u8"device_entry")
+  directive 14 1:13-1:20
+    clause 3 1:21-1:25
+      target:
+        node 17.2
+          value: "device_entry"
+          encoding: 2
+          quote_style: 2
+#pragma acc parallel if(ns::ready)
+  directive 12 1:13-1:21
+    clause 22 1:22-1:24
+      value:
+        node 80.2 1:1-1:10
+          source_spelling: "ns::ready"
+          host_profile: 23
+          host_language: 2
+          global: false
+          segments: "ns" "ready"
+          compact_spelling: "ns::ready"
+!$acc parallel
+  directive 12 1:7-1:15
+!$acc parallel if(flag)
+  directive 12 1:7-1:15
+    clause 22 1:16-1:18
+      value:
+        node 80.2 1:1-1:5
+          source_spelling: "flag"
+          host_profile: 2023
+          host_language: 3
+          global: false
+          segments: "flag"
+          compact_spelling: "flag"
+!$acc routine bind('device_entry')
+  directive 14 1:7-1:14
+    clause 3 1:15-1:19
+      target:
+        node 17.2
+          value: "device_entry"
+          encoding: 6
+          quote_style: 1
+!$acc declare copyin(/STATE/)
+  directive 3 1:7-1:14
+    clause 7 1:15-1:21
+      kind: 2
+      modifiers:
+      items:
+        node 18.3
+          name: "state"
+!$acc end PARALLEL LOOP
+  directive 4 1:7-1:10
+    parameter 4
+      kind:
+        node 16.8
+!$acc end WAIT
+  error 2001: parse failed: OpenACC end directive cannot pair with: WAIT
+#pragma omp declare variant(base:fast<int>) match(construct={parallel})
+  error 2001: parse failed: declare variant requires a host-language function name
+#pragma omp parallel private(value, array[0:length])
+  directive 115 1:13-1:21
+    clause 96 1:22-1:29
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "value"
+        node 18.2
+          variable:
+            node 92.1 1:1-1:16
+              source_spelling: "array[0:length]"
+              compact_spelling: "array[0:length]"
+              expression:
+                node 80.19 1:1-1:16
+                  source_spelling: "array[0:length]"
+                  host_profile: 23
+                  host_language: 1
+                  base:
+                    node 80.2 1:1-1:6
+                      source_spelling: "array"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "array"
+                  subscript:
+                    node 84.2
+                      section:
+                        node 85.1
+                          semantics: 1
+                          lower_bound:
+                            node 80.1 1:7-1:8
+                              source_spelling: "0"
+                              host_profile: 23
+                              host_language: 1
+                              literal:
+                                node 81.3
+                                  base: 10
+                                  low: 0
+                                  high: 0
+                                  suffix:
+                                    node 90.1
+                          upper_or_length:
+                            node 80.2 1:9-1:15
+                              source_spelling: "length"
+                              host_profile: 23
+                              host_language: 1
+                              global: false
+                              segments: "length"
+                  compact_spelling: "array[0:length]"
+#pragma omp ordered depend(sink: i - 1)
+  directive 114 1:13-1:20
+    clause 38 1:21-1:27
+      preceding_separator: 1
+      source_alias: 3
+      kind: 2
+      iteration:
+        node 56.3
+          vector:
+            node 57.1
+              variable: "i"
+              offset_kind: 2
+              offset:
+                node 80.1 1:5-1:6
+                  source_spelling: "1"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 1
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "1"
+#pragma omp ordered depend (sink : i - 1)
+  directive 114 1:13-1:20
+    clause 38 1:21-1:27
+      preceding_separator: 1
+      source_alias: 3
+      kind: 2
+      iteration:
+        node 56.3
+          vector:
+            node 57.1
+              variable: "i"
+              offset_kind: 2
+              offset:
+                node 80.1 1:5-1:6
+                  source_spelling: "1"
+                  host_profile: 23
+                  host_language: 1
+                  literal:
+                    node 81.3
+                      base: 10
+                      low: 1
+                      high: 0
+                      suffix:
+                        node 90.1
+                  compact_spelling: "1"
+#pragma omp parallel if(flag)
+  directive 115 1:13-1:21
+    clause 55 1:22-1:24
+      preceding_separator: 1
+      condition:
+        node 80.2 1:1-1:5
+          source_spelling: "flag"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "flag"
+          compact_spelling: "flag"
+#pragma omp simd linear(a: 1) linear(b: 1)
+  directive 137 1:13-1:17
+    clause 67 1:18-1:24
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "a"
+      step:
+        node 80.1 1:1-1:2
+          source_spelling: "1"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 1
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "1"
+      source_syntax: 1
+    clause 67 1:31-1:37
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "b"
+      step:
+        node 80.1 1:1-1:2
+          source_spelling: "1"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 1
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "1"
+      source_syntax: 1
+#pragma omp task depend(in: a) depend(in: b)
+  directive 170 1:13-1:17
+    clause 30 1:18-1:24
+      preceding_separator: 1
+      iterators:
+      dependence:
+        node 55.1
+          depend_type: 1
+          locators:
+            node 33.1
+              lvalue:
+                node 93.1 1:1-1:2
+                  source_spelling: "a"
+                  compact_spelling: "a"
+                  expression:
+                    node 80.2 1:1-1:2
+                      source_spelling: "a"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "a"
+                      compact_spelling: "a"
+    clause 30 1:32-1:38
+      preceding_separator: 1
+      iterators:
+      dependence:
+        node 55.1
+          depend_type: 1
+          locators:
+            node 33.1
+              lvalue:
+                node 93.1 1:1-1:2
+                  source_spelling: "b"
+                  compact_spelling: "b"
+                  expression:
+                    node 80.2 1:1-1:2
+                      source_spelling: "b"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "b"
+                      compact_spelling: "b"
+#pragma omp task threadset(task: omp_pool)
+  directive 170 1:13-1:17
+    clause 117 1:18-1:27
+      preceding_separator: 1
+      directive_name_modifier: 170
+      threadset_kind: 1
+#pragma omp atomic read memscope(atomic: cgroup)
+  directive 4 1:13-1:19
+    clause 98 1:20-1:24
+      preceding_separator: 1
+      operation: 1
+    clause 74 1:25-1:33
+      preceding_separator: 1
+      directive_name_modifier: 4
+      memscope_kind: 2
+#pragma omp fuse looprange(2, number_of_loops)
+  directive 96 1:13-1:17
+    clause 70 1:18-1:27
+      preceding_separator: 1
+      first:
+        node 80.1 1:1-1:2
+          source_spelling: "2"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 2
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "2"
+      count:
+        node 80.2 1:1-1:16
+          source_spelling: "number_of_loops"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "number_of_loops"
+          compact_spelling: "number_of_loops"
+#pragma omp taskgraph graph_reset
+  directive 173 1:13-1:22
+    clause 51 1:23-1:34
+      preceding_separator: 1
+#pragma omp target map(mapper(default), to: x)
+  directive 141 1:13-1:19
+    clause 71 1:20-1:23
+      preceding_separator: 1
+      map_type: 1
+      map_type_spelling: 1
+      modifiers:
+      mapper:
+        node 22.1
+      iterators:
+      locators:
+        node 33.1
+          lvalue:
+            node 93.1 1:1-1:2
+              source_spelling: "x"
+              compact_spelling: "x"
+              expression:
+                node 80.2 1:1-1:2
+                  source_spelling: "x"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "x"
+                  compact_spelling: "x"
+#pragma omp target map(mapper(custom), to: x)
+  directive 141 1:13-1:19
+    clause 71 1:20-1:23
+      preceding_separator: 1
+      map_type: 1
+      map_type_spelling: 1
+      modifiers:
+      mapper:
+        node 22.2
+          name: "custom"
+      iterators:
+      locators:
+        node 33.1
+          lvalue:
+            node 93.1 1:1-1:2
+              source_spelling: "x"
+              compact_spelling: "x"
+              expression:
+                node 80.2 1:1-1:2
+                  source_spelling: "x"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "x"
+                  compact_spelling: "x"
+#pragma omp metadirective when(user={condition(enabled)}: parallel private(parallel: x))
+  directive 110 1:13-1:26
+    clause 130 1:27-1:31
+      preceding_separator: 1
+      selector_entries:
+        node 60.4
+          condition:
+            node 80.2 1:1-1:8
+              source_spelling: "enabled"
+              host_profile: 23
+              host_language: 1
+              global: false
+              segments: "enabled"
+              compact_spelling: "enabled"
+      nested_directive:
+        node 6.115
+          clauses:
+            node 7.96
+              preceding_separator: 1
+              directive_name_modifier: 115
+              items:
+                node 18.1
+                  name: "x"
+#pragma omp metadirective when(device={isa(u8"gpu\001")}: nothing)
+  directive 110 1:13-1:26
+    clause 130 1:27-1:31
+      preceding_separator: 1
+      selector_entries:
+        node 60.1
+          traits:
+            node 61.1
+              name_list_trait:
+                node 63.2
+                  properties:
+                    node 68.2
+                      value: "gpu"
+                      encoding: 2
+                      quote_style: 2
+      nested_directive:
+        node 6.113
+          clauses:
+#pragma omp parallel private(value) allocate(select_allocator(device): value)
+  directive 115 1:13-1:21
+    clause 96 1:22-1:29
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "value"
+    clause 7 1:37-1:45
+      preceding_separator: 1
+      allocator_expression:
+        node 80.18 1:1-1:25
+          source_spelling: "select_allocator(device)"
+          host_profile: 23
+          host_language: 1
+          callee:
+            node 80.2 1:1-1:17
+              source_spelling: "select_allocator"
+              host_profile: 23
+              host_language: 1
+              global: false
+              segments: "select_allocator"
+          arguments:
+            node 80.2 1:18-1:24
+              source_spelling: "device"
+              host_profile: 23
+              host_language: 1
+              global: false
+              segments: "device"
+          compact_spelling: "select_allocator(device)"
+      items:
+        node 18.1
+          name: "value"
+      source_syntax: 2
+#pragma omp allocate(value) allocator(select_allocator(device))
+  directive 0 1:13-1:21
+    parameter 1
+      items:
+        node 19.1
+          name: "value"
+    clause 8 1:29-1:38
+      preceding_separator: 1
+      allocator_expression:
+        node 80.18 1:1-1:25
+          source_spelling: "select_allocator(device)"
+          host_profile: 23
+          host_language: 1
+          callee:
+            node 80.2 1:1-1:17
+              source_spelling: "select_allocator"
+              host_profile: 23
+              host_language: 1
+              global: false
+              segments: "select_allocator"
+          arguments:
+            node 80.2 1:18-1:24
+              source_spelling: "device"
+              host_profile: 23
+              host_language: 1
+              global: false
+              segments: "device"
+          compact_spelling: "select_allocator(device)"
+#pragma omp unknown_directive
+  error 2001: parse failed: Error(Error { input: "unknown_directive", code: Tag })
+#pragma omp parallel private(value
+  error 2001: parse failed: unexpected trailing tokens: "private(value"
+#pragma omp parallel private(value@)
+  error 3002: clause conversion failed: Invalid clause syntax: invalid expression at 1:6..1:7: unexpected character `@`
+#pragma omp parallel private(c/)
+  directive 115 1:13-1:21
+    clause 96 1:22-1:29
+      preceding_separator: 1
+      items:
+        node 18.5
+          name: "c"
+#pragma omp parallel reduction(+: foo(x))
+  directive 115 1:13-1:21
+    clause 99 1:22-1:31
+      preceding_separator: 1
+      modifiers:
+      operator:
+        node 25.1
+      items:
+        node 18.4
+          expression:
+            node 80.18 1:1-1:7
+              source_spelling: "foo(x)"
+              host_profile: 23
+              host_language: 1
+              callee:
+                node 80.2 1:1-1:4
+                  source_spelling: "foo"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "foo"
+              arguments:
+                node 80.2 1:5-1:6
+                  source_spelling: "x"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "x"
+              compact_spelling: "foo(x)"
+#pragma omp parallel firstprivate(foo(x))
+  directive 115 1:13-1:21
+    clause 46 1:22-1:34
+      preceding_separator: 1
+      items:
+        node 18.4
+          expression:
+            node 80.18 1:1-1:7
+              source_spelling: "foo(x)"
+              host_profile: 23
+              host_language: 1
+              callee:
+                node 80.2 1:1-1:4
+                  source_spelling: "foo"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "foo"
+              arguments:
+                node 80.2 1:5-1:6
+                  source_spelling: "x"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "x"
+              compact_spelling: "foo(x)"
+#pragma omp parallel private(value),
+  directive 115 1:13-1:21
+    clause 96 1:22-1:29
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "value"
+#pragma omp atomic read(use_it)
+  directive 4 1:13-1:19
+    clause 98 1:20-1:24
+      preceding_separator: 1
+      operation: 1
+      use_semantics:
+        node 80.2 1:1-1:7
+          source_spelling: "use_it"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "use_it"
+          compact_spelling: "use_it"
+#pragma omp atomic acquire(use_order)
+  directive 4 1:13-1:19
+    clause 2 1:20-1:27
+      preceding_separator: 1
+      memory_order: 4
+      use_semantics:
+        node 80.2 1:1-1:10
+          source_spelling: "use_order"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "use_order"
+          compact_spelling: "use_order"
+#pragma omp for nowait(skip_barrier)
+  directive 98 1:13-1:16
+    clause 86 1:17-1:23
+      preceding_separator: 1
+      do_not_synchronize:
+        node 80.2 1:1-1:13
+          source_spelling: "skip_barrier"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "skip_barrier"
+          compact_spelling: "skip_barrier"
+#pragma omp taskloop nogroup(skip_group)
+  directive 174 1:13-1:21
+    clause 77 1:22-1:29
+      preceding_separator: 1
+      do_not_synchronize:
+        node 80.2 1:1-1:11
+          source_spelling: "skip_group"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "skip_group"
+          compact_spelling: "skip_group"
+#pragma omp declare simd inbranch(branch_only)
+  directive 15 1:13-1:25
+    clause 59 1:26-1:34
+      preceding_separator: 1
+      condition:
+        node 80.2 1:1-1:12
+          source_spelling: "branch_only"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "branch_only"
+          compact_spelling: "branch_only"
+#pragma omp unroll partial(8)
+  directive 191 1:13-1:19
+    clause 93 1:20-1:27
+      preceding_separator: 1
+      unroll_factor:
+        node 80.1 1:1-1:2
+          source_spelling: "8"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 8
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "8"
+#pragma omp unroll full(all_iterations)
+  directive 191 1:13-1:19
+    clause 48 1:20-1:24
+      preceding_separator: 1
+      fully_unroll:
+        node 80.2 1:1-1:15
+          source_spelling: "all_iterations"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "all_iterations"
+          compact_spelling: "all_iterations"
+#pragma omp task mergeable(may_merge)
+  directive 170 1:13-1:17
+    clause 75 1:18-1:27
+      preceding_separator: 1
+      can_merge:
+        node 80.2 1:1-1:10
+          source_spelling: "may_merge"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "may_merge"
+          compact_spelling: "may_merge"
+#pragma omp task untied(may_move)
+  directive 170 1:13-1:17
+    clause 123 1:18-1:24
+      preceding_separator: 1
+      can_change_threads:
+        node 80.2 1:1-1:9
+          source_spelling: "may_move"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "may_move"
+          compact_spelling: "may_move"
+#pragma omp atomic compare(compare_it)
+  directive 4 1:13-1:19
+    clause 18 1:20-1:27
+      preceding_separator: 1
+      extended_atomic_kind: 2
+      use_semantics:
+        node 80.2 1:1-1:11
+          source_spelling: "compare_it"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "compare_it"
+          compact_spelling: "compare_it"
+#pragma omp ordered simd(use_lanes)
+  directive 114 1:13-1:20
+    clause 111 1:21-1:25
+      preceding_separator: 1
+      apply_to_simd:
+        node 80.2 1:1-1:10
+          source_spelling: "use_lanes"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "use_lanes"
+          compact_spelling: "use_lanes"
+#pragma omp ordered threads(use_threads)
+  directive 114 1:13-1:20
+    clause 116 1:21-1:28
+      preceding_separator: 1
+      apply_to_threads:
+        node 80.2 1:1-1:12
+          source_spelling: "use_threads"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "use_threads"
+          compact_spelling: "use_threads"
+#pragma omp dispatch nocontext(skip_context)
+  directive 19 1:13-1:21
+    clause 76 1:22-1:31
+      preceding_separator: 1
+      condition:
+        node 80.2 1:1-1:13
+          source_spelling: "skip_context"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "skip_context"
+          compact_spelling: "skip_context"
+#pragma omp dispatch novariants(skip_variants)
+  directive 19 1:13-1:21
+    clause 84 1:22-1:32
+      preceding_separator: 1
+      condition:
+        node 80.2 1:1-1:14
+          source_spelling: "skip_variants"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "skip_variants"
+          compact_spelling: "skip_variants"
+#pragma omp assume no_parallelism(trust_me)
+  directive 2 1:13-1:19
+    clause 81 1:20-1:34
+      preceding_separator: 1
+      can_assume:
+        node 80.2 1:1-1:9
+          source_spelling: "trust_me"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "trust_me"
+          compact_spelling: "trust_me"
+#pragma omp declare target indirect(via_pointer)
+  directive 16 1:13-1:27
+    clause 64 1:28-1:36
+      preceding_separator: 1
+      invoked_by_fptr:
+        node 80.2 1:1-1:12
+          source_spelling: "via_pointer"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "via_pointer"
+          compact_spelling: "via_pointer"
+#pragma omp task replayable(replay_it)
+  directive 170 1:13-1:17
+    clause 102 1:18-1:28
+      preceding_separator: 1
+      replayable_expression:
+        node 80.2 1:1-1:10
+          source_spelling: "replay_it"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "replay_it"
+          compact_spelling: "replay_it"
+#pragma omp parallel safesync(4)
+  directive 115 1:13-1:21
+    clause 105 1:22-1:30
+      preceding_separator: 1
+      width:
+        node 80.1 1:1-1:2
+          source_spelling: "4"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 4
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "4"
+#pragma omp task transparent(omp_import)
+  directive 170 1:13-1:17
+    clause 119 1:18-1:29
+      preceding_separator: 1
+      impex_type:
+        node 80.2 1:1-1:11
+          source_spelling: "omp_import"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "omp_import"
+          compact_spelling: "omp_import"
+#pragma omp requires reverse_offload(required_flag)
+  directive 131 1:13-1:21
+    clause 103 1:22-1:37
+      preceding_separator: 1
+      requirement:
+        node 3.1
+      required:
+        node 80.2 1:1-1:14
+          source_spelling: "required_flag"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "required_flag"
+          compact_spelling: "required_flag"
+#pragma omp depobj(handle) update(inout)
+  directive 18 1:13-1:19
+    parameter 7
+      value:
+        node 80.2 1:1-1:7
+          source_spelling: "handle"
+          host_profile: 23
+          host_language: 1
+          global: false
+          segments: "handle"
+          compact_spelling: "handle"
+    clause 31 1:28-1:34
+      preceding_separator: 1
+      dependence: 3
+#pragma omp parallel for private(i) collapse(2)
+  directive 118 1:13-1:25
+    clause 96 1:26-1:33
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "i"
+    clause 15 1:37-1:45
+      preceding_separator: 1
+      count:
+        node 80.1 1:1-1:2
+          source_spelling: "2"
+          host_profile: 23
+          host_language: 1
+          literal:
+            node 81.3
+              base: 10
+              low: 2
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "2"
+#pragma omp parallel loop private(i)
+  directive 120 1:13-1:26
+    clause 96 1:27-1:34
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "i"
+#pragma omp metadirective default(parallel)
+  directive 110 1:13-1:26
+    clause 92 1:27-1:34
+      preceding_separator: 1
+      source_alias: 5
+      selector_entries:
+      nested_directive:
+        node 6.115
+          clauses:
+#pragma omp parallel for private(i
+  error 2001: parse failed: unexpected trailing tokens: "private(i"
+#pragma omp does_not_exist
+  error 2001: parse failed: Error(Error { input: "does_not_exist", code: Tag })
+#pragma omp for schedule(static
+  error 2001: parse failed: unexpected trailing tokens: "schedule(static"
+#pragma omp target map(to: obj.dist_data(x))
+  directive 141 1:13-1:19
+    clause 71 1:20-1:23
+      preceding_separator: 1
+      map_type: 1
+      map_type_spelling: 1
+      modifiers:
+      iterators:
+      locators:
+        node 33.3
+          potential_lvalue:
+            node 80.18 1:1-1:17
+              source_spelling: "obj.dist_data(x)"
+              host_profile: 23
+              host_language: 1
+              callee:
+                node 80.20 1:1-1:14
+                  source_spelling: "obj.dist_data"
+                  host_profile: 23
+                  host_language: 1
+                  base:
+                    node 80.2 1:1-1:4
+                      source_spelling: "obj"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "obj"
+                  access: 1
+                  member: "dist_data"
+              arguments:
+                node 80.2 1:15-1:16
+                  source_spelling: "x"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "x"
+              compact_spelling: "obj.dist_data(x)"
+#pragma omp target map(to: foo(a, dist_data(b)))
+  directive 141 1:13-1:19
+    clause 71 1:20-1:23
+      preceding_separator: 1
+      map_type: 1
+      map_type_spelling: 1
+      modifiers:
+      iterators:
+      locators:
+        node 33.3
+          potential_lvalue:
+            node 80.18 1:1-1:21
+              source_spelling: "foo(a, dist_data(b))"
+              host_profile: 23
+              host_language: 1
+              callee:
+                node 80.2 1:1-1:4
+                  source_spelling: "foo"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "foo"
+              arguments:
+                node 80.2 1:5-1:6
+                  source_spelling: "a"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "a"
+                node 80.18 1:8-1:20
+                  source_spelling: "dist_data(b)"
+                  host_profile: 23
+                  host_language: 1
+                  callee:
+                    node 80.2 1:8-1:17
+                      source_spelling: "dist_data"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "dist_data"
+                  arguments:
+                    node 80.2 1:18-1:19
+                      source_spelling: "b"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "b"
+              compact_spelling: "foo(a,dist_data(b))"
+#pragma omp target map(to: foo + dist_data(duplicate))
+  directive 141 1:13-1:19
+    clause 71 1:20-1:23
+      preceding_separator: 1
+      map_type: 1
+      map_type_spelling: 1
+      modifiers:
+      iterators:
+      locators:
+        node 33.3
+          potential_lvalue:
+            node 80.14 1:1-1:27
+              source_spelling: "foo + dist_data(duplicate)"
+              host_profile: 23
+              host_language: 1
+              operator: 5
+              left:
+                node 80.2 1:1-1:4
+                  source_spelling: "foo"
+                  host_profile: 23
+                  host_language: 1
+                  global: false
+                  segments: "foo"
+              right:
+                node 80.18 1:7-1:27
+                  source_spelling: "dist_data(duplicate)"
+                  host_profile: 23
+                  host_language: 1
+                  callee:
+                    node 80.2 1:7-1:16
+                      source_spelling: "dist_data"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "dist_data"
+                  arguments:
+                    node 80.2 1:17-1:26
+                      source_spelling: "duplicate"
+                      host_profile: 23
+                      host_language: 1
+                      global: false
+                      segments: "duplicate"
+              compact_spelling: "foo+dist_data(duplicate)"
+#pragma omp allocate(::ns::value, Type::storage)
+  directive 0 1:13-1:21
+    parameter 1
+      items:
+        node 19.1
+          name: "::ns::value"
+        node 19.1
+          name: "Type::storage"
+#pragma omp target map(this->values[0:count])
+  directive 141 1:13-1:19
+    clause 71 1:20-1:23
+      preceding_separator: 1
+      map_type_spelling: 1
+      modifiers:
+      iterators:
+      locators:
+        node 33.1
+          lvalue:
+            node 93.1 1:1-1:22
+              source_spelling: "this->values[0:count]"
+              compact_spelling: "this->values[0:count]"
+              expression:
+                node 80.19 1:1-1:22
+                  source_spelling: "this->values[0:count]"
+                  host_profile: 23
+                  host_language: 2
+                  base:
+                    node 80.20 1:1-1:13
+                      source_spelling: "this->values"
+                      host_profile: 23
+                      host_language: 2
+                      base:
+                        node 80.3 1:1-1:5
+                          source_spelling: "this"
+                          host_profile: 23
+                          host_language: 2
+                      access: 2
+                      member: "values"
+                  subscript:
+                    node 84.2
+                      section:
+                        node 85.1
+                          semantics: 1
+                          lower_bound:
+                            node 80.1 1:14-1:15
+                              source_spelling: "0"
+                              host_profile: 23
+                              host_language: 2
+                              literal:
+                                node 81.3
+                                  base: 10
+                                  low: 0
+                                  high: 0
+                                  suffix:
+                                    node 90.1
+                          upper_or_length:
+                            node 80.2 1:16-1:21
+                              source_spelling: "count"
+                              host_profile: 23
+                              host_language: 2
+                              global: false
+                              segments: "count"
+                  compact_spelling: "this->values[0:count]"
+#pragma omp declare reduction(+ : std::vector<int>) combiner(std::plus<int>()(omp_out, omp_in))
+  directive 14 1:13-1:30
+    parameter 11
+      source_syntax: 2
+      identifier:
+        node 25.1
+      type_names:
+        node 82.1
+          host_profile: 23
+          host_language: 2
+          source_spelling: "std::vector<int>"
+          canonical_spelling: "std :: vector < int >"
+          tokens:
+            node 87.1
+              value: "std"
+            node 87.16
+            node 87.1
+              value: "vector"
+            node 87.40
+            node 87.1
+              value: "int"
+            node 87.42
+          syntax:
+            node 89.1
+              token:
+                node 87.1
+                  value: "std"
+            node 89.1
+              token:
+                node 87.16
+            node 89.1
+              token:
+                node 87.1
+                  value: "vector"
+            node 89.4
+              arguments:
+                node 89.5
+                  items:
+                    node 89.1
+                      token:
+                        node 87.1
+                          value: "int"
+      combiner:
+        node 26.1
+          expression:
+            node 80.18 1:1-1:34
+              source_spelling: "std::plus<int>()(omp_out, omp_in)"
+              host_profile: 23
+              host_language: 2
+              callee:
+                node 80.18 1:1-1:17
+                  source_spelling: "std::plus<int>()"
+                  host_profile: 23
+                  host_language: 2
+                  callee:
+                    node 80.6 1:1-1:15
+                      source_spelling: "std::plus<int>"
+                      host_profile: 23
+                      host_language: 2
+                      template:
+                        node 80.2 1:1-1:10
+                          source_spelling: "std::plus"
+                          host_profile: 23
+                          host_language: 2
+                          global: false
+                          segments: "std" "plus"
+                      arguments:
+                        node 83.1
+                          type_name:
+                            node 82.1
+                              host_profile: 23
+                              host_language: 2
+                              source_spelling: "int"
+                              canonical_spelling: "int"
+                              tokens:
+                                node 87.1
+                                  value: "int"
+                              syntax:
+                                node 89.1
+                                  token:
+                                    node 87.1
+                                      value: "int"
+                  arguments:
+              arguments:
+                node 80.2 1:18-1:25
+                  source_spelling: "omp_out"
+                  host_profile: 23
+                  host_language: 2
+                  global: false
+                  segments: "omp_out"
+                node 80.2 1:27-1:33
+                  source_spelling: "omp_in"
+                  host_profile: 23
+                  host_language: 2
+                  global: false
+                  segments: "omp_in"
+              compact_spelling: "std::plus<int>()(omp_out,omp_in)"
+!$omp end critical(region_name)
+  directive 52 1:7-1:19
+    parameter 9
+      value: "region_name"
+!$omp declare simd(PROC) simdlen(4)
+  directive 15 1:7-1:19
+    parameter 12
+      function: "proc"
+    clause 112 1:26-1:33
+      preceding_separator: 1
+      length:
+        node 80.1 1:1-1:2
+          source_spelling: "4"
+          host_profile: 2023
+          host_language: 3
+          literal:
+            node 81.3
+              base: 10
+              low: 4
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "4"
+!$omp parallel private(/WORK/) copyin(/STATE/)
+  directive 115 1:7-1:15
+    clause 96 1:16-1:23
+      preceding_separator: 1
+      items:
+        node 18.3
+          name: "work"
+    clause 20 1:32-1:38
+      preceding_separator: 1
+      items:
+        node 18.3
+          name: "state"
+!$omp declare reduction(.add. : dt) combiner(omp_out=omp_out.add.omp_in) initializer(dt_init(omp_priv))
+  directive 14 1:7-1:24
+    parameter 11
+      source_syntax: 2
+      identifier:
+        node 25.19
+          name: "add"
+      type_names:
+        node 82.1
+          host_profile: 2023
+          host_language: 3
+          source_spelling: "dt"
+          canonical_spelling: "dt"
+          tokens:
+            node 87.1
+              value: "dt"
+          syntax:
+            node 89.1
+              token:
+                node 87.1
+                  value: "dt"
+      combiner:
+        node 26.2
+          target:
+            node 92.1 1:1-1:8
+              source_spelling: "omp_out"
+              compact_spelling: "omp_out"
+              expression:
+                node 80.2 1:1-1:8
+                  source_spelling: "omp_out"
+                  host_profile: 2023
+                  host_language: 3
+                  global: false
+                  segments: "omp_out"
+                  compact_spelling: "omp_out"
+          value:
+            node 80.15 1:1-1:19
+              source_spelling: "omp_out.add.omp_in"
+              host_profile: 2023
+              host_language: 3
+              operator: "add"
+              left:
+                node 80.2 1:1-1:8
+                  source_spelling: "omp_out"
+                  host_profile: 2023
+                  host_language: 3
+                  global: false
+                  segments: "omp_out"
+              right:
+                node 80.2 1:13-1:19
+                  source_spelling: "omp_in"
+                  host_profile: 2023
+                  host_language: 3
+                  global: false
+                  segments: "omp_in"
+              compact_spelling: "omp_out.add.omp_in"
+      initializer:
+        node 27.7
+          call:
+            node 80.22 1:1-1:18
+              source_spelling: "dt_init(omp_priv)"
+              host_profile: 2023
+              host_language: 3
+              designator:
+                node 80.2 1:1-1:8
+                  source_spelling: "dt_init"
+                  host_profile: 2023
+                  host_language: 3
+                  global: false
+                  segments: "dt_init"
+              arguments:
+                node 86.1
+                  value:
+                    node 80.2 1:9-1:17
+                      source_spelling: "omp_priv"
+                      host_profile: 2023
+                      host_language: 3
+                      global: false
+                      segments: "omp_priv"
+              compact_spelling: "dt_init(omp_priv)"
+!$omp omp teams num_teams(4)
+  directive 178 1:7-1:16
+    clause 88 1:17-1:26
+      preceding_separator: 1
+      upper_bound:
+        node 80.1 1:1-1:2
+          source_spelling: "4"
+          host_profile: 2023
+          host_language: 3
+          literal:
+            node 81.3
+              base: 10
+              low: 4
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "4"
+!$omp end allocators
+  directive 32 1:7-1:21
+!$omp end dispatch
+  directive 35 1:7-1:19
+!$omp parallel do private(i) collapse(2)
+  directive 116 1:7-1:18
+    clause 96 1:19-1:26
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "i"
+    clause 15 1:30-1:38
+      preceding_separator: 1
+      count:
+        node 80.1 1:1-1:2
+          source_spelling: "2"
+          host_profile: 2023
+          host_language: 3
+          literal:
+            node 81.3
+              base: 10
+              low: 2
+              high: 0
+              suffix:
+                node 90.1
+          compact_spelling: "2"
+!$omp parallel do private(i)
+  directive 116 1:7-1:18
+    clause 96 1:19-1:26
+      preceding_separator: 1
+      items:
+        node 18.1
+          name: "i"
+!$omp do schedule(static)
+  directive 28 1:7-1:9
+    clause 106 1:10-1:18
+      preceding_separator: 1
+      kind: 1
+      modifiers:
+C$OMP PARALLEL DO
+  directive 116 1:7-1:18
+C$OMP PARALLEL
+  directive 115 1:7-1:15
+*$omp parallel
+  directive 115 1:7-1:15

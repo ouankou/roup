@@ -1,0 +1,1362 @@
+[C]
+#pragma omp simd
+#pragma omp declare simd uniform(fact)
+#pragma omp declare simd uniform(a,b,fact) linear(i:1)
+#pragma omp declare simd uniform(fact) linear(a,b:1)
+#pragma omp simd private(tmp)
+#pragma omp simd private(tmp) reduction(+:sum)
+#pragma omp simd safelen(16)
+#pragma omp for simd collapse(2) private(tmp)
+#pragma omp declare simd linear(p:1) notinbranch
+#pragma omp declare simd linear(p:1) inbranch
+#pragma omp declare simd inbranch
+#pragma omp simd lastprivate(pri)
+#pragma omp declare simd simdlen(4) uniform(x, y) linear(i:val,step(1))
+#pragma omp simd linear(k)
+#pragma omp parallel proc_bind(spread) num_threads(4)
+#pragma omp parallel num_threads(16) proc_bind(spread)
+#pragma omp parallel proc_bind(close) num_threads(4)
+#pragma omp parallel num_threads(16) proc_bind(close)
+#pragma omp parallel proc_bind(primary) num_threads(4)
+#pragma omp task depend(out:B) shared(B) affinity(A[0:N])
+#pragma omp task depend( in:B) shared(B) affinity(A[0:N])
+#pragma omp taskwait
+#pragma omp begin declare variant match(device={kind(host)})
+  ! ClauseNotAllowed
+  + begin declare variant match(device={kind(host)})
+#pragma omp end declare variant
+#pragma omp begin declare variant match(device={kind(nohost)})
+  ! ClauseNotAllowed
+  + begin declare variant match(device={kind(nohost)})
+#pragma omp parallel num_threads(omp_get_num_procs())
+#pragma omp parallel num_threads( omp_get_num_procs() )
+#pragma omp parallel num_threads( omp_get_num_procs()/2 )
+#pragma omp parallel num_threads(n_sockets) private(socket_num)
+#pragma omp parallel num_threads(n_thrds)
+#pragma omp parallel private(thrd_num,nchars) reduction(max:max_req_store)
+#pragma omp parallel num_threads(n_procs) proc_bind(close)
+#pragma omp parallel num_threads(n_sockets) private(socket_num) proc_bind(spread)
+#pragma omp parallel firstprivate(B, C, D, E)
+#pragma omp threadprivate(work,size,tol)
+#pragma omp parallel copyin(tol,size)
+#pragma omp threadprivate(x, y)
+#pragma omp single copyprivate(a,b,x,y)
+#pragma omp single copyprivate(tmp)
+#pragma omp masked
+#pragma omp barrier
+#pragma omp single nowait
+#pragma omp single copyprivate(lock_ptr)
+#pragma omp threadprivate(x)
+#pragma omp parallel default(none) private(a) shared(z, c)
+#pragma omp for firstprivate(y)
+#pragma omp parallel for reduction(+: result) induction(step(x),*: xi)
+#pragma omp parallel for reduction(+: result) reduction(inscan,*: xi)
+#pragma omp scan exclusive(xi)
+#pragma omp parallel for reduction(+: result) lastprivate(xi)
+#pragma omp parallel
+#pragma omp for lastprivate(i)
+#pragma omp parallel for simd lastprivate(conditional: x)
+#pragma omp for reduction(+: sum_v)
+#pragma omp parallel reduction(+: x) num_threads(strict: 4)
+#pragma omp for reduction(+: x)
+#pragma omp parallel private(i) firstprivate(j)
+#pragma omp parallel for private(a)
+#pragma omp parallel private(a)
+#pragma omp parallel for private(i) shared(x, y, n) reduction(+:a) reduction(^:b) reduction(min:c) reduction(max:d)
+#pragma omp parallel shared(a, b, c, d, x, y, n) private(a_p, b_p, c_p, d_p)
+#pragma omp for private(i)
+#pragma omp critical
+#pragma omp parallel shared(a) private(i)
+#pragma omp for reduction(+:a)
+#pragma omp single
+#pragma omp parallel for reduction(+:a[0:100]) private(j)
+#pragma omp parallel for simd reduction(inscan,+: x)
+#pragma omp scan inclusive(x)
+#pragma omp scan exclusive(x)
+#pragma omp parallel for simd reduction(inscan,+: x) private(tmp)
+#pragma omp scan init_complete
+#pragma omp target teams distribute reduction(+:sum1)
+#pragma omp target teams distribute reduction(+:sum2)
+#pragma omp target data map(sum1,sum2)
+#pragma omp target teams distribute map(sum1) reduction(+:sum2)
+#pragma omp declare target enter(device_compute)
+#pragma omp parallel masked
+#pragma omp taskgroup task_reduction(+:sum)
+#pragma omp target in_reduction(+:sum) nowait
+#pragma omp task in_reduction(+:sum)
+#pragma omp parallel sections reduction(task, +:sum)
+#pragma omp section
+#pragma omp target in_reduction(+:sum)
+#pragma omp parallel masked reduction(task, +:sum)
+#pragma omp taskgroup task_reduction(+: res)
+#pragma omp task in_reduction(+: res)
+#pragma omp parallel num_threads(M) reduction(task,+:x)
+#pragma omp task in_reduction(+:x)
+#pragma omp parallel for num_threads(M) reduction(task,+:x)
+#pragma omp taskloop reduction(+: res)
+#pragma omp taskloop in_reduction(+: res) nogroup
+#pragma omp taskloop reduction(+:asum)
+#pragma omp parallel reduction(task, +:asum)
+#pragma omp task in_reduction(+:asum)
+#pragma omp masked taskloop in_reduction(+:asum)
+#pragma omp taskloop simd reduction(+:asum)
+#pragma omp masked taskloop simd in_reduction(+:asum)
+#pragma omp threadprivate(counter)
+#pragma omp declare reduction(min : struct point) combiner( minproc(&omp_out, &omp_in) ) initializer( omp_priv = { 2147483647, 2147483647 } )
+#pragma omp declare reduction(max : struct point) combiner( maxproc(&omp_out, &omp_in) ) initializer( omp_priv = { 0, 0 } )
+#pragma omp parallel for reduction(min:minp) reduction(max:maxp)
+#pragma omp declare reduction(min : struct point) combiner( omp_out.x = omp_in.x > omp_out.x ? omp_out.x : omp_in.x, omp_out.y = omp_in.y > omp_out.y ? omp_out.y : omp_in.y ) initializer( omp_priv = { 2147483647, 2147483647 } )
+#pragma omp declare reduction(max : struct point) combiner( omp_out.x = omp_in.x < omp_out.x ? omp_out.x : omp_in.x, omp_out.y = omp_in.y < omp_out.y ? omp_out.y : omp_in.y ) initializer( omp_priv = { 0, 0 } )
+#pragma omp declare reduction(maxloc: struct mx_s) combiner( mx_combine(&omp_out, &omp_in) ) initializer( mx_init(&omp_priv, &omp_orig) )
+#pragma omp parallel for reduction(maxloc: mx)
+#pragma omp target data map( A[0:4] )
+#pragma omp target map( A[7:20] )
+#pragma omp target map( p[3:20] )
+#pragma omp target map( p[7:20] )
+#pragma omp target data map( A[0:10] )
+#pragma omp target map( p[3:7] )
+#pragma omp begin declare target
+#pragma omp end declare target
+#pragma omp target data map(a[0:nx*(ny+2)])
+#pragma omp target
+#pragma omp target update from( (([nx][ny+2])a)[0:nx][1], (([nx][ny+2])a)[0:nx][ny] )
+  ! InvalidClause
+  + target update from((([nx][ny + 2])a)[0:nx][1], (([nx][ny + 2])a)[0:nx][ny])
+#pragma omp target update to( (([nx][ny+2])a)[0:nx][0], (([nx][ny+2])a)[0:nx][ny+1] )
+  ! InvalidClause
+  + target update to((([nx][ny + 2])a)[0:nx][0], (([nx][ny + 2])a)[0:nx][ny + 1])
+#pragma omp task shared(Z)
+#pragma omp target map(Z[C:1000000])
+#pragma omp parallel for
+#pragma omp task shared(v1, v2) depend(out: v1, v2)
+#pragma omp target device(dev) map(v1, v2)
+#pragma omp task shared(v1, v2, p) depend(in: v1, v2)
+#pragma omp target device(dev) map(to: v1, v2) map(from: p[0:N])
+#pragma omp target teams distribute parallel for nowait map(to: v1[0:n/2]) map(to: v2[0:n/2]) map(from: vxv[0:n/2])
+#pragma omp for schedule(dynamic,chunk)
+#pragma omp parallel num_threads(2)
+#pragma omp task depend(out:v1)
+#pragma omp task depend(out:v2)
+#pragma omp target nowait depend(in:v1,v2) depend(out:p) map(to:v1,v2) map( from: p)
+#pragma omp parallel for private(i)
+#pragma omp task depend(in:p)
+#pragma omp target nowait(is_deferred) map(tofrom: x)
+#pragma omp target if(n > 1000000)
+#pragma omp target update to(v1, v2)
+#pragma omp target update from(p)
+#pragma omp target update to(Q)
+#pragma omp target map(tofrom: tmp)
+#pragma omp parallel for reduction(+:tmp)
+#pragma omp declare simd uniform(i) linear(k) notinbranch
+#pragma omp simd reduction(+:tmp1)
+#pragma omp declare target link(sp,sv1,sv2) link(dp,dv1,dv2)
+#pragma omp target map(to:sv1,sv2) map(from:sp)
+#pragma omp target map(to:dv1,dv2) map(from:dp)
+#pragma omp declare target enter(foo) device_type(nohost)
+#pragma omp declare variant(foo_onhost) match(device={kind(host)})
+#pragma omp target teams
+#pragma omp declare target enter(fun1, fun2) indirect
+#pragma omp target map(from: ret_val)
+#pragma omp target device(42) map(p[:N], v1[:N], v2[:N])
+#pragma omp parallel for private(i) num_threads(nthreads)
+#pragma omp target if(do_offload) map(to: v1[0:N], v2[:N]) map(from: p[0:N])
+#pragma omp parallel for if(N>1000) private(i)
+#pragma omp target is_device_ptr(mem_dev_cpy) device(t)
+#pragma omp teams distribute parallel for
+#pragma omp declare target enter(do_more_work)
+#pragma omp depobj(obj) depend(out: d_buf[0:N])
+#pragma omp target is_device_ptr(d_buf) depend(depobj: obj)
+#pragma omp target map(v1, v2, p)
+#pragma omp target map(to: v1, v2) map(from: p)
+#pragma omp target map(to: v1[0:N], v2[:N]) map(from: p[0:N])
+#pragma omp target if(N>1000000) map(to: v1[0:N], v2[:N]) map(from: p[0:N])
+#pragma omp parallel for if(N>1000)
+#pragma omp target parallel for if(target: N>1000000) if(parallel: N>1000) map(to: v1[0:N], v2[:N]) map(from: p[0:N])
+#pragma omp target update to(arr[ioff:50]) device(dev)
+#pragma omp target map(tofrom : arr[ioff:50]) device(dev)
+#pragma omp target update from(arr[ioff:50]) device(dev)
+#pragma omp target data map(to: v1[0:N], v2[:N]) map(from: p[0:N])
+#pragma omp target data map(from: p[0:N])
+#pragma omp target map(to: v1[:N], v2[:N])
+#pragma omp target data map(Q[0:rows][0:cols])
+#pragma omp target data map(to: v1[0:N], v2[:N]) map(from: p0[0:N])
+#pragma omp target map(to: v3[0:N], v4[:N]) map(from: p1[0:N])
+#pragma omp target data if(N>1000000) map(from: p[0:N])
+#pragma omp target if (N>1000000) map(to: v1[:N], v2[:N])
+#pragma omp target defaultmap(firstprivate: scalar) defaultmap(tofrom: aggregate) defaultmap(default: pointer)
+#pragma omp target defaultmap(none) map(tofrom: s, A, S)
+#pragma omp target defaultmap(tofrom: scalar) firstprivate(s1,s2)
+#pragma omp target defaultmap(firstprivate: aggregate) map(from: s1, s2)
+#pragma omp target defaultmap(to: all) map(from: s3)
+#pragma omp declare mapper(myvec_t v) map(v, v.data[0:v.len])
+#pragma omp declare mapper( top_id: dzmat_t v) map(v.r_m[0:100/2][0:100], v.i_m[0:100/2][0:100] )
+#pragma omp declare mapper(bottom_id: dzmat_t v) map(v.r_m[100/2:100/2][0:100], v.i_m[100/2:100/2][0:100] )
+#pragma omp target map(mapper(top_id), tofrom: a,b) device(0) firstprivate(is,ie) nowait
+#pragma omp target map(mapper(bottom_id), tofrom: a,b) device(1) firstprivate(is,ie) nowait
+#pragma omp declare mapper(mypoints_t v) map(v.x, v.x[0] ) map(alloc:v.scratch)
+#pragma omp target map(P)
+#pragma omp target map(ptr1, ptr1[:100]) map(ptr2[:100] )
+#pragma omp target map(p[:100])
+#pragma omp target enter data map(x[:100])
+#pragma omp target enter data map(y[:100])
+#pragma omp target map(x[:100]) map(p1[:100]) map(p2[:0])
+#pragma omp metadirective when(user={condition(accessible)}: target firstprivate(ptr) ) otherwise( target map(ptr[:n]) )
+#pragma omp declare mapper(deep_copy: T s) map(s, s.ptr[:s.buf_size])
+#pragma omp metadirective when(user={condition(accessible)}: target) otherwise(target map(mapper(deep_copy),tofrom:s) )
+#pragma omp requires reverse_offload
+#pragma omp declare target device_type(host) enter(error_handler)
+#pragma omp target map(A)
+#pragma omp target device(ancestor: 1) map(always,to: A[i:1])
+#pragma omp target map(alloc:S.p) map(S.p[:100]) map(to:S.a, S.b)
+#pragma omp target data map(S1.p[:100])
+#pragma omp target data map(S2.p[:100])
+#pragma omp target map(S2.p, S2.a, S2.b)
+#pragma omp target data map(S1.p[:100],S1.p,S1.a,S1.b)
+#pragma omp target map(S2.p[:0], S2.a, S2.b)
+#pragma omp target map(S3.p[:100], S3.a, S3.b)
+#pragma omp target enter data map(alloc:mat->A[:n])
+#pragma omp target exit data map(delete:mat->A[:mat->N])
+#pragma omp target data map(to: v1[:N], v2[:N]) map(from: p[0:N])
+#pragma omp target update to(v1[:N], v2[:N])
+#pragma omp target update if (changed) to(v1[:N])
+#pragma omp target update if (changed) to(v2[:N])
+#pragma omp declare mapper(custom: T S) map(to:S.x) map(from:S.y) map(alloc: S.z)
+#pragma omp target data map(mapper(custom),tofrom: s)
+#pragma omp target update to(mapper(custom): s)
+#pragma omp target map(from: a,b,c)
+#pragma omp target update from(mapper(custom): s)
+#pragma omp target map(to: B[:N], C[:N]) map(tofrom: sum0, sum1)
+#pragma omp teams num_teams(2)
+#pragma omp parallel for reduction(+:sum0)
+#pragma omp parallel for reduction(+:sum1)
+#pragma omp target map(to: B[0:N], C[0:N]) map(tofrom: sum)
+#pragma omp teams num_teams(num_teams) thread_limit(block_threads) reduction(+:sum)
+#pragma omp distribute
+#pragma omp parallel for reduction(+:sum)
+#pragma omp target teams map(to: B[0:N], C[0:N]) defaultmap(tofrom:scalar) reduction(+:sum)
+#pragma omp distribute parallel for reduction(+:sum)
+#pragma omp target map(to: B[0:1024*1024], C[0:1024*1024]) map(tofrom: sum)
+#pragma omp teams num_teams(8) thread_limit(16) reduction(+:sum)
+#pragma omp distribute parallel for reduction(+:sum) dist_schedule(static, 1024) schedule(static, 64)
+#pragma omp target teams map(to: v1[0:N], v2[:N]) map(from: p[0:N])
+#pragma omp distribute simd
+#pragma omp distribute parallel for simd
+#pragma omp declare target local(x)
+#pragma omp teams num_teams(x)
+#pragma omp parallel for num_threads(4)
+#pragma omp parallel num_threads(4)
+#pragma omp for
+#pragma omp tile sizes(10) apply(intratile: unroll partial(2) apply(reverse))
+#pragma omp unroll partial(2) apply(reverse)
+#pragma omp reverse
+#pragma omp for collapse(2)
+#pragma omp tile sizes(16,16) apply(grid: interchange,reverse)
+#pragma omp interchange
+#pragma omp unroll
+#pragma omp tile sizes(4)
+#pragma omp tile sizes(4) apply(grid: unroll)
+#pragma omp tile sizes(4,4) apply( grid: interchange,nothing) apply(intratile: nothing,interchange)
+#pragma omp tile sizes(4,5) apply(grid(1): reverse) apply(intratile(2): unroll)
+#pragma omp nothing
+#pragma omp tile sizes(4,5) apply(grid: reverse,nothing) apply(intratile: nothing,unroll)
+#pragma omp tile sizes(4,16)
+#pragma omp parallel for schedule(static)
+#pragma omp for schedule(static) nowait
+#pragma omp for schedule(static)
+#pragma omp tile sizes(5,16)
+#pragma omp tile sizes(4, 4)
+#pragma omp tile sizes(4,4)
+#pragma omp unroll full
+#pragma omp unroll partial(4)
+#pragma omp unroll partial
+#pragma omp for simd simdlen(16) aligned(x,y:64)
+#pragma omp allocate(v1,v2) allocator(omp_high_bw_mem_alloc)
+#pragma omp allocate(v3,v4) allocator(omp_default_mem_alloc)
+#pragma omp target map(to: v3[0:1024*1024*64 /* big memory, default*/], v4[0:1024*1024*64 /* big memory, default*/]) map(from:v3[0:1024*1024*64 /* big memory, default*/])
+  = target map(to: v3[0:1024 * 1024 * 64], v4[0:1024 * 1024 * 64]) map(from: v3[0:1024 * 1024 * 64])
+#pragma omp task private(v5,v6) allocate(allocator(omp_low_lat_mem_alloc): v5,v6)
+#pragma omp declare target(calc)
+#pragma omp target uses_allocators(omp_cgroup_mem_alloc)
+#pragma omp teams reduction(+:xbuf) thread_limit(256) allocate(omp_cgroup_mem_alloc:xbuf) num_teams(4)
+#pragma omp target uses_allocators(traits(cgroup_traits): cgroup_alloc)
+#pragma omp teams reduction(+:xbuf) thread_limit(256) allocate(cgroup_alloc:xbuf) num_teams(4)
+#pragma omp target uses_allocators(cgroup_alloc)
+#pragma omp requires dynamic_allocators
+#pragma omp declare target(cgroup_alloc)
+#pragma omp target teams reduction(+:xbuf) thread_limit(256) allocate(omp_cgroup_mem_alloc:xbuf) num_teams(4)
+#pragma omp parallel num_threads(2) shared(x)
+#pragma omp atomic write
+#pragma omp atomic read
+#pragma omp flush(flag, data)
+#pragma omp parallel num_threads(3)
+#pragma omp flush
+#pragma omp atomic update
+#pragma omp flush(data1)
+#pragma omp flush(data0,data1)
+#pragma omp flush(b)
+#pragma omp flush(a)
+#pragma omp flush(a,b)
+#pragma omp for collapse(2) private(i, k, j)
+#pragma omp for collapse(2) lastprivate(jlast, klast)
+#pragma omp for collapse(2) ordered private(j,k) schedule(static,3)
+#pragma omp ordered
+#pragma omp parallel for collapse(2)
+#pragma omp sections firstprivate( section_count )
+#pragma omp parallel private(i)
+#pragma omp teams num_teams(nteams_required) thread_limit(max_thrds) private(tm_id)
+#pragma omp for simd simdlen(8)
+#pragma omp for simd simdlen(4)
+#pragma omp for linear(j:1)
+#pragma omp loop
+#pragma omp loop bind(teams)
+#pragma omp teams num_teams(4)
+#pragma omp for private(i,y,error) reduction(+:toobig)
+#pragma omp masked filter(1)
+#pragma omp for nowait
+#pragma omp parallel num_threads(10)
+#pragma omp parallel default(shared) private(iam,nt,ipoints,istart)
+#pragma omp parallel sections
+#pragma omp parallel shared(x, npoints) private(iam, ipoints)
+#pragma omp declare target
+#pragma omp begin assumes no_parallelism
+#pragma omp end assumes
+#pragma omp target teams distribute parallel for map(tofrom: A[0:N])
+#pragma omp assume holds (N % 8 == 0 && N > 0)
+#pragma omp assume no_openmp
+#pragma omp target teams loop map(to: arr) map(from: arr_bang)
+#pragma omp assume no_parallelism
+#pragma omp task shared(found) if(level < 10)
+#pragma omp cancel taskgroup
+#pragma omp parallel shared(found, tree, value)
+#pragma omp taskgroup
+#pragma omp declare variant( p_vxv ) match( construct={parallel} )
+#pragma omp declare variant( t_vxv ) match( construct={target} )
+#pragma omp target teams map(to: v1[:100],v2[:100]) map(from: v3[:100])
+#pragma omp declare variant( avx512_saxpy ) match( device={isa("core-avx512")} )
+#pragma omp parallel for simd simdlen(16) aligned(x,y:64)
+#pragma omp begin declare variant match(implementation={vendor(nvidia)})
+  ! ClauseNotAllowed
+  + begin declare variant match(implementation={vendor(nvidia)})
+#pragma omp begin declare variant match(device={isa(sm_70)})
+  ! ClauseNotAllowed
+  + begin declare variant match(device={isa(sm_70)})
+#pragma omp begin declare variant match(device={isa(sm_80)})
+  ! ClauseNotAllowed
+  + begin declare variant match(device={isa(sm_80)})
+#pragma omp begin declare variant match(implementation={vendor(amd)})
+  ! ClauseNotAllowed
+  + begin declare variant match(implementation={vendor(amd)})
+#pragma omp target map(tofrom: array[0:64])
+#pragma omp declare variant(foo_variant1) match(user={condition(foo_sub)})
+#pragma omp declare variant(foo_variant2) match(construct={dispatch},user={condition(foo_sub)})
+#pragma omp dispatch
+#pragma omp dispatch novariants(1)
+#pragma omp dispatch nocontext(1)
+#pragma omp metadirective when(implementation={vendor(gnu)}: nothing ) otherwise(error at(compilation) severity(fatal) message("GNU compiler required."))
+#pragma omp error at(execution) severity(fatal) message("3 or more procs required.")
+#pragma omp parallel master
+#pragma omp error at(compilation) severity(warning) message("Notice: master is deprecated.")
+#pragma omp error at(execution) severity(warning) message("Notice: masked used next release.")
+#pragma omp parallel num_threads(8)
+#pragma omp parallel num_threads(8,2)
+#pragma omp target nowait depend(out: x[0:16384]) map(from: x[0:16384]) device(dev)
+#pragma omp task depend(out: y[0:16384])
+#pragma omp interop init(targetsync: obj) device(dev) depend(in: x[0:16384]) depend(inout: y[0:16384])
+#pragma omp target depend(inout: y[0:16384]) depend(in: x[0:16384]) nowait map(to: x[0:16384]) map(tofrom: y[0:16384]) device(dev)
+#pragma omp interop destroy(obj) nowait depend(out: y[0:16384])
+#pragma omp target depend(inout: x[0:16384])
+#pragma omp target map(to:v1,v2) map(from:v3) device(0)
+#pragma omp metadirective when( device={arch("nvptx")}: teams loop) otherwise( parallel loop)
+#pragma omp target device(idev)
+#pragma omp metadirective when( implementation={vendor(nvidia)}, device={arch("kepler")}: teams num_teams(512) thread_limit(32) ) when( implementation={vendor(amd)}, device={arch("fiji" )}: teams num_teams(512) thread_limit(64) ) otherwise( teams)
+#pragma omp distribute parallel for
+#pragma omp metadirective when( construct={target}: distribute parallel for ) otherwise( parallel for simd )
+#pragma omp target teams map(tofrom: d[0:1000])
+#pragma omp metadirective when( user={condition(use_gpu)}: target teams distribute parallel for private(b) map(from:a[0:n]) ) otherwise( parallel for )
+#pragma omp metadirective when(user={condition(run_parallel)}: parallel)
+#pragma omp metadirective when( construct={parallel}, user={condition(unbalanced)}: for schedule(guided) private(b)) when( construct={parallel} : for schedule(static))
+#pragma omp parallel default(shared)
+#pragma omp parallel shared(i, n)
+#pragma omp parallel num_threads(nt)
+#pragma omp threadprivate(sum)
+#pragma omp parallel for order(concurrent)
+#pragma omp parallel for ordered
+#pragma omp parallel for copyin(sum)
+#pragma omp for order(reproducible: concurrent) nowait
+#pragma omp for order(reproducible: concurrent)
+#pragma omp for schedule(static) order(concurrent) nowait
+#pragma omp for schedule(static) order(concurrent)
+#pragma omp for schedule(static) order(unconstrained: concurrent)
+#pragma omp declare variant(fx1) match(construct={target})
+#pragma omp declare variant(fx2) match(construct={teams,parallel,for})
+#pragma omp declare variant(fx3) match(device={kind(gpu),isa(sm_70)})
+#pragma omp declare variant(fx4) match(device={arch(nvptx),isa(sm_70)})
+#pragma omp target teams distribute parallel for map(a[:4])
+#pragma omp task
+#pragma omp target data map(a[:n]) use_device_ptr(a)
+#pragma omp target parallel for
+#pragma omp target teams loop
+#pragma omp declare variant(kernel_target_ua) match(implementation={requires(unified_address)})
+#pragma omp declare variant(kernel_target_usm) match(implementation={requires(unified_shared_memory)})
+#pragma omp declare variant(kernel_target_usm_v2) match(implementation={requires(unified_shared_memory)}, user={condition(score(1): version==2)})
+#pragma omp taskyield
+#pragma omp target device(device_num) map(tofrom: on_init_dev)
+#pragma omp atomic write release
+#pragma omp atomic read acquire
+#pragma omp parallel for shared(x, y, index, n)
+#pragma omp atomic capture
+#pragma omp atomic hint(omp_sync_hint_uncontended)
+#pragma omp parallel shared(k)
+#pragma omp parallel private(i) shared(n)
+#pragma omp parallel for num_threads(2)
+#pragma omp atomic compare
+#pragma omp atomic compare capture
+#pragma omp parallel shared(x, y) private(ix_next, iy_next)
+#pragma omp critical (xaxis)
+#pragma omp critical (yaxis)
+#pragma omp critical (xaxis) hint(omp_sync_hint_contended)
+#pragma omp critical (yaxis) hint(omp_sync_hint_contended)
+#pragma omp depobj(obj) depend(inout: a)
+#pragma omp depobj(obj) update(in)
+#pragma omp depobj(obj) destroy(obj)
+#pragma omp task depend(depobj: *obj)
+#pragma omp task depend(in: a[:n])
+#pragma omp for ordered(1)
+#pragma omp ordered doacross(sink: i-1)
+#pragma omp ordered doacross(source: omp_cur_iteration)
+#pragma omp for ordered(2)
+#pragma omp ordered doacross(sink: i-1,j) doacross(sink: i,j-1)
+#pragma omp ordered doacross(source:)
+  ! InvalidClause
+  + ordered doacross(source:)
+#pragma omp parallel for ordered(2) private(i,j,k)
+#pragma omp ordered doacross(sink: i-1,j) doacross(sink: i+1,j) doacross(sink: i,j-1) doacross(sink: i,j+1)
+#pragma omp for collapse(2) ordered(2)
+#pragma omp parallel shared (x)
+#pragma omp parallel for ordered schedule(dynamic)
+#pragma omp for ordered
+#pragma omp parallel shared(lck) private(id)
+#pragma omp critical (name)
+#pragma omp taskloop
+#pragma omp parallel masked taskloop
+#pragma omp parallel masked taskloop simd
+#pragma omp task shared(x) depend(out: x)
+#pragma omp task shared(x) depend(in: x)
+#pragma omp task depend(out: a)
+#pragma omp task depend(out: b)
+#pragma omp task depend(in: a) depend(mutexinoutset: c)
+#pragma omp task depend(in: b) depend(mutexinoutset: c)
+#pragma omp task depend(out: v[i])
+#pragma omp task depend(iterator(it = 0:n), in: v[it])
+#pragma omp task shared(x) depend(inout: x) if(0)
+#pragma omp parallel masked num_threads(5)
+#pragma omp task depend(out: d)
+#pragma omp task depend(inout: omp_all_memory)
+#pragma omp task depend(in: a,d)
+#pragma omp parallel single
+#pragma omp task depend(inout:h) transparent(omp_impex)
+#pragma omp task depend(inout:M[i*20])
+#pragma omp parallel private(i,v) shared(R)
+#pragma omp task depend(inout: R)
+#pragma omp task depend(in: R)
+#pragma omp task depend(inoutset: R)
+#pragma omp atomic
+#pragma omp task private(ii, jj, kk) depend ( in: A[i:BS][k:BS], B[k:BS][j:BS] ) depend ( inout: C[i:BS][j:BS] )
+#pragma omp task depend(inout: x) shared(x)
+#pragma omp task shared(y)
+#pragma omp taskwait depend(in: x)
+#pragma omp task depend(in: x) depend(inout: y) shared(x, y)
+#pragma omp taskwait depend(in: x,y)
+#pragma omp task depend(out: c)
+#pragma omp task depend(in: c)
+#pragma omp task detach(event)
+#pragma omp task detach(event) if(0)
+#pragma omp task priority(i)
+#pragma omp task shared(x) mergeable
+#pragma omp task mergeable
+#pragma omp task final( pos > 3 /* arbitrary limit on recursion depth */ ) mergeable
+  = task final(pos > 3) mergeable
+#pragma omp task if(0)
+#pragma omp task final(1)
+#pragma omp task shared(i)
+#pragma omp task shared(j)
+#pragma omp task untied
+#pragma omp threadprivate(tp)
+#pragma omp taskloop private(j) grainsize(500) nogroup
+#pragma omp parallel shared(x1,x2) num_threads(16)
+#pragma omp taskloop nogroup
+#pragma omp task_iteration depend(inout: A[i]) depend(in: A[i-1])
+#pragma omp taskloop grainsize(strict: 4) nogroup
+#pragma omp task_iteration depend(inout: A[i]) depend(in: A[i-4]) if ((i % 4) == 0 || i == n-1)
+#pragma omp task depend(in: A[n-1])
+#pragma omp taskloop collapse(2) nogroup
+#pragma omp task_iteration depend(inout: B[i][j]) depend(in: B[i-1][j], B[i][j-1])
+#pragma omp task depend(in: B[n-1][n-1])
+[C++]
+#pragma omp declare simd linear(p: ref) simdlen(8)
+#pragma omp simd linear(p) simdlen(8)
+#pragma omp declare simd linear(p: ref) linear(i: uval)
+#pragma omp simd linear(p)
+#pragma omp task
+#pragma omp parallel private(y)
+#pragma omp declare induction(next : (Point, float)) inductor (omp_var = omp_var.nextPoint(omp_step)) collector(omp_step * omp_idx)
+#pragma omp parallel for induction(step(Separation), next : P)
+#pragma omp begin declare variant match(device={kind(host)})
+  ! ClauseNotAllowed
+  + begin declare variant match(device={kind(host)})
+#pragma omp end declare variant
+#pragma omp begin declare variant match(device={kind(nohost)})
+  ! ClauseNotAllowed
+  + begin declare variant match(device={kind(nohost)})
+#pragma omp for reduction(original(private),+: sum_v)
+  ! InvalidClause
+  + for reduction(original(private), +: sum_v)
+#pragma omp parallel
+#pragma omp for
+#pragma omp single
+#pragma omp scope reduction(+:s,nthrs)
+#pragma omp masked
+#pragma omp threadprivate(a, b)
+#pragma omp parallel for
+#pragma omp threadprivate(t1)
+#pragma omp threadprivate(t2)
+#pragma omp threadprivate(t3)
+#pragma omp threadprivate(i)
+#pragma omp declare reduction( + : V ) combiner( omp_out += omp_in ) initializer(omp_priv(omp_orig))
+#pragma omp declare reduction( + : std::vector<int> ) combiner( std::transform (omp_out.begin(), omp_out.end(), omp_in.begin(), omp_in.end(),std::plus<int>()) )
+#pragma omp declare reduction( merge : std::vector<int> ) combiner( omp_out.insert(omp_out.end(), omp_in.begin(), omp_in.end()) )
+#pragma omp declare reduction( merge : std::list<int> ) combiner( omp_out.merge(omp_in) )
+#pragma omp begin declare target
+#pragma omp end declare target
+#pragma omp target map(tofrom:res1)
+#pragma omp target map(tofrom:res2)
+#pragma omp target map(tofrom:res3)
+#pragma omp target map(from: res1)
+#pragma omp target
+#pragma omp target data map(sp[0])
+#pragma omp target data map(s)
+#pragma omp declare target enter(ss)
+#pragma omp target map(always,from:ss)
+#pragma omp target data map(to: v1[0:N], v2[:N]) map(from: p0[0:N])
+#pragma omp target map(to: v3[0:N], v4[:N]) map(from: p1[0:N])
+#pragma omp target map(alloc:p) map(to:p[:100]) map(to:a,b) map(from:buffer[:100])
+#pragma omp target enter data map(alloc:v[0:len])
+#pragma omp target exit data map(delete:v[0:len])
+#pragma omp requires unified_shared_memory
+#pragma omp target data map(d)
+#pragma omp declare simd linear(i) simdlen(4)
+#pragma omp declare simd linear(i) simdlen(8)
+#pragma omp parallel for num_threads(4)
+#pragma omp parallel num_threads(4)
+#pragma omp simd reduction(+:tmp) simdlen(4)
+#pragma omp simd reduction(+:tmp) simdlen(8)
+#pragma omp threadprivate(u, v)
+#pragma omp declare_target(a)
+#pragma omp declare_target link(b)
+#pragma omp declare_target(f)
+#pragma omp begin declare_target
+#pragma omp end declare_target
+#pragma omp parallel for default(none) shared(vec)
+#pragma omp parallel shared(ex)
+#pragma omp atomic write
+#pragma omp cancel for
+#pragma omp cancel parallel
+#pragma omp barrier
+#pragma omp metadirective when(user={condition(tasking)}: task shared(i))
+#pragma omp metadirective when(user={condition(tasking)}: task shared(j))
+#pragma omp metadirective when(user={condition(tasking)}: taskwait)
+#pragma omp parallel for private(i)
+[Fortran, free form]
+!$omp    simd
+!$omp declare simd(add1) uniform(fact)
+!$omp declare simd(add2) uniform(a,b,fact) linear(i:1)
+!$omp    simd private(tmp)
+!$omp    simd private(tmp) reduction(+:sum)
+!$omp    simd safelen(16)
+!$omp    do simd collapse(2) private(tmp)
+!$omp declare simd(foo) notinbranch
+!$omp   simd
+!$omp declare simd(goo) inbranch
+!$omp declare simd(fib) inbranch
+!$omp   simd private(j) lastprivate(pri)
+!$omp    declare simd(add_one2) linear(p: ref) simdlen(8)
+!$omp    simd linear(p) simdlen(8)
+!$omp    declare simd(add_one2) linear(p: ref) linear(i: uval)
+!$omp    simd linear(p)
+!$omp declare simd(func) simdlen(4) uniform(x, y) linear(i:val,step(1))
+!$omp simd linear(k)
+!$OMP PARALLEL PROC_BIND(SPREAD) NUM_THREADS(4)
+!$OMP END PARALLEL
+!$omp parallel num_threads(16) proc_bind(spread)
+!$omp end parallel
+!$OMP PARALLEL PROC_BIND(CLOSE) NUM_THREADS(4)
+!$omp parallel num_threads(16) proc_bind(close)
+!$OMP PARALLEL PROC_BIND(primary) NUM_THREADS(4)
+!$omp    task depend(out:B) shared(B) affinity(A)
+!$omp    end task
+!$omp    task depend(in:B) shared(B) affinity(A)
+!$omp    taskwait
+!$omp    parallel num_threads(omp_get_num_procs())
+!$omp    end parallel
+!$omp    parallel num_threads( omp_get_num_procs() )
+!$omp    parallel num_threads( omp_get_num_procs()/2 )
+!$omp    parallel num_threads(n_sockets) private(socket_num)
+!$omp    parallel num_threads(n_thrds)
+!$omp    parallel private(thrd_num,nchars) reduction(max:max_req_store)
+!$omp    parallel num_threads(n_procs) proc_bind(close)
+!$omp    parallel num_threads(n_sockets) private(socket_num) proc_bind(spread)
+!$omp parallel private(b, c)
+!$omp parallel private(i)
+!$omp parallel private(v)
+!$omp  target
+!$omp   end target
+!$omp   target
+!$OMP   THREADPRIVATE(WORK,SIZE,TOL)
+!$OMP   PARALLEL COPYIN(TOL,SIZE)
+!$OMP   END PARALLEL
+!$OMP   THREADPRIVATE (/XY/)
+!$OMP   SINGLE
+!$OMP   END SINGLE COPYPRIVATE (A,B,/XY/)
+!$OMP   END SINGLE COPYPRIVATE (TMP)
+!$OMP   MASKED
+!$OMP   END MASKED
+!$OMP   BARRIER
+!$OMP   END SINGLE NOWAIT
+!$OMP   END SINGLE COPYPRIVATE(NEW_LOCK)
+!$OMP   END SINGLE COPYPRIVATE(A,B)
+!$OMP THREADPRIVATE(/BLOCKX/)
+!$OMP   PARALLEL DEFAULT(NONE) PRIVATE(A) SHARED(Z) PRIVATE(J)
+!$OMP DO firstprivate(y)
+!$OMP PARALLEL PRIVATE(MYOFFSET)
+!$OMP PARALLEL SHARED(A,B,I1,I2)
+!$OMP SECTIONS
+!$OMP SECTION
+!$OMP END SECTIONS
+!$OMP SINGLE
+!$OMP END SINGLE
+!$OMP    PARALLEL PRIVATE (X)
+!$OMP    END PARALLEL
+!$OMP   PARALLEL PRIVATE (X)
+!$OMP   PARALLEL PRIVATE(X)
+!$OMP PARALLEL DO DEFAULT(PRIVATE) PRIVATE(I,J) LASTPRIVATE(A)
+!$OMP END PARALLEL DO
+!$OMP   PARALLEL PRIVATE(/BLOCK5/)
+!$OMP     MASKED
+!$OMP     END MASKED
+!$omp   parallel shared(a) num_threads(2)
+!$omp   end parallel
+!$omp     atomic
+!$OMP   PARALLEL PRIVATE (/C/)
+!$OMP   PARALLEL SHARED (X,Y)
+!$OMP   PARALLEL
+!$OMP     DO PRIVATE(/C/)
+!$OMP     END DO
+!$OMP     DO PRIVATE(X)
+!$OMP   PARALLEL SHARED (/C/)
+!$OMP   PARALLEL PRIVATE(/C/), SHARED(X)
+!$OMP   PARALLEL PRIVATE (/C/), SHARED(/C/)
+!$omp    parallel do reduction(+: result) induction(step(x),*: xi)
+!$omp    parallel do reduction(+: result) reduction(inscan,*: xi)
+!$omp       scan exclusive(xi)
+!$omp    parallel do reduction(+: result) lastprivate(xi)
+!$omp   declare induction(next : (Point, real)) inductor(omp_var = omp_var%nextPoint(omp_step)) collector(omp_step * omp_idx)
+!$omp   parallel do induction(step(Separation), next : P)
+!$OMP PARALLEL
+!$OMP DO LASTPRIVATE(I)
+!$omp    parallel do simd lastprivate(conditional: x)
+!$omp   do reduction(+: sum_v)
+!$omp   parallel private(s_v)
+!$omp   do reduction(original(private),+: sum_v)
+  ! InvalidClause
+  + do reduction(original(private), +: sum_v)
+!$omp   parallel reduction(+: x) num_threads(strict: 4)
+!$omp     do reduction(+: x)
+!$omp     end do
+!$OMP   PARALLEL PRIVATE(I) FIRSTPRIVATE(J)
+!$OMP       PARALLEL DO PRIVATE(A)
+!$OMP       END PARALLEL DO
+!$OMP   PARALLEL PRIVATE(A)
+!$OMP     PARALLEL DO PRIVATE(A)
+!$OMP     END PARALLEL DO
+!$OMP     PARALLEL DO PRIVATE(I) SHARED(X, Y, N) REDUCTION(+:A) REDUCTION(IEOR:B) REDUCTION(MIN:C) REDUCTION(MAX:D)
+!$OMP     PARALLEL SHARED(X, Y, A, B, C, D, N) PRIVATE(A_P, B_P, C_P, D_P)
+!$OMP       DO PRIVATE(I)
+!$OMP       CRITICAL
+!$OMP       END CRITICAL
+!$OMP     END PARALLEL
+!$OMP  PARALLEL DO REDUCTION(MAX: M)
+!$OMP PARALLEL DO REDUCTION(REN: N)
+!$OMP PARALLEL DO REDUCTION(MIN: R)
+!$OMP PARALLEL SHARED(A) PRIVATE(I)
+!$OMP MASKED
+!$OMP END MASKED
+!$OMP DO REDUCTION(+:A)
+!$omp   parallel do reduction(+:a)
+!$omp    parallel do simd reduction(inscan,+: x)
+!$omp       scan inclusive(x)
+!$omp       scan exclusive(x)
+!$omp    parallel do simd reduction(inscan,+: x) private(tmp)
+!$omp       scan init_complete
+!$omp    do
+!$omp    single
+!$omp    end single
+!$omp    scope reduction(+:s,nthrs)
+!$omp    end scope
+!$omp    masked
+!$omp    end masked
+!$omp    parallel
+!$omp    target teams distribute reduction(+:sum1)
+!$omp    target teams distribute reduction(+:sum2)
+!$omp    declare target enter(f)
+!$omp    declare target enter(g)
+!$omp    target data map(sum1, sum2)
+!$omp        target teams distribute reduction(+:sum1)
+!$omp        target teams distribute map(sum1) reduction(+:sum2)
+!$omp    end target data
+!$omp       declare target enter(device_compute)
+!$omp    parallel masked
+!$omp       taskgroup task_reduction(+:sum)
+!$omp          target in_reduction(+:sum) nowait
+!$omp          end target
+!$omp          task in_reduction(+:sum)
+!$omp          end task
+!$omp       end taskgroup
+!$omp    end parallel masked
+!$omp    declare target enter(device_compute)
+!$omp    parallel sections reduction(task,+:sum)
+!$omp       section
+!$omp    end parallel sections
+!$omp    parallel masked reduction(task,+:sum)
+!$omp     taskgroup task_reduction(+: res)
+!$omp             task in_reduction(+: res)
+!$omp             end task
+!$omp     end taskgroup
+!$omp     parallel
+!$omp     single
+!$omp     end single
+!$omp     end parallel
+!$omp    parallel num_threads(M) reduction(task,+:x)
+!$omp      single
+!$omp          task in_reduction(+:x)
+!$omp      end single
+!$omp    parallel do num_threads(M) reduction(task,+:x)
+!$omp            task in_reduction(+:x)
+!$omp            end task
+!$omp     taskloop reduction(+: res)
+!$omp     end taskloop
+!$omp         task in_reduction(+: res)
+!$omp         end task
+!$omp         taskloop in_reduction(+: res) nogroup
+!$omp         end taskloop
+!$omp   parallel masked
+!$omp   taskloop reduction(+:asum)
+!$omp   end taskloop
+!$omp   end parallel masked
+!$omp   parallel reduction(task, +:asum)
+!$omp      masked
+!$omp      task            in_reduction(+:asum)
+!$omp      end task
+!$omp      end masked
+!$omp      masked taskloop in_reduction(+:asum)
+!$omp      end masked taskloop
+!$omp   taskloop simd reduction(+:asum)
+!$omp   end taskloop simd
+!$omp     masked
+!$omp     task                 in_reduction(+:asum)
+!$omp     end task
+!$omp     end masked
+!$omp     masked taskloop simd in_reduction(+:asum)
+!$omp     end masked taskloop simd
+!$OMP   THREADPRIVATE(/INC_COMMON/)
+!$OMP   THREADPRIVATE(/T/)
+!$OMP       PARALLEL COPYIN(/T/)
+!$OMP       END PARALLEL
+!$OMP       THREADPRIVATE(/T/)
+!$OMP   THREADPRIVATE(A, I, PTR)
+!$OMP   PARALLEL COPYIN(I, PTR)
+!$OMP     CRITICAL
+!$OMP     END CRITICAL
+!$OMP   THREADPRIVATE(WORK)
+!$OMP   PARALLEL PRIVATE(THE_SUM)
+!$omp   declare reduction(min : point) combiner(minproc(omp_out, omp_in)) initializer(omp_priv = point(HUGE(0), HUGE(0)))
+!$omp   declare reduction(max : point) combiner(maxproc(omp_out, omp_in)) initializer(omp_priv = point(0, 0))
+!$omp   parallel do reduction(min:minp) reduction(max:maxp)
+!$omp   declare reduction( min : point ) combiner(omp_out = point(min(omp_out%x, omp_in%x), min(omp_out%y, omp_in%y))) initializer(omp_priv = point(HUGE(0), HUGE(0)))
+!$omp   declare reduction( max : point ) combiner(omp_out = point(max(omp_out%x, omp_in%x), max(omp_out%y, omp_in%y))) initializer(omp_priv = point(0, 0))
+!$omp   parallel do reduction(min: minp) reduction(max: maxp)
+!$omp    declare reduction(maxloc: mx_s) combiner(mx_combine(omp_out, omp_in)) initializer(mx_init(omp_priv, omp_orig))
+!$omp    parallel do reduction(maxloc: mx)
+!$omp declare reduction(.add. : dt) combiner(omp_out=omp_out.add.omp_in)initializer(dt_init(omp_priv))
+!$omp parallel do reduction(.add.: xdt1)
+!$omp end parallel do
+!$omp    target data map( A(1:4) )
+!$omp      target map( A(8:27) )
+!$omp      end target
+!$omp      target map( p(4:23) )
+!$omp      target map( p(8:27) )
+!$omp    target data map( A(1:10) )
+!$omp      target map( p(4:10) )
+!$omp          declare target enter(do_work)
+!$omp          declare target enter(other_work)
+!$omp    target data map(a)
+!$omp       target
+!$omp       end target
+!$omp       target update from( a(1,1:ny), a(nx,1:ny) )
+!$omp       target update to( a(0,1:ny), a(nx+1,1:ny) )
+!$omp    declare target
+!$omp       task shared(z)
+!$omp       target map(z(C:C+CHUNKSZ-1))
+!$omp       parallel do
+!$omp       end task
+!$omp    declare target (init)
+!$omp    target data map(v1,v2)
+!$omp    task shared(v1,v2) depend(out: N)
+!$omp       target device(idev)
+!$omp    task shared(v1,v2,p) depend(in: N)
+!$omp       target device(idev) map(from: p)
+!$omp          parallel do
+!$omp       masked
+!$omp       target teams distribute parallel do nowait map(to: v1(1:n/2)) map(to: v2(1:n/2)) map(from: vxv(1:n/2))
+!$omp       end masked
+!$omp       do schedule(dynamic,chunk)
+!$omp    parallel num_threads(2)
+!$omp       single
+!$omp          task depend(out:v1)
+!$omp          task depend(out:v2)
+!$omp          target nowait depend(in:v1,v2) depend(out:p) map(to:v1,v2) map(from: p)
+!$omp          task depend(in:p)
+!$omp   target map(tofrom: x) nowait(is_deferred)
+!$omp     taskwait
+!$omp     declare target
+!$omp       declare target
+!$omp    target if( N > THRESHOLD )
+!$omp    end target
+!$omp    target
+!$omp declare target
+!$omp declare target (N, p, v1, v2)
+!$omp    target update to(v1, v2)
+!$omp    parallel do
+!$omp    target update from (p)
+!$omp declare target (N,Q)
+!$omp    target map(tofrom: tmp)
+!$omp    parallel do reduction(+:tmp)
+!$omp declare simd uniform(i) linear(k) notinbranch
+!$omp    parallel do private(tmp1) reduction(+:tmp)
+!$omp       simd reduction(+:tmp1)
+!$omp    declare target link(sp,sv1,sv2)
+!$omp    declare target link(dp,dv1,dv2)
+!$omp    target map(to:sv1,sv2) map(from:sp)
+!$omp    target map(to:dv1,dv2) map(from:dp)
+!$omp    declare target enter(foo) device_type(nohost)
+!$omp    declare variant(foo_onhost) match(device={kind(host)})
+!$omp   declare target enter(fun1) indirect
+!$omp   declare target enter(fun2) indirect
+!$omp   target map(from: ret_val)
+!$omp       parallel do private(i) num_threads(nthreads)
+!$omp    target device(42) map(p, v1, v2)
+!$omp    target if(do_offload) map(to: v1, v2) map(from: p)
+!$omp    parallel do if(N>1000)
+!$omp   target is_device_ptr(cp) device(targ_dev)
+!$omp    target device(targ_dev) is_device_ptr(cp_dst)
+!$omp    target device(targ_dev) map(h_fp)
+!$omp   taskwait
+!$omp    declare target enter(do_more_work)
+!$omp    depobj(obj) depend(out: d_buf(1:N))
+!$omp    target has_device_addr(d_buf) depend(depobj: obj)
+!$omp    target map(v1,v2,p)
+!$omp    target map(to: v1,v2) map(from: p)
+!$omp    target map(to: v1(1:N), v2(:N)) map(from: p(1:N))
+!$omp    target if(N>THRESHHOLD1) map(to: v1, v2 ) map(from: p)
+!$omp       parallel do if(N>THRESHOLD2)
+!$omp    target parallel do if(target: N>THRESHHOLD1) if(parallel: N>THRESHOLD2) map(to: v1, v2) map(from: p)
+!$omp    end target parallel do
+!$omp     target update to(arr(ioff:ioff+CS-1)) device(dev)
+!$omp     target map(tofrom: arr(ioff:ioff+CS-1)) device(dev)
+!$omp     end target
+!$omp     target update from(arr(ioff:ioff+CS-1)) device(dev)
+!$omp    target data map(to: v1, v2) map(from: p)
+!$omp    target data map(from: p)
+!$omp       target map(to: v1, v2 )
+!$omp       target data map(Q)
+!$omp         target map(tofrom: tmp)
+!$omp            parallel do reduction(+:tmp)
+!$omp         end target
+!$omp         target
+!$omp            parallel do
+!$omp       end target data
+!$omp    target data map(to: v1, v2) map(from: p0)
+!$omp    target map(to: v3, v4) map(from: p1)
+!$omp    target data if(N>THRESHOLD) map(from: p)
+!$omp       target if(N>THRESHOLD) map(to: v1, v2)
+!$omp     target defaultmap( firstprivate: scalar) defaultmap(tofrom: aggregate) defaultmap(tofrom: allocatable) defaultmap(default: pointer)
+!$omp     target defaultmap(none) map(tofrom: s, A, D)
+!$omp     target defaultmap(tofrom: scalar) firstprivate(s1,s2)
+!$omp     target defaultmap(firstprivate: aggregate ) defaultmap(firstprivate: allocatable) map(from: s1, s2)
+!$omp     target defaultmap(to: all) map(from: s3)
+!$omp      declare target(d)
+!$omp   target map(b)
+!$omp   target data map(c)
+!$omp     target map(always,tofrom:c)
+!$omp   end target data
+!$omp   target map(always,tofrom:d)
+!$omp    declare mapper(myvec_t :: v) map(v, v%data(1:v%len))
+!$omp   declare target
+!$omp     declare mapper( left_id: dzmat_t :: v) map( v%r_m(N,  1:N/2),v%i_m(N, 1:N/2))
+  ! InvalidClause
+  + declare mapper(left_id: dzmat_t :: v) map(v%r_m(n, 1:n / 2), v%i_m(n, 1:n / 2))
+!$omp     declare mapper(right_id: dzmat_t :: v) map( v%r_m(N,N/2+1:N),v%i_m(N,N/2+1:N))
+  ! InvalidClause
+  + declare mapper(right_id: dzmat_t :: v) map(v%r_m(n, n / 2 + 1:n), v%i_m(n, n / 2 + 1:n))
+!$omp   target map(mapper( left_id), tofrom: a,b) device(0) firstprivate(is,ie) nowait
+!$omp   target map(mapper(right_id), tofrom: a,b) device(1) firstprivate(is,ie) nowait
+!$omp    declare mapper(myvec_t :: v) map(v, v%data(:))
+!$omp   declare mapper(mypoints_t :: v) map(v%x, v%x(1)) map(alloc:v%scratch)
+!$omp    target map(P)
+!$omp    declare mapper(deep_copy: T :: s) map(s, s%ptr(:s%buf_size))
+!$omp     begin metadirective when(user={condition(accessible)}: target)otherwise(target map(mapper(deep_copy),tofrom:s))
+!$omp     end   metadirective
+!$omp   requires reverse_offload
+!$omp   declare target device_type(host)
+!$omp    target map(A)
+!$omp            target device(ancestor: 1) map(always,to: A(i))
+!$omp            end target
+!$omp       target enter data map(alloc:A)
+!$omp       target exit data map(delete:A)
+!$omp       target update to(v1, v2)
+!$omp       target update if(changed) to(v1(:N))
+!$omp       target update if(changed) to(v2(:N))
+!$omp       declare mapper(custom: T :: v) map(to:v%x) map(from:v%y) map(alloc: v%z)
+!$omp        target data map(mapper(custom),tofrom: s)
+!$omp        target update to(mapper(custom) : s)
+!$omp        target map(from: a,b,c)
+!$omp        end target
+!$omp        target update from(mapper(custom) : s)
+!$omp        end target data
+!$omp     target map(to: B, C) map(tofrom: sum0, sum1)
+!$omp     teams num_teams(2)
+!$omp          parallel do reduction(+:sum0)
+!$omp          parallel do reduction(+:sum1)
+!$omp     end teams
+!$omp     target map(to: B, C) map(tofrom: sum)
+!$omp     teams num_teams(num_teams) thread_limit(block_threads) reduction(+:sum)
+!$omp     distribute
+!$omp           parallel do reduction(+:sum)
+!$omp    target teams map(to: B, C) defaultmap(tofrom:scalar) reduction(+:sum)
+!$omp    distribute parallel do reduction(+:sum)
+!$omp    end target teams
+!$omp    target map(to: B, C) map(tofrom: sum)
+!$omp    teams num_teams(8) thread_limit(16) reduction(+:sum)
+!$omp    distribute parallel do reduction(+:sum) dist_schedule(static, 1024) schedule(static, 64)
+!$omp    end teams
+!$omp    target teams map(to: v1, v2) map(from: p)
+!$omp       distribute simd
+!$omp       distribute parallel do simd
+!$OMP   DECLARE TARGET LOCAL(x)
+!$OMP   TARGET
+!$OMP   END TARGET
+!$OMP   TEAMS NUM_TEAMS(x)
+!$OMP   END TEAMS
+!$omp    requires unified_shared_memory
+!$omp     parallel num_threads(NT)
+!$omp         do schedule(static,chunks)
+!$omp   parallel num_threads(2)
+!$omp      parallel num_threads(2)
+!$omp      end parallel
+!$omp parallel do num_threads(NT)
+!$omp parallel num_threads(NT)
+!$omp do
+!$omp      parallel do num_threads(NT)
+!$omp       parallel do num_threads(NT)
+!$omp      parallel num_threads(NT)
+!$omp      do
+!$omp    tile sizes(10) apply(intratile: unroll partial(2) apply(reverse))
+!$omp     unroll partial(2) apply(reverse)
+!$omp     reverse
+!$omp     for collapse(2)
+  ! NotAvailableInVersion
+  + for collapse(2)
+!$omp     tile sizes(16,16) apply(grid: interchange,reverse)
+!$omp    do collapse(2)
+!$omp    interchange
+!$omp    reverse
+!$omp    unroll
+!$omp    tile sizes(4)
+!$omp    tile sizes(4) apply(grid: unroll)
+!$omp     tile sizes(4,4) apply(grid: interchange, nothing) apply(intratile: nothing, interchange)
+!$omp    tile sizes(4,5) apply(grid(1): reverse) apply(intratile(2): unroll)
+!$omp    nothing
+!$omp       nothing
+!$omp       interchange
+!$omp    tile sizes(4,5) apply(grid: reverse,nothing) apply(intratile: nothing,unroll)
+!$omp             unroll
+!$omp    tile sizes(4,16)
+!$omp    parallel do schedule(static)
+!$omp       do schedule(static)
+!$omp       end do nowait
+!$omp     parallel do
+!$omp     tile sizes(5,16)
+!$omp     tile sizes(4, 4)
+!$omp     tile sizes(4,4)
+!$omp    unroll full
+!$omp    unroll partial(4)
+!$omp    unroll partial
+!$omp     unroll partial(4)
+!$omp    allocators allocate(allocator(xy_alloc): x, y)
+!$omp       do simd simdlen(16) aligned(x,y: 64)
+!$omp    allocators allocate(allocator(my_alloctr), align(64): a)
+!$omp    allocators allocate(my_alloctr: c)
+!$omp      declare target
+!$omp    allocate(v1,v2) allocator(omp_high_bw_mem_alloc)
+!$omp    allocate(v3,v4) allocator(omp_default_mem_alloc)
+!$omp    target map(to: v3, v4) map(from:v3)
+!$omp    task private(v5,v6) allocate(allocator(omp_low_lat_mem_alloc):v5,v6)
+!$omp      declare target(calc)
+!$omp     target uses_allocators(omp_cgroup_mem_alloc)
+!$omp     teams  reduction(+:xbuf) thread_limit(N) allocate(omp_cgroup_mem_alloc:xbuf) num_teams(4)
+!$omp         parallel do
+!$omp     parallel do reduction(+:sum)
+!$omp      target uses_allocators(traits(cgroup_traits): cgroup_alloc)
+!$omp      teams  reduction(+:xbuf) thread_limit(N) allocate(cgroup_alloc:xbuf) num_teams(4)
+!$omp      target uses_allocators(cgroup_alloc)
+!$omp     requires dynamic_allocators
+!$omp     declare target(cgroup_alloc)
+!$omp      target teams reduction(+:xbuf) thread_limit(N) allocate(omp_cgroup_mem_alloc:xbuf) num_teams(4)
+!$omp     end target teams
+!$omp     target
+!$omp      target
+!$omp      teams reduction(+:xbuf) thread_limit(N) allocate(cgroup_alloc:xbuf) num_teams(4)
+!$OMP PARALLEL SHARED(A) PRIVATE(MYTHREAD)
+!$OMP PARALLEL NUM_THREADS(2) SHARED(X)
+!$OMP     ATOMIC WRITE
+!$OMP     ATOMIC READ
+!$OMP  BARRIER
+!$OMP  PARALLEL NUM_THREADS(2)
+!$OMP       FLUSH(FLAG, DATA)
+!$OMP       ATOMIC WRITE
+!$OMP          ATOMIC READ
+!$OMP  END PARALLEL
+!$OMP  PARALLEL NUM_THREADS(3)
+!$OMP        FLUSH
+!$OMP        ATOMIC UPDATE
+!$OMP           ATOMIC READ
+!$OMP        FLUSH(DATA1)
+!$OMP        FLUSH(DATA0, DATA1)
+!$omp   parallel private(myid,tmp) num_threads(2)
+!$omp       atomic write
+!$omp       flush(b)
+!$omp       flush(a)
+!$omp       atomic read
+!$omp       flush(a,b)
+!$omp do collapse(2) private(i,j,k)
+!$omp end do
+!$omp parallel
+!$omp do private(j,k) collapse(2) lastprivate(jlast, klast)
+!$omp single
+!$omp end single
+!$omp parallel num_threads(2)
+!$omp do collapse(2) ordered private(j,k) schedule(static,3)
+!$omp ordered
+!$omp end ordered
+!$omp   parallel do collapse(2) private(k,temp)
+!$OMP     DO
+!$OMP   DO
+!$OMP   ENDDO
+  = end do
+!$omp sections firstprivate ( section_count )
+!$omp section
+!$omp end sections
+!$OMP   PARALLEL DO SCHEDULE(STATIC)
+!$OMP   END PARALLEL DO
+!$OMP    PARALLEL PRIVATE(I)
+!$omp    teams num_teams(nteams_required) thread_limit(max_thrds) private(tm_id)
+!$omp          parallel
+!$omp             do
+!$omp             do simd simdlen(8)
+!$omp          end parallel
+!$omp             do simd simdlen(4)
+!$omp    do linear(j:1)
+!$omp   parallel
+!$omp     loop
+!$omp     loop bind(teams)
+!$omp       loop
+!$omp   teams num_teams(4)
+!$omp   end teams
+!$OMP     DO PRIVATE(I)
+!$OMP     SINGLE
+!$OMP     END SINGLE
+!$OMP     DO PRIVATE(I,Y,ERROR), REDUCTION(+:TOOBIG)
+!$OMP   MASKED FILTER(1)
+!$OMP DO
+!$OMP END DO NOWAIT
+!$OMP DO SCHEDULE(STATIC)
+!$OMP     PARALLEL NUM_THREADS(10)
+!$omp barrier
+!$OMP PARALLEL DEFAULT(PRIVATE) SHARED(X,NPOINTS)
+!$OMP PARALLEL DO
+!$OMP PARALLEL SECTIONS
+!$OMP END PARALLEL SECTIONS
+!$OMP   PARALLEL SHARED(X,NPOINTS) PRIVATE(IAM, IPOINTS)
+!$OMP END SINGLE NOWAIT
+!$OMP    PARALLEL
+!$OMP     WORKSHARE
+!$OMP     END WORKSHARE
+!$OMP     END WORKSHARE NOWAIT
+!$OMP       ATOMIC UPDATE
+!$OMP   PARALLEL SHARED(SHR)
+!$OMP   PARALLEL PRIVATE(PRI)
+!$omp   assumes no_parallelism
+!$omp    target teams distribute parallel do map(tofrom: A)
+!$omp    assume holds (8*(N/8) == N .and. N>0)
+!$omp    end assume
+!$omp    assume no_openmp
+!$omp    target teams loop map(to: arr) map(from: arr_bang)
+!$omp       assume no_parallelism
+!$omp       end assume
+!$omp parallel shared(err)
+!$omp do private(s, B)
+!$omp cancellation point do
+  = cancellation point for
+!$omp atomic write
+!$omp cancel do
+  = cancel for
+!$omp task shared(found) if(level<10)
+!$omp end atomic
+!$omp cancel taskgroup
+!$omp end task
+!$omp taskwait
+!$omp parallel shared(found, tree, value)
+!$omp masked
+!$omp taskgroup
+!$omp end taskgroup
+!$omp end masked
+!$omp        declare variant( p_vxv ) match( construct={parallel} )
+!$omp        declare variant( t_vxv ) match( construct={target}   )
+!$omp       do
+!$omp    target teams map(to: v1,v2) map(from: v3)
+!$omp       declare variant( avx512_saxpy ) match(device={isa("core-avx512")})
+!$omp       parallel do simd simdlen(16) aligned(x,y: 64)
+!$omp      declare variant(foo_variant1) match(user={condition(foo_sub)})
+!$omp      declare variant(foo_variant2) match(construct={dispatch},user={condition(foo_sub)})
+!$omp   dispatch
+!$omp   dispatch novariants(.true.)
+!$omp   dispatch nocontext(.true.)
+!$omp  metadirective when(implementation={vendor(gnu)}: nothing) otherwise(error at(compilation) severity(fatal) message("GNU compiler required."))
+!$omp     error at(execution) severity(fatal) message("3 or more procs required.")
+!$omp   parallel master
+!$omp    error at(compilation) severity(warning) message("Notice: masteris deprecated.")
+!$omp    error at(execution) severity(warning) message("Notice: masked to be used in next release.")
+!$omp   end parallel master
+!$omp       parallel
+!$omp       end parallel
+!$omp    parallel num_threads(8)
+!$omp    parallel num_threads(8,2)
+!$omp     target map(to:v1,v2) map(from:v3) device(0)
+!$omp     metadirective when(device={arch("nvptx")}: teams loop) otherwise(parallel loop)
+!$omp     target device(idev)
+!$omp     begin metadirective when(implementation={vendor(nvidia)}, device={arch("kepler")}: teams num_teams(512) thread_limit(32)) when(implementation={vendor(amd)}, device={arch("fiji")}: teams num_teams(512) thread_limit(64)) otherwise(teams)
+!$omp     distribute parallel do
+!$omp     end metadirective
+!$omp     metadirective when(construct={target}: distribute parallel do)otherwise(parallel do simd)
+!$omp       target teams map(from: d)
+!$omp       end target teams
+!$omp    metadirective when(user={condition(use_gpu)}: target teams distribute parallel do private(b) map(from:a(1:n))) otherwise(paralleldo)
+  = metadirective when(user={condition(use_gpu)}: target teams distribute parallel do private(b) map(from: a(1:n))) otherwise(parallel do)
+!$omp    begin metadirective when(user={condition(run_parallel)}: parallel)
+!$omp     metadirective when(construct={parallel}, user={condition(unbalanced)}: do schedule(guided) private(b)) when(construct={parallel}: do schedule(static))
+!$omp    end metadirective
+!$OMP   PARALLEL DEFAULT(SHARED)
+!$OMP       PARALLEL SHARED(I,N)
+!$OMP         DO
+!$OMP PARALLEL DEFAULT(SHARED)
+!$OMP       DO
+!$OMP       SINGLE
+!$OMP       END SINGLE
+!$OMP       BARRIER
+!$omp parallel do private(r) reduction(+:s)
+!$omp    threadprivate(sum)
+!$omp    parallel do order(concurrent)
+!$omp    parallel do ordered
+!$omp       ordered
+!$omp       end ordered
+!$omp    parallel do copyin(sum)
+!$omp       do order(reproducible: concurrent)
+!$omp       do schedule(static) order(concurrent)
+!$omp       do schedule(static) order(unconstrained: concurrent)
+!$omp requires unified_shared_memory
+!$omp       declare variant(fx1) match(construct={target})
+!$omp       declare variant(fx2) match(construct={teams,parallel,do})
+!$omp       declare variant(fx3) match(device={kind(gpu),isa(sm_70)})
+!$omp       declare variant(fx4) match(device={arch(nvptx),isa(sm_70)})
+!$omp    target teams distribute parallel do map(a)
+!$omp       task
+!$omp       declare variant(kernel_target_ua) match(implementation={requires(unified_address)})
+!$omp       declare variant(kernel_target_usm) match(implementation={requires(unified_shared_memory)})
+!$omp       declare variant(kernel_target_usm_v2) match(implementation={requires(unified_shared_memory)}, user={condition(score(1): version==2)})
+!$omp       target data map(a(:n)) use_device_ptr(c_ap)
+!$omp       target parallel do
+!$omp       target teams loop
+!$OMP     FLUSH(A)
+!$OMP     BARRIER
+!$OMP     TASKWAIT
+!$OMP     TASKYIELD
+!$OMP   FLUSH(A)
+!$OMP   TASKWAIT
+!$OMP   TASKYIELD
+!$omp   target  device(device_num) map(tofrom: on_init_dev)
+!$omp    parallel num_threads(2) private(thrd, tmp)
+!$omp          critical
+!$omp          end critical
+!$omp             critical
+!$omp             end critical
+!$omp          atomic write release
+!$omp          end atomic
+!$omp             atomic read acquire
+!$omp             end atomic
+!$omp          flush
+!$omp          atomic write
+!$omp             atomic read
+!$omp    parallel num_threads(2) private(thrd) private(tmp)
+!$omp            atomic read acquire
+!$omp            end atomic
+!$OMP   PARALLEL DO SHARED(X, Y, INDEX, N)
+!$omp atomic read
+!$omp atomic capture
+!$omp flush
+!$omp       atomic hint(omp_sync_hint_uncontended)
+!$OMP     ATOMIC UPDATE
+!$OMP   ATOMIC UPDATE
+!$OMP   PARALLEL SHARED(K)
+!$OMP   PARALLEL PRIVATE(I) SHARED(N)
+!$OMP PARALLEL SHARED(X, Y) PRIVATE(IX_NEXT, IY_NEXT)
+!$OMP CRITICAL(XAXIS)
+!$OMP END CRITICAL(XAXIS)
+!$OMP CRITICAL(YAXIS)
+!$OMP END CRITICAL(YAXIS)
+!$OMP CRITICAL(XAXIS) HINT(OMP_SYNC_HINT_CONTENDED)
+!$OMP CRITICAL(YAXIS) HINT(OMP_SYNC_HINT_CONTENDED)
+!$omp     depobj(obj) depend(inout: a)
+!$omp     depobj(obj) update(in)
+!$omp     depobj(obj) destroy(obj)
+!$omp        task depend(depobj: obj)
+!$omp        end task
+!$omp        task depend(in: a)
+!$omp   do ordered(1)
+!$omp   ordered doacross(sink: i-1)
+!$omp   ordered doacross(source: omp_cur_iteration)
+!$omp   do ordered(2)
+!$omp     ordered doacross(sink: j-1,i) doacross(sink: j,i-1)
+!$omp     ordered doacross(source:)
+  ! InvalidClause
+  + ordered doacross(source:)
+!$omp parallel do ordered(2) private(i,j,k,tmp1,tmp2,tmp3)
+!$omp     ordered doacross(sink: i-1,j) doacross(sink: i+1,j) doacross(sink: i,j-1) doacross(sink: i,j+1)
+!$omp   do collapse(2) ordered(2)
+!$omp     ordered doacross(sink: j,i-1) doacross(sink: j-1,i)
+!$OMP   PARALLEL DO PRIVATE(I)
+!$omp parallel shared (x)
+!$OMP   PARALLEL SECTIONS
+!$OMP   SECTION
+!$OMP   END PARALLEL SECTIONS
+!$OMP ORDERED
+!$OMP END ORDERED
+!$OMP PARALLEL DO ORDERED SCHEDULE(DYNAMIC)
+!$OMP   DO ORDERED
+!$OMP     ORDERED
+!$OMP     END ORDERED
+!$OMP       ORDERED
+!$OMP       END ORDERED
+!$OMP   PARALLEL SHARED(LCK) PRIVATE(ID)
+!$OMP     SECTION
+!$OMP       CRITICAL (NAME)
+!$OMP         PARALLEL
+!$OMP           SINGLE
+!$OMP           END SINGLE
+!$OMP         END PARALLEL
+!$OMP       END CRITICAL (NAME)
+!$omp    taskloop
+!$omp    end taskloop
+!$omp    parallel masked taskloop
+!$omp    end parallel masked taskloop
+!$omp    parallel masked taskloop simd
+!$omp    end parallel masked taskloop simd
+!$omp       task shared(x) depend(out: x)
+!$omp       task shared(x) depend(in: x)
+!$omp       task depend(out: a)
+!$omp       task depend(out: b)
+!$omp       task depend(in: a) depend(mutexinoutset: c)
+!$omp       task depend(in: b) depend(mutexinoutset: c)
+!$omp             task depend(out: v(i))
+!$omp         task depend(iterator(it = 1:n), in: v(it))
+!$omp       task shared(x) depend(inout: x) if(.false.)
+!$omp   parallel masked  num_threads(5)
+!$omp     task
+!$omp     task depend(out: a)
+!$omp     task depend(out: d)
+!$omp     task depend(inout: omp_all_memory)
+!$omp     task depend(in: a,d)
+!$omp   parallel single
+!$omp       task depend(inout:h) transparent(omp_impex)
+!$omp   end parallel single
+!$omp       task depend(inout:M(i*N_COLS))
+!$omp       taskwait
+!$omp   parallel private(i,v) shared(R)
+!$omp   single
+!$omp       task depend(inout: R)
+!$omp     task depend(in: R)
+!$omp       task depend(inoutset: R)
+!$omp         atomic
+!$omp   end single
+!$omp task shared(A,B,C) private(ii,jj,kk) depend(in: A(i:i+BM, k:k+BM),B(k:k+BM, j:j+BM)) depend(inout: C(i:i+BM, j:j+BM))
+!$omp     task depend(inout: x) shared(x)
+!$omp     task shared(y)
+!$omp     taskwait depend(in: x)
+!$omp     task depend(in: x) depend(inout: y) shared(x, y)
+!$omp     taskwait depend(in: x,y)
+!$omp       task depend(out: c)
+!$omp       task depend(in: c)
+!$omp   masked
+!$omp     task detach(event)
+!$omp   end masked
+!$omp    parallel private(i)
+!$omp       task priority(i)
+!$omp task
+!$OMP              TASK
+!$OMP              END TASK
+!$omp          task
+!$omp                      task
+!$omp                      end task
+!$omp task shared(x) mergeable
+!$omp task mergeable
+!$omp task final(pos > LIMIT) mergeable
+!$omp task if(.FALSE.)
+!$omp task final(.TRUE.)
+!$OMP          TASKWAIT
+!$OMP              PARALLEL PRIVATE(P)
+!$OMP                  SINGLE
+!$OMP                         TASK
+!$OMP                         END TASK
+!$OMP                  END SINGLE
+!$OMP              END PARALLEL
+!$OMP TASK SHARED(i)
+!$OMP END TASK
+!$OMP TASK SHARED(j)
+!$OMP TASKWAIT
+!$omp task untied
+!$omp threadprivate(tp)
+!$omp critical
+!$omp end critical
+!$omp taskloop private(j) grainsize(500) nogroup
+!$omp end taskloop
+!$omp     parallel shared(x1,x2) num_threads(T)
+!$omp     taskloop
+!$omp         end atomic
+!$omp    taskloop nogroup
+!$omp       task_iteration depend(inout: A(i)) depend(in: A(i-1))
+!$omp    taskloop grainsize(strict: 4) nogroup
+!$omp       task_iteration depend(inout: A(i)) depend(in: A(i-4)) if(mod(i, 4) == 1 .or. i == n)
+!$omp    task depend(in: A(n))
+!$omp    taskloop collapse(2) nogroup
+!$omp          task_iteration depend(inout: B(i,j)) depend(in: B(i-1,j),B(i,j-1))
+!$omp    task depend(in: B(n,n))
+!$omp      task
+!$omp          taskyield
