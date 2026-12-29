@@ -195,13 +195,15 @@ pub const fn openmp_directive_availability(
         | D::Metadirective
         | D::Requires
         | D::Scan
-        | D::TargetLoop
+        | D::ParallelLoop
+        | D::TargetParallelLoop
         | D::TargetTeamsLoop
         | D::TeamsLoop => Availability::since(V::V5_0, All),
-        D::ParallelLoop => Availability::since(V::V5_0, All),
-        D::EndLoop | D::EndTargetLoop | D::EndTargetTeamsLoop | D::EndTeamsLoop => {
-            Availability::since(V::V5_0, Fortran)
-        }
+        D::EndLoop
+        | D::EndParallelLoop
+        | D::EndTargetParallelLoop
+        | D::EndTargetTeamsLoop
+        | D::EndTeamsLoop => Availability::since(V::V5_0, Fortran),
         D::MasterTaskloop
         | D::MasterTaskloopSimd
         | D::ParallelMaster
@@ -247,29 +249,27 @@ pub const fn openmp_directive_availability(
         | D::Fuse
         | D::Groupprivate
         | D::Interchange
+        | D::ParallelSingle
         | D::Reverse
         | D::Split
         | D::Stripe
+        | D::TargetLoop
         | D::TaskIteration
         | D::Taskgraph => Availability::since(V::V6_0, All),
-        D::DistributeParallelLoop
-        | D::DistributeParallelLoopSimd
-        | D::ParallelLoopSimd
-        | D::ParallelSingle
-        | D::TargetLoopSimd
-        | D::TargetParallelLoop
-        | D::TargetParallelLoopSimd
-        | D::TargetTeamsDistributeParallelLoop
-        | D::TargetTeamsDistributeParallelLoopSimd
-        | D::TargetTeamsLoopSimd
-        | D::TeamsDistributeParallelLoop
-        | D::TeamsDistributeParallelLoopSimd
-        | D::TeamsLoopSimd => Availability::since(V::V6_0, All),
-        D::TargetTeamsWorkdistribute | D::Workdistribute => Availability::since(V::V6_0, Fortran),
-        D::EndParallelLoop
+        D::EndFuse
+        | D::EndInterchange
         | D::EndParallelSingle
-        | D::EndTargetParallelLoop
-        | D::EndTargetTeamsWorkdistribute => Availability::since(V::V6_0, Fortran),
+        | D::EndReverse
+        | D::EndSplit
+        | D::EndStripe
+        | D::EndTargetLoop
+        | D::EndTargetTeamsWorkdistribute
+        | D::EndTaskgraph
+        | D::EndTeamsWorkdistribute
+        | D::EndWorkdistribute
+        | D::TargetTeamsWorkdistribute
+        | D::TeamsWorkdistribute
+        | D::Workdistribute => Availability::since(V::V6_0, Fortran),
     }
 }
 
@@ -349,6 +349,22 @@ mod tests {
             assert!(versions.contains(introduced));
             assert!(versions.contains(OpenMpVersion::V5_2));
             assert!(versions.contains(OpenMpVersion::V6_0));
+        }
+    }
+
+    #[test]
+    fn combined_loop_directives_came_in_two_versions() {
+        use OmpDirectiveKind as D;
+        for (kind, version) in [
+            (D::ParallelLoop, OpenMpVersion::V5_0),
+            (D::EndParallelLoop, OpenMpVersion::V5_0),
+            (D::TargetParallelLoop, OpenMpVersion::V5_0),
+            (D::EndTargetParallelLoop, OpenMpVersion::V5_0),
+            // Only the grammar of OpenMP 6.0 has it.
+            (D::TargetLoop, OpenMpVersion::V6_0),
+            (D::EndTargetLoop, OpenMpVersion::V6_0),
+        ] {
+            assert_eq!(openmp_directive_availability(kind).introduced(), version);
         }
     }
 

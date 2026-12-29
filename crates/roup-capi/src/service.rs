@@ -322,12 +322,6 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::DistributeParallelForSimd => {
             crate::ROUP_OMP_DIRECTIVE_DISTRIBUTE_PARALLEL_FOR_SIMD
         }
-        roup::ast::OmpDirectiveKind::DistributeParallelLoop => {
-            crate::ROUP_OMP_DIRECTIVE_DISTRIBUTE_PARALLEL_LOOP
-        }
-        roup::ast::OmpDirectiveKind::DistributeParallelLoopSimd => {
-            crate::ROUP_OMP_DIRECTIVE_DISTRIBUTE_PARALLEL_LOOP_SIMD
-        }
         roup::ast::OmpDirectiveKind::DistributeSimd => crate::ROUP_OMP_DIRECTIVE_DISTRIBUTE_SIMD,
         roup::ast::OmpDirectiveKind::Do => crate::ROUP_OMP_DIRECTIVE_DO,
         roup::ast::OmpDirectiveKind::DoSimd => crate::ROUP_OMP_DIRECTIVE_DO_SIMD,
@@ -357,6 +351,18 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::EndMaster => crate::ROUP_OMP_DIRECTIVE_END_MASTER,
         roup::ast::OmpDirectiveKind::EndMasked => crate::ROUP_OMP_DIRECTIVE_END_MASKED,
         roup::ast::OmpDirectiveKind::EndUnroll => crate::ROUP_OMP_DIRECTIVE_END_UNROLL,
+        roup::ast::OmpDirectiveKind::EndFuse => crate::ROUP_OMP_DIRECTIVE_END_FUSE,
+        roup::ast::OmpDirectiveKind::EndInterchange => crate::ROUP_OMP_DIRECTIVE_END_INTERCHANGE,
+        roup::ast::OmpDirectiveKind::EndReverse => crate::ROUP_OMP_DIRECTIVE_END_REVERSE,
+        roup::ast::OmpDirectiveKind::EndSplit => crate::ROUP_OMP_DIRECTIVE_END_SPLIT,
+        roup::ast::OmpDirectiveKind::EndStripe => crate::ROUP_OMP_DIRECTIVE_END_STRIPE,
+        roup::ast::OmpDirectiveKind::EndTaskgraph => crate::ROUP_OMP_DIRECTIVE_END_TASKGRAPH,
+        roup::ast::OmpDirectiveKind::EndTeamsWorkdistribute => {
+            crate::ROUP_OMP_DIRECTIVE_END_TEAMS_WORKDISTRIBUTE
+        }
+        roup::ast::OmpDirectiveKind::EndWorkdistribute => {
+            crate::ROUP_OMP_DIRECTIVE_END_WORKDISTRIBUTE
+        }
         roup::ast::OmpDirectiveKind::EndCritical => crate::ROUP_OMP_DIRECTIVE_END_CRITICAL,
         roup::ast::OmpDirectiveKind::EndAtomic => crate::ROUP_OMP_DIRECTIVE_END_ATOMIC,
         roup::ast::OmpDirectiveKind::EndParallelDo => crate::ROUP_OMP_DIRECTIVE_END_PARALLEL_DO,
@@ -496,9 +502,6 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::ParallelFor => crate::ROUP_OMP_DIRECTIVE_PARALLEL_FOR,
         roup::ast::OmpDirectiveKind::ParallelForSimd => crate::ROUP_OMP_DIRECTIVE_PARALLEL_FOR_SIMD,
         roup::ast::OmpDirectiveKind::ParallelLoop => crate::ROUP_OMP_DIRECTIVE_PARALLEL_LOOP,
-        roup::ast::OmpDirectiveKind::ParallelLoopSimd => {
-            crate::ROUP_OMP_DIRECTIVE_PARALLEL_LOOP_SIMD
-        }
         roup::ast::OmpDirectiveKind::ParallelMasked => crate::ROUP_OMP_DIRECTIVE_PARALLEL_MASKED,
         roup::ast::OmpDirectiveKind::ParallelMaskedTaskloop => {
             crate::ROUP_OMP_DIRECTIVE_PARALLEL_MASKED_TASKLOOP
@@ -537,7 +540,6 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::EndTarget => crate::ROUP_OMP_DIRECTIVE_END_TARGET,
         roup::ast::OmpDirectiveKind::EndTargetData => crate::ROUP_OMP_DIRECTIVE_END_TARGET_DATA,
         roup::ast::OmpDirectiveKind::TargetLoop => crate::ROUP_OMP_DIRECTIVE_TARGET_LOOP,
-        roup::ast::OmpDirectiveKind::TargetLoopSimd => crate::ROUP_OMP_DIRECTIVE_TARGET_LOOP_SIMD,
         roup::ast::OmpDirectiveKind::TargetParallel => crate::ROUP_OMP_DIRECTIVE_TARGET_PARALLEL,
         roup::ast::OmpDirectiveKind::TargetParallelDo => {
             crate::ROUP_OMP_DIRECTIVE_TARGET_PARALLEL_DO
@@ -553,9 +555,6 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         }
         roup::ast::OmpDirectiveKind::TargetParallelLoop => {
             crate::ROUP_OMP_DIRECTIVE_TARGET_PARALLEL_LOOP
-        }
-        roup::ast::OmpDirectiveKind::TargetParallelLoopSimd => {
-            crate::ROUP_OMP_DIRECTIVE_TARGET_PARALLEL_LOOP_SIMD
         }
         roup::ast::OmpDirectiveKind::TargetSimd => crate::ROUP_OMP_DIRECTIVE_TARGET_SIMD,
         roup::ast::OmpDirectiveKind::TargetTeams => crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS,
@@ -574,19 +573,10 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::TargetTeamsDistributeParallelForSimd => {
             crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_DISTRIBUTE_PARALLEL_FOR_SIMD
         }
-        roup::ast::OmpDirectiveKind::TargetTeamsDistributeParallelLoop => {
-            crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_DISTRIBUTE_PARALLEL_LOOP
-        }
-        roup::ast::OmpDirectiveKind::TargetTeamsDistributeParallelLoopSimd => {
-            crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_DISTRIBUTE_PARALLEL_LOOP_SIMD
-        }
         roup::ast::OmpDirectiveKind::TargetTeamsDistributeSimd => {
             crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_DISTRIBUTE_SIMD
         }
         roup::ast::OmpDirectiveKind::TargetTeamsLoop => crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_LOOP,
-        roup::ast::OmpDirectiveKind::TargetTeamsLoopSimd => {
-            crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_LOOP_SIMD
-        }
         roup::ast::OmpDirectiveKind::TargetTeamsWorkdistribute => {
             crate::ROUP_OMP_DIRECTIVE_TARGET_TEAMS_WORKDISTRIBUTE
         }
@@ -613,17 +603,13 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::TeamsDistributeParallelForSimd => {
             crate::ROUP_OMP_DIRECTIVE_TEAMS_DISTRIBUTE_PARALLEL_FOR_SIMD
         }
-        roup::ast::OmpDirectiveKind::TeamsDistributeParallelLoop => {
-            crate::ROUP_OMP_DIRECTIVE_TEAMS_DISTRIBUTE_PARALLEL_LOOP
-        }
-        roup::ast::OmpDirectiveKind::TeamsDistributeParallelLoopSimd => {
-            crate::ROUP_OMP_DIRECTIVE_TEAMS_DISTRIBUTE_PARALLEL_LOOP_SIMD
-        }
         roup::ast::OmpDirectiveKind::TeamsDistributeSimd => {
             crate::ROUP_OMP_DIRECTIVE_TEAMS_DISTRIBUTE_SIMD
         }
         roup::ast::OmpDirectiveKind::TeamsLoop => crate::ROUP_OMP_DIRECTIVE_TEAMS_LOOP,
-        roup::ast::OmpDirectiveKind::TeamsLoopSimd => crate::ROUP_OMP_DIRECTIVE_TEAMS_LOOP_SIMD,
+        roup::ast::OmpDirectiveKind::TeamsWorkdistribute => {
+            crate::ROUP_OMP_DIRECTIVE_TEAMS_WORKDISTRIBUTE
+        }
         roup::ast::OmpDirectiveKind::Threadprivate => crate::ROUP_OMP_DIRECTIVE_THREADPRIVATE,
         roup::ast::OmpDirectiveKind::Tile => crate::ROUP_OMP_DIRECTIVE_TILE,
         roup::ast::OmpDirectiveKind::Unroll => crate::ROUP_OMP_DIRECTIVE_UNROLL,

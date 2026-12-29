@@ -18,8 +18,6 @@ const fn leaves_of_compound(directive: D) -> Option<&'static [D]> {
         D::DistributeParallelDoSimd => &[D::Distribute, D::Parallel, D::Do, D::Simd],
         D::DistributeParallelFor => &[D::Distribute, D::Parallel, D::For],
         D::DistributeParallelForSimd => &[D::Distribute, D::Parallel, D::For, D::Simd],
-        D::DistributeParallelLoop => &[D::Distribute, D::Parallel, D::Loop],
-        D::DistributeParallelLoopSimd => &[D::Distribute, D::Parallel, D::Loop, D::Simd],
         D::DistributeSimd => &[D::Distribute, D::Simd],
         D::DoSimd => &[D::Do, D::Simd],
         D::ForSimd => &[D::For, D::Simd],
@@ -32,7 +30,6 @@ const fn leaves_of_compound(directive: D) -> Option<&'static [D]> {
         D::ParallelFor => &[D::Parallel, D::For],
         D::ParallelForSimd => &[D::Parallel, D::For, D::Simd],
         D::ParallelLoop => &[D::Parallel, D::Loop],
-        D::ParallelLoopSimd => &[D::Parallel, D::Loop, D::Simd],
         D::ParallelMasked => &[D::Parallel, D::Masked],
         D::ParallelMaskedTaskloop => &[D::Parallel, D::Masked, D::Taskloop],
         D::ParallelMaskedTaskloopSimd => &[D::Parallel, D::Masked, D::Taskloop, D::Simd],
@@ -43,14 +40,12 @@ const fn leaves_of_compound(directive: D) -> Option<&'static [D]> {
         D::ParallelSingle => &[D::Parallel, D::Single],
         D::ParallelWorkshare => &[D::Parallel, D::Workshare],
         D::TargetLoop => &[D::Target, D::Loop],
-        D::TargetLoopSimd => &[D::Target, D::Loop, D::Simd],
         D::TargetParallel => &[D::Target, D::Parallel],
         D::TargetParallelDo => &[D::Target, D::Parallel, D::Do],
         D::TargetParallelDoSimd => &[D::Target, D::Parallel, D::Do, D::Simd],
         D::TargetParallelFor => &[D::Target, D::Parallel, D::For],
         D::TargetParallelForSimd => &[D::Target, D::Parallel, D::For, D::Simd],
         D::TargetParallelLoop => &[D::Target, D::Parallel, D::Loop],
-        D::TargetParallelLoopSimd => &[D::Target, D::Parallel, D::Loop, D::Simd],
         D::TargetSimd => &[D::Target, D::Simd],
         D::TargetTeams => &[D::Target, D::Teams],
         D::TargetTeamsDistribute => &[D::Target, D::Teams, D::Distribute],
@@ -76,20 +71,8 @@ const fn leaves_of_compound(directive: D) -> Option<&'static [D]> {
             D::For,
             D::Simd,
         ],
-        D::TargetTeamsDistributeParallelLoop => {
-            &[D::Target, D::Teams, D::Distribute, D::Parallel, D::Loop]
-        }
-        D::TargetTeamsDistributeParallelLoopSimd => &[
-            D::Target,
-            D::Teams,
-            D::Distribute,
-            D::Parallel,
-            D::Loop,
-            D::Simd,
-        ],
         D::TargetTeamsDistributeSimd => &[D::Target, D::Teams, D::Distribute, D::Simd],
         D::TargetTeamsLoop => &[D::Target, D::Teams, D::Loop],
-        D::TargetTeamsLoopSimd => &[D::Target, D::Teams, D::Loop, D::Simd],
         D::TargetTeamsWorkdistribute => &[D::Target, D::Teams, D::Workdistribute],
         D::TaskloopSimd => &[D::Taskloop, D::Simd],
         D::TeamsDistribute => &[D::Teams, D::Distribute],
@@ -99,13 +82,9 @@ const fn leaves_of_compound(directive: D) -> Option<&'static [D]> {
         D::TeamsDistributeParallelForSimd => {
             &[D::Teams, D::Distribute, D::Parallel, D::For, D::Simd]
         }
-        D::TeamsDistributeParallelLoop => &[D::Teams, D::Distribute, D::Parallel, D::Loop],
-        D::TeamsDistributeParallelLoopSimd => {
-            &[D::Teams, D::Distribute, D::Parallel, D::Loop, D::Simd]
-        }
         D::TeamsDistributeSimd => &[D::Teams, D::Distribute, D::Simd],
         D::TeamsLoop => &[D::Teams, D::Loop],
-        D::TeamsLoopSimd => &[D::Teams, D::Loop, D::Simd],
+        D::TeamsWorkdistribute => &[D::Teams, D::Workdistribute],
         _ => return None,
     })
 }
@@ -135,6 +114,14 @@ pub(crate) const fn ended_directive(directive: D) -> Option<D> {
         D::EndMaster => D::Master,
         D::EndMasked => D::Masked,
         D::EndUnroll => D::Unroll,
+        D::EndFuse => D::Fuse,
+        D::EndInterchange => D::Interchange,
+        D::EndReverse => D::Reverse,
+        D::EndSplit => D::Split,
+        D::EndStripe => D::Stripe,
+        D::EndTaskgraph => D::Taskgraph,
+        D::EndTeamsWorkdistribute => D::TeamsWorkdistribute,
+        D::EndWorkdistribute => D::Workdistribute,
         D::EndCritical => D::Critical,
         D::EndAtomic => D::Atomic,
         D::EndParallelDo => D::ParallelDo,
@@ -543,5 +530,130 @@ const fn clauses_of_leaf(directive: D) -> &'static [C] {
         D::Unroll => &[C::Apply, C::Full, C::Partial],
         D::Workshare => &[C::Nowait],
         _ => &[],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::availability::openmp_directive_availability;
+    use crate::version::HostLanguage;
+
+    fn generates_parallelism(leaf: D) -> bool {
+        matches!(
+            leaf,
+            D::Parallel | D::Simd | D::Target | D::Task | D::Taskloop | D::Teams
+        )
+    }
+
+    /// `master` is the former name of `masked`.
+    fn selects_threads(leaf: D) -> bool {
+        matches!(leaf, D::Masked | D::Master | D::Single)
+    }
+
+    fn is_partitioned(leaf: D) -> bool {
+        matches!(
+            leaf,
+            D::Distribute
+                | D::Do
+                | D::For
+                | D::Loop
+                | D::Sections
+                | D::Single
+                | D::Workdistribute
+                | D::Workshare
+        )
+    }
+
+    fn is_composite(name: &[D]) -> bool {
+        match name {
+            [D::Distribute | D::Do | D::For | D::Taskloop, D::Simd] => true,
+            [D::Distribute, D::Parallel, D::Do | D::For, rest @ ..] => {
+                matches!(rest, [] | [D::Simd])
+            }
+            _ => false,
+        }
+    }
+
+    /// The grammar of section 19.1 and its restrictions on nesting
+    fn is_compound(name: &[D]) -> bool {
+        if is_composite(name) {
+            return true;
+        }
+        let [first, rest @ ..] = name else {
+            return false;
+        };
+        let names_directive = match rest {
+            [] => false,
+            [last] => {
+                generates_parallelism(*last) || selects_threads(*last) || is_partitioned(*last)
+            }
+            rest => is_compound(rest),
+        };
+        let needs_team = rest.first().is_some_and(|leaf| {
+            selects_threads(*leaf) || matches!(leaf, D::Do | D::For | D::Sections | D::Workshare)
+        });
+        names_directive
+            && (generates_parallelism(*first) || selects_threads(*first))
+            && (*first == D::Parallel || !needs_team)
+    }
+
+    #[test]
+    fn compound_directives_follow_the_grammar() {
+        for directive in D::ALL {
+            if let Some(leaves) = leaves_of_compound(*directive) {
+                assert!(is_compound(leaves), "{:?}", directive.as_str());
+            }
+        }
+        assert!(!is_compound(&[D::Loop, D::Simd]));
+        assert!(!is_compound(&[D::Distribute, D::Parallel, D::Loop]));
+        assert!(!is_compound(&[D::Target, D::For]));
+    }
+
+    #[test]
+    fn every_directive_with_a_block_has_an_end_directive_in_fortran() {
+        for directive in D::ALL {
+            let has_block = leaves_of_compound(*directive).is_some()
+                || matches!(
+                    directive,
+                    D::Allocators
+                        | D::Assume
+                        | D::Atomic
+                        | D::Critical
+                        | D::Dispatch
+                        | D::Distribute
+                        | D::Do
+                        | D::Fuse
+                        | D::Interchange
+                        | D::Loop
+                        | D::Masked
+                        | D::Master
+                        | D::Ordered
+                        | D::Parallel
+                        | D::Reverse
+                        | D::Scope
+                        | D::Sections
+                        | D::Simd
+                        | D::Single
+                        | D::Split
+                        | D::Stripe
+                        | D::Target
+                        | D::TargetData
+                        | D::Task
+                        | D::Taskgraph
+                        | D::Taskgroup
+                        | D::Taskloop
+                        | D::Teams
+                        | D::Tile
+                        | D::Unroll
+                        | D::Workdistribute
+                        | D::Workshare
+                );
+            let availability = openmp_directive_availability(*directive);
+            if has_block && availability.languages().supports(HostLanguage::Fortran) {
+                let end = paired_end_directive(*directive);
+                assert!(end.is_some(), "{:?}", directive.as_str());
+            }
+        }
     }
 }

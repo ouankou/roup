@@ -455,7 +455,7 @@ entry"
 #pragma omp declare variant(base:fast<int>) match(construct={parallel})
   error 2001: expected `)`, found `<`
 #pragma omp parallel private(value, array[0:length])
-  directive 115 1:13-1:21
+  directive 121 1:13-1:21
     clause 96 1:22-1:29
       preceding_separator: 1
       items:
@@ -500,7 +500,7 @@ entry"
               host_profile: 23
               host_language: 1
 #pragma omp ordered depend(sink: i - 1)
-  directive 114 1:13-1:20
+  directive 120 1:13-1:20
     clause 38 1:21-1:27
       preceding_separator: 1
       source_alias: 3
@@ -524,7 +524,7 @@ entry"
                   host_profile: 23
                   host_language: 1
 #pragma omp ordered depend (sink : i - 1)
-  directive 114 1:13-1:20
+  directive 120 1:13-1:20
     clause 38 1:21-1:27
       preceding_separator: 1
       source_alias: 3
@@ -548,7 +548,7 @@ entry"
                   host_profile: 23
                   host_language: 1
 #pragma omp parallel if(flag)
-  directive 115 1:13-1:21
+  directive 121 1:13-1:21
     clause 55 1:22-1:24
       preceding_separator: 1
       condition:
@@ -564,7 +564,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp simd linear(a: 1) linear(b: 1)
-  directive 137 1:13-1:17
+  directive 142 1:13-1:17
     clause 67 1:18-1:24
       preceding_separator: 1
       items:
@@ -659,7 +659,7 @@ entry"
       directive_name_modifier: 4
       memscope_kind: 2
 #pragma omp fuse looprange(2, number_of_loops)
-  directive 96 1:13-1:17
+  directive 102 1:13-1:17
     clause 70 1:18-1:27
       preceding_separator: 1
       first:
@@ -691,7 +691,7 @@ entry"
     clause 51 1:23-1:34
       preceding_separator: 1
 #pragma omp target map(mapper(default), to: x)
-  directive 141 1:13-1:19
+  directive 146 1:13-1:19
     clause 71 1:20-1:23
       preceding_separator: 1
       map_type: 1
@@ -715,7 +715,7 @@ entry"
               host_profile: 23
               host_language: 1
 #pragma omp target map(mapper(custom), to: x)
-  directive 141 1:13-1:19
+  directive 146 1:13-1:19
     clause 71 1:20-1:23
       preceding_separator: 1
       map_type: 1
@@ -740,7 +740,7 @@ entry"
               host_profile: 23
               host_language: 1
 #pragma omp metadirective when(user={condition(enabled)}: parallel private(parallel: x))
-  directive 110 1:13-1:26
+  directive 116 1:13-1:26
     clause 130 1:27-1:31
       preceding_separator: 1
       selector_entries:
@@ -758,16 +758,16 @@ entry"
               host_profile: 23
               host_language: 1
       nested_directive:
-        node 6.115
+        node 6.121
           clauses:
             node 7.96
               preceding_separator: 1
-              directive_name_modifier: 115
+              directive_name_modifier: 121
               items:
                 node 18.1
                   name: "x"
 #pragma omp metadirective when(device={isa(u8"gpu\001")}: nothing)
-  directive 110 1:13-1:26
+  directive 116 1:13-1:26
     clause 130 1:27-1:31
       preceding_separator: 1
       selector_entries:
@@ -782,10 +782,10 @@ entry"
                       encoding: 2
                       quote_style: 2
       nested_directive:
-        node 6.113
+        node 6.119
           clauses:
 #pragma omp parallel private(value) allocate(select_allocator(device): value)
-  directive 115 1:13-1:21
+  directive 121 1:13-1:21
     clause 96 1:22-1:29
       preceding_separator: 1
       items:
@@ -906,7 +906,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp for nowait(skip_barrier)
-  directive 98 1:13-1:16
+  directive 104 1:13-1:16
     clause 86 1:17-1:23
       preceding_separator: 1
       do_not_synchronize:
@@ -954,7 +954,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp unroll partial(8)
-  directive 191 1:13-1:19
+  directive 189 1:13-1:19
     clause 93 1:20-1:27
       preceding_separator: 1
       unroll_factor:
@@ -970,7 +970,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp unroll full(all_iterations)
-  directive 191 1:13-1:19
+  directive 189 1:13-1:19
     clause 48 1:20-1:24
       preceding_separator: 1
       fully_unroll:
@@ -1035,7 +1035,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp ordered simd(use_lanes)
-  directive 114 1:13-1:20
+  directive 120 1:13-1:20
     clause 111 1:21-1:25
       preceding_separator: 1
       apply_to_simd:
@@ -1051,7 +1051,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp ordered threads(use_threads)
-  directive 114 1:13-1:20
+  directive 120 1:13-1:20
     clause 116 1:21-1:28
       preceding_separator: 1
       apply_to_threads:
@@ -1147,7 +1147,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp parallel safesync(4)
-  directive 115 1:13-1:21
+  directive 121 1:13-1:21
     clause 105 1:22-1:30
       preceding_separator: 1
       width:
@@ -1179,7 +1179,7 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp requires reverse_offload(required_flag)
-  directive 131 1:13-1:21
+  directive 136 1:13-1:21
     clause 103 1:22-1:37
       preceding_separator: 1
       requirement:
@@ -1215,7 +1215,7 @@ entry"
       preceding_separator: 1
       dependence: 3
 #pragma omp parallel for private(i) collapse(2)
-  directive 118 1:13-1:25
+  directive 124 1:13-1:25
     clause 96 1:26-1:33
       preceding_separator: 1
       items:
@@ -1236,20 +1236,20 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp parallel loop private(i)
-  directive 120 1:13-1:26
+  directive 126 1:13-1:26
     clause 96 1:27-1:34
       preceding_separator: 1
       items:
         node 18.1
           name: "i"
 #pragma omp metadirective default(parallel)
-  directive 110 1:13-1:26
+  directive 116 1:13-1:26
     clause 92 1:27-1:34
       preceding_separator: 1
       source_alias: 5
       selector_entries:
       nested_directive:
-        node 6.115
+        node 6.121
           clauses:
 #pragma omp parallel for private(i
   error 3002: expected `)`, found end of input
@@ -1263,6 +1263,12 @@ entry"
   error 3002: expected lvalue, found identifier
 #pragma omp target map(to: foo + dist_data(duplicate))
   error 3002: expected lvalue, found identifier
+#pragma omp target loop
+  directive 152 1:13-1:24
+#pragma omp teams loop simd
+  error 3003: OpenMP clause Simd is not allowed on directive TeamsLoop
+#pragma omp distribute parallel loop
+  error 3002: expected clause of this directive, found end of input
 #pragma omp allocate(::ns::value, Type::storage)
   directive 0 1:13-1:21
     parameter 1
@@ -1290,7 +1296,7 @@ entry"
                   template_keyword: false
               canonical_spelling: "Type::storage"
 #pragma omp target map(this->values[0:count])
-  directive 141 1:13-1:19
+  directive 146 1:13-1:19
     clause 71 1:20-1:23
       preceding_separator: 1
       map_type_spelling: 1
@@ -1424,7 +1430,7 @@ entry"
               host_profile: 23
               host_language: 2
 !$omp end critical(region_name)
-  directive 52 1:7-1:19
+  directive 58 1:7-1:19
     parameter 9
       value: "region_name"
 !$omp declare simd(PROC) simdlen(4)
@@ -1446,7 +1452,7 @@ entry"
           host_profile: 2023
           host_language: 3
 !$omp parallel private(/WORK/) copyin(/STATE/)
-  directive 115 1:7-1:15
+  directive 121 1:7-1:15
     clause 96 1:16-1:23
       preceding_separator: 1
       items:
@@ -1542,11 +1548,11 @@ entry"
 !$omp omp teams num_teams(4)
   error 3000: expected name of a directive, found identifier
 !$omp end allocators
-  directive 32 1:7-1:21
+  directive 30 1:7-1:21
 !$omp end dispatch
-  directive 35 1:7-1:19
+  directive 33 1:7-1:19
 !$omp parallel do private(i) collapse(2)
-  directive 116 1:7-1:18
+  directive 122 1:7-1:18
     clause 96 1:19-1:26
       preceding_separator: 1
       items:
@@ -1567,21 +1573,39 @@ entry"
           host_profile: 2023
           host_language: 3
 !$omp parallel do private(i)
-  directive 116 1:7-1:18
+  directive 122 1:7-1:18
     clause 96 1:19-1:26
       preceding_separator: 1
       items:
         node 18.1
           name: "i"
 !$omp do schedule(static)
-  directive 28 1:7-1:9
+  directive 26 1:7-1:9
     clause 106 1:10-1:18
       preceding_separator: 1
       kind: 1
       modifiers:
+!$omp teams workdistribute
+  directive 186 1:7-1:27
+!$omp end fuse
+  directive 50 1:7-1:15
+!$omp end interchange
+  directive 51 1:7-1:22
+!$omp end reverse
+  directive 52 1:7-1:18
+!$omp end split
+  directive 53 1:7-1:16
+!$omp end stripe
+  directive 54 1:7-1:17
+!$omp end taskgraph
+  directive 55 1:7-1:20
+!$omp end workdistribute
+  directive 57 1:7-1:25
+!$omp end teams workdistribute
+  directive 56 1:7-1:31
 C$OMP PARALLEL DO
-  directive 116 1:7-1:18
+  directive 122 1:7-1:18
 C$OMP PARALLEL
-  directive 115 1:7-1:15
+  directive 121 1:7-1:15
 *$omp parallel
-  directive 115 1:7-1:15
+  directive 121 1:7-1:15
