@@ -1,7 +1,7 @@
 use super::*;
 use crate::host::{
-    AssignmentOp, BinaryOp, CTypeKind, ExprKind, Literal, NameRoot, QualifiedName, Subscript,
-    UnaryOp,
+    AssignmentOp, BinaryOp, CTypeKind, CastStyle, ExprKind, Literal, NameRoot, QualifiedName,
+    Subscript, UnaryOp,
 };
 use crate::version::CStandard;
 
@@ -28,6 +28,23 @@ fn assert_types(language: HostLanguage, types: &[(&str, &str)]) {
             .unwrap_or_else(|error| panic!("rejected {source}: {error}"));
         assert_eq!(parsed.to_string(), *spelling);
         assert_eq!(TypeName::parse(spelling, language).as_ref(), Ok(&parsed));
+    }
+}
+
+/// Each expression is written in its canonical form, which has the same tree.
+fn assert_expressions(language: HostLanguage, expressions: &[(&str, &str)]) {
+    for (source, spelling) in expressions {
+        let parsed = parse_expression(source, language)
+            .unwrap_or_else(|error| panic!("rejected {source}: {error}"));
+        assert_eq!(parsed.canonical(language).to_string(), *spelling);
+        assert_eq!(parse_expression(spelling, language).as_ref(), Ok(&parsed));
+    }
+}
+
+fn assert_rejected(language: HostLanguage, sources: &[&str]) {
+    for source in sources {
+        let parsed = parse_expression(source, language);
+        assert!(parsed.is_err(), "accepted {source} as {parsed:?}");
     }
 }
 
@@ -689,5 +706,204 @@ fn deep_nesting_is_an_error() {
     for source in [&parentheses, &templates, &pointers, &ambiguous] {
         let error = TypeName::parse(source, HostLanguage::Cpp).expect_err(source);
         assert_eq!(error.kind, ParseErrorKind::NestingLimitExceeded, "{source}");
+    }
+}
+
+#[test]
+fn casts_have_a_type_and_an_operand() {
+    assert_expressions(
+        HostLanguage::C,
+        &[
+            ("(int)x", "(int)x"),
+            ("( unsigned  long )n * 2", "(unsigned long)n * 2"),
+            ("(int)a + b", "(int)a + b"),
+            ("(int)(a + b)", "(int)(a + b)"),
+            ("(int)-1", "(int)-1"),
+            ("-(int)x", "-(int)x"),
+            ("(char)(int)x[2].y", "(char)(int)x[2].y"),
+            ("((struct node *)p)->next", "((struct node *)p)->next"),
+            ("*(const double *)p", "*(const double *)p"),
+            ("(void (*)(int))f", "(void (*)(int))f"),
+            ("(size_t)n", "(size_t)n"),
+            ("(size_t)sizeof(int)", "(size_t)sizeof(int)"),
+            ("(size_t)!x", "(size_t)!x"),
+            ("sizeof(int)", "sizeof(int)"),
+            ("sizeof (a)->b", "sizeof((a)->b)"),
+            ("a[(int)i]", "a[(int)i]"),
+            ("(size_t)++n", "(size_t)++n"),
+            ("(T)--(n)", "(T)--(n)"),
+            ("(T)(int)x", "(T)(int)x"),
+            ("(T)(U)(V *)x[1]", "(T)(U)(V *)x[1]"),
+            ("(T)(U)(V)x", "(T)(U)(V)x"),
+        ],
+    );
+    assert_expressions(
+        HostLanguage::Cpp,
+        &[
+            ("(size_t)++n", "(size_t)++n"),
+            ("(T)(int)x", "(T)(int)x"),
+            ("(T)(U)(V)x", "(T)(U)(V)x"),
+            ("static_cast<int>(x + 1)", "static_cast<int>(x + 1)"),
+            ("const_cast<T *>(p)->f()", "const_cast<T *>(p)->f()"),
+            (
+                "reinterpret_cast<char (&)[4]>(x)[0]",
+                "reinterpret_cast<char (&)[4]>(x)[0]",
+            ),
+            (
+                "dynamic_cast<::ns::D &>(b).x",
+                "dynamic_cast<::ns::D &>(b).x",
+            ),
+            (
+                "static_cast<std::vector<std::vector<int>>>(x)",
+                "static_cast<std::vector<std::vector<int>>>(x)",
+            ),
+            ("a<static_cast<int>(3)>::b", "a<static_cast<int>(3)>::b"),
+            ("(T)::x", "(T)::x"),
+            ("(std::vector<int> &)x", "(std::vector<int> &)x"),
+            (
+                "static_cast<int &>(x) = f(1)",
+                "static_cast<int &>(x) = f(1)",
+            ),
+            ("v.at(0) += 2", "v.at(0) += 2"),
+        ],
+    );
+    let ExprKind::Binary { left, .. } = cpp("(T *)p + 1").kind else {
+        panic!("expected a sum")
+    };
+    let ExprKind::Cast {
+        style: CastStyle::Parenthesized,
+        type_name,
+        operand,
+    } = left.kind
+    else {
+        panic!("expected a cast on the left of the sum")
+    };
+    assert_eq!(type_name.to_string(), "T *");
+    assert_eq!(operand.simple_identifier().unwrap().as_str(), "p");
+}
+
+/// Only the lookup of names could tell whether they are casts.
+#[test]
+fn operators_after_parenthesized_names_stay_operators() {
+    for source in ["(a) - b", "(a) * b", "(a) & b", "(a) + b"] {
+        assert!(matches!(cpp(source).kind, ExprKind::Binary { .. }));
+    }
+    assert!(matches!(cpp("(f)(x)").kind, ExprKind::Call { .. }));
+    assert!(matches!(cpp("(a)[1]").kind, ExprKind::Subscript { .. }));
+    assert!(matches!(cpp("(a)++").kind, ExprKind::Postfix { .. }));
+    assert!(matches!(cpp("(a)++ * b").kind, ExprKind::Binary { .. }));
+    assert!(matches!(cpp("(f)(x)++").kind, ExprKind::Postfix { .. }));
+    assert!(matches!(cpp("(a)").kind, ExprKind::Parenthesized(_)));
+}
+
+#[test]
+fn operators_that_cannot_follow_a_name_start_the_operand_of_a_cast() {
+    let is_cast = |source, language| {
+        let parsed = parse_expression(source, language)
+            .unwrap_or_else(|error| panic!("rejected {source}: {error}"));
+        matches!(parsed.kind, ExprKind::Cast { .. })
+    };
+    for language in [HostLanguage::C, HostLanguage::Cpp] {
+        for source in ["(T)++n", "(T)(int)x", "(T)(U)(V)x", "(T)(x)++n"] {
+            assert!(is_cast(source, language), "{source}");
+        }
+    }
+    // C has no functions that these could call or change.
+    assert!(is_cast("(T)--(*p)", HostLanguage::C));
+    assert!(is_cast("(T)(x)++", HostLanguage::C));
+    assert_rejected(
+        HostLanguage::C,
+        &["(a + b)++c", "(T)++3", "(f)(int)", "(T)(+)", "(3)(int)x"],
+    );
+}
+
+#[test]
+fn keywords_construct_values_in_cpp() {
+    assert_expressions(
+        HostLanguage::Cpp,
+        &[
+            ("int(x) + 1", "int(x) + 1"),
+            ("unsigned()", "unsigned()"),
+            ("signed(x)", "int(x)"),
+            ("long(x)", "long(x)"),
+            ("typename T::type(a, b).c", "typename T::type(a, b).c"),
+            ("decltype(x)(y)", "decltype(x)(y)"),
+            ("decltype(x)::value < 3", "decltype(x)::value < 3"),
+            ("sizeof(int())", "sizeof(int ())"),
+        ],
+    );
+    assert!(matches!(cpp("int(x)").kind, ExprKind::Construct { .. }));
+    assert!(matches!(cpp("T(x)").kind, ExprKind::Call { .. }));
+    let operand = |source| match cpp(source).kind {
+        ExprKind::Sizeof(operand) => operand,
+        other => panic!("expected sizeof, not {other:?}"),
+    };
+    assert!(matches!(
+        operand("sizeof(int())"),
+        TypeOrExpression::Type(_)
+    ));
+    assert!(matches!(
+        operand("sizeof(int(int()))"),
+        TypeOrExpression::Type(_)
+    ));
+    assert!(matches!(
+        operand("sizeof(int(x))"),
+        TypeOrExpression::Ambiguous { .. }
+    ));
+}
+
+#[test]
+fn malformed_casts_are_rejected() {
+    assert_rejected(
+        HostLanguage::C,
+        &[
+            "(int)",
+            "(int[3])x",
+            "(a[3])x",
+            "(a(b))x",
+            "(a + b)x",
+            "(int +)x",
+            "int(x)",
+            "static_cast<int>(x)",
+            "(T)::x",
+            "(int)x = 3",
+            "f(x) = 3",
+        ],
+    );
+    assert_rejected(
+        HostLanguage::Cpp,
+        &[
+            "static_cast<int>x",
+            "static_cast<>(x)",
+            "static_cast(x)",
+            "static_cast<int, long>(x)",
+            "static_cast<int>()",
+            "unsigned int(x)",
+            "int",
+            "(int)",
+            "3 = x",
+        ],
+    );
+    assert_rejected(HostLanguage::Fortran, &["(a) b", "(real) b"]);
+}
+
+#[test]
+fn both_readings_of_nested_parentheses_take_linear_time() {
+    for (open, close) in [
+        ("(a[", "]) x"),
+        ("(a[", "])"),
+        ("(a[", ""),
+        ("(int)(", ")"),
+        ("(T)(", ")"),
+        ("(T)(", ")x"),
+        ("(T)(a + ", ")"),
+        ("(T)(a, (int)", ")x"),
+        ("(T)++", ""),
+        ("(T)(U)", "x"),
+    ] {
+        let depth = 20;
+        let source = format!("{}1{}", open.repeat(depth), close.repeat(depth));
+        // Whether it is accepted does not matter here.
+        let _ = parse_expression(&source, HostLanguage::Cpp);
     }
 }

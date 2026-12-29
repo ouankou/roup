@@ -3815,6 +3815,50 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
             ));
             crate::ROUP_HOST_EXPR_PARENTHESIZED
         }
+        E::Cast {
+            style,
+            type_name,
+            operand,
+        } => {
+            fields.push(ClauseField::u32(
+                crate::ROUP_FIELD_KIND,
+                "style",
+                match style {
+                    roup::host::CastStyle::Parenthesized => crate::ROUP_HOST_CAST_PARENTHESIZED,
+                    roup::host::CastStyle::Static => crate::ROUP_HOST_CAST_STATIC,
+                    roup::host::CastStyle::Dynamic => crate::ROUP_HOST_CAST_DYNAMIC,
+                    roup::host::CastStyle::Const => crate::ROUP_HOST_CAST_CONST,
+                    roup::host::CastStyle::Reinterpret => crate::ROUP_HOST_CAST_REINTERPRET,
+                },
+            ));
+            fields.push(ClauseField::type_name(
+                crate::ROUP_FIELD_TYPE_NAME,
+                "type_name",
+                type_name,
+            ));
+            fields.push(ClauseField::node(
+                crate::ROUP_FIELD_OPERAND,
+                "operand",
+                child(operand),
+            ));
+            crate::ROUP_HOST_EXPR_CAST
+        }
+        E::Construct {
+            type_name,
+            arguments,
+        } => {
+            fields.push(ClauseField::type_name(
+                crate::ROUP_FIELD_TYPE_NAME,
+                "type_name",
+                type_name,
+            ));
+            fields.push(ClauseField::nodes(
+                crate::ROUP_FIELD_ARGUMENTS,
+                "arguments",
+                arguments.iter().map(&child).collect(),
+            ));
+            crate::ROUP_HOST_EXPR_CONSTRUCT
+        }
         E::Unary { op, operand } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_OPERATOR,

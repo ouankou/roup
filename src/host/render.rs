@@ -55,6 +55,32 @@ impl Renderer {
                 self.expression(f, inner, 0)?;
                 f.write_str(")")?;
             }
+            ExprKind::Cast {
+                style: CastStyle::Parenthesized,
+                type_name,
+                operand,
+            } => {
+                write!(f, "({type_name})")?;
+                self.expression(f, operand, 90)?;
+            }
+            ExprKind::Cast {
+                style,
+                type_name,
+                operand,
+            } => {
+                write!(f, "{}<{type_name}>(", named_cast(*style))?;
+                self.expression(f, operand, 0)?;
+                f.write_str(")")?;
+            }
+            ExprKind::Construct {
+                type_name,
+                arguments,
+            } => {
+                self.constructed_type(f, type_name)?;
+                f.write_str("(")?;
+                self.list(f, arguments, |f, argument| self.expression(f, argument, 2))?;
+                f.write_str(")")?;
+            }
             ExprKind::Unary { op, operand } => {
                 f.write_str(self.unary_operator(*op))?;
                 self.expression(f, operand, self.unary_precedence(*op))?;
@@ -291,7 +317,13 @@ impl Renderer {
             | ExprKind::Subscript { .. }
             | ExprKind::Member { .. }
             | ExprKind::Postfix { .. }
+            | ExprKind::Construct { .. }
             | ExprKind::FortranApply { .. } => 100,
+            ExprKind::Cast {
+                style: CastStyle::Parenthesized,
+                ..
+            } => 90,
+            ExprKind::Cast { .. } => 100,
             ExprKind::Unary { op, .. } => self.unary_precedence(*op),
             ExprKind::FortranDefinedUnary { .. } => 17,
             ExprKind::Binary { op, .. } => self.binary_precedence(*op),
@@ -399,6 +431,16 @@ impl Renderer {
             BinaryOp::LogicalNeqv => ".neqv.",
             BinaryOp::Comma => ",",
         }
+    }
+}
+
+fn named_cast(style: CastStyle) -> &'static str {
+    match style {
+        CastStyle::Parenthesized => "",
+        CastStyle::Static => "static_cast",
+        CastStyle::Dynamic => "dynamic_cast",
+        CastStyle::Const => "const_cast",
+        CastStyle::Reinterpret => "reinterpret_cast",
     }
 }
 

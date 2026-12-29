@@ -3,6 +3,7 @@
 use super::{Context, ParseError, ParseErrorKind, Parser};
 use crate::host::ast::{HostLanguage, NameRoot, NameSegment, QualifiedName, TypeOrExpression};
 use crate::host::lexer::TokenKind;
+use crate::host::types::TypeName;
 use crate::keyword::Keyword;
 
 /// What `<` after a name can be
@@ -151,17 +152,8 @@ impl Parser<'_> {
         };
         let is_template = match self.kind() {
             // They start an operand, so `>` was an operator before it.
-            TokenKind::Word(_)
-            | TokenKind::Integer(_)
-            | TokenKind::Real(_)
-            | TokenKind::Character(_)
-            | TokenKind::String(_)
-            | TokenKind::Boolean(_)
-            | TokenKind::NullPointer
-            | TokenKind::LogicalNot
-            | TokenKind::BitwiseNot
-            | TokenKind::PlusPlus
-            | TokenKind::MinusMinus => false,
+            _ if self.at_operand() => false,
+            TokenKind::PlusPlus | TokenKind::MinusMinus => false,
             TokenKind::Plus | TokenKind::Minus | TokenKind::Star | TokenKind::Ampersand => is_tight,
             TokenKind::LeftParen => {
                 is_tight || self.place.previous.end_byte() == self.span().start_byte()
@@ -187,6 +179,17 @@ impl Parser<'_> {
             }
         }
         false
+    }
+
+    /// The type in `static_cast<T>`
+    pub(super) fn type_in_angle_brackets(&mut self) -> Result<TypeName, ParseError> {
+        self.expect(&TokenKind::Less)?;
+        let is_nested = std::mem::replace(&mut self.in_template_arguments, true);
+        let type_name = self.type_name();
+        self.in_template_arguments = is_nested;
+        let type_name = type_name?;
+        self.expect(&TokenKind::Greater)?;
+        Ok(type_name)
     }
 
     fn template_arguments(&mut self) -> Result<Vec<TypeOrExpression>, ParseError> {

@@ -276,6 +276,25 @@ impl Parser<'_> {
         Ok(result)
     }
 
+    /// The type at the start of `int(value)`, if one is there. Only a single
+    /// word can name it.
+    pub(super) fn type_to_construct(&mut self) -> Result<Option<CType>, ParseError> {
+        if self.at_reserved(Keyword::Decltype) {
+            return Ok(Some(self.decltype(NameContext::Expression)?.into()));
+        }
+        let is_type = self.at_reserved(Keyword::Typename)
+            || self.specifier_with_operand()?.is_some()
+            || *self.next_kind() == TokenKind::LeftParen
+                && self
+                    .specifier_keyword()
+                    .is_some_and(FundamentalSpecifiers::is_specifier);
+        Ok(if is_type {
+            Some(self.specified_type()?)
+        } else {
+            None
+        })
+    }
+
     /// The type that the specifiers at the front of a declaration name
     fn specified_type(&mut self) -> Result<CType, ParseError> {
         let start = self.span();
@@ -302,7 +321,7 @@ impl Parser<'_> {
                         width = Some(Box::new(self.parenthesized(Self::constant_expression)?));
                     }
                     Keyword::CAtomic => named = Some(self.atomic_type(&mut qualifiers)?),
-                    Keyword::Decltype => named = Some(self.decltype()?),
+                    Keyword::Decltype => named = Some(self.decltype(NameContext::Type)?),
                     _ => named = Some(self.type_of(keyword)?),
                 }
                 continue;
@@ -447,7 +466,7 @@ impl Parser<'_> {
         })
     }
 
-    fn decltype(&mut self) -> Result<CTypeKind, ParseError> {
+    fn decltype(&mut self, context: NameContext) -> Result<CTypeKind, ParseError> {
         self.advance();
         let operand = Box::new(self.parenthesized(Self::expression)?);
         Ok(
@@ -455,7 +474,7 @@ impl Parser<'_> {
                 self.advance();
                 CTypeKind::Named {
                     keyword: None,
-                    name: self.name_from(NameRoot::Decltype(operand), NameContext::Type)?,
+                    name: self.name_from(NameRoot::Decltype(operand), context)?,
                 }
             } else {
                 CTypeKind::Decltype(operand)

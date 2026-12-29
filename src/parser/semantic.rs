@@ -830,9 +830,12 @@ fn parse_omp_locator_list_with_reserved(
                     }
             }
             ExprKind::Member { base, .. } => contains_fortran_apply(base),
-            ExprKind::Literal(_) | ExprKind::Name(_) | ExprKind::This | ExprKind::Sizeof(_) => {
-                false
-            }
+            ExprKind::Literal(_)
+            | ExprKind::Name(_)
+            | ExprKind::This
+            | ExprKind::Sizeof(_)
+            | ExprKind::Cast { .. }
+            | ExprKind::Construct { .. } => false,
         }
     }
 
@@ -842,6 +845,7 @@ fn parse_omp_locator_list_with_reserved(
                 fn ambiguous(expression: &crate::host::Expr) -> bool {
                     match &expression.kind {
                         ExprKind::Parenthesized(inner) => ambiguous(inner),
+                        ExprKind::Cast { type_name, .. } => type_name.can_name_reference(),
                         ExprKind::Call { .. }
                         | ExprKind::Conditional { .. }
                         | ExprKind::Assignment { .. }

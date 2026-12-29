@@ -120,6 +120,7 @@ fn is_c_or_cpp_lvalue(expression: &Expr) -> bool {
     match &expression.kind {
         ExprKind::Name(_) | ExprKind::Member { .. } | ExprKind::Subscript { .. } => true,
         ExprKind::Parenthesized(inner) => is_c_or_cpp_lvalue(inner),
+        ExprKind::Cast { type_name, .. } => type_name.is_lvalue_reference(),
         ExprKind::Unary {
             op: UnaryOp::Dereference,
             ..
@@ -127,6 +128,7 @@ fn is_c_or_cpp_lvalue(expression: &Expr) -> bool {
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
+        | ExprKind::Construct { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -272,6 +274,8 @@ fn is_designator(expression: &Expr) -> bool {
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
+        | ExprKind::Cast { .. }
+        | ExprKind::Construct { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -318,6 +322,8 @@ fn designator_has_array_section(expression: &Expr) -> bool {
         ExprKind::Name(_) | ExprKind::This => false,
         ExprKind::Literal(_)
         | ExprKind::Sizeof(_)
+        | ExprKind::Cast { .. }
+        | ExprKind::Construct { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }

@@ -63,6 +63,40 @@ impl TypeName {
             TypeNameKind::Fortran(_) => None,
         }
     }
+
+    /// `T &`: a cast to such a type is an lvalue.
+    #[must_use]
+    pub fn is_lvalue_reference(&self) -> bool {
+        matches!(
+            self.c_type(),
+            Some(CType {
+                kind: CTypeKind::Reference {
+                    is_rvalue: false,
+                    ..
+                },
+                ..
+            })
+        )
+    }
+
+    /// Whether only the declaration of a name tells if the type is a reference
+    #[must_use]
+    pub fn can_name_reference(&self) -> bool {
+        self.language() == HostLanguage::Cpp
+            && matches!(
+                self.c_type(),
+                Some(CType {
+                    kind: CTypeKind::Named { keyword: None, .. }
+                        | CTypeKind::Named {
+                            keyword: Some(CTypeKeyword::Typename),
+                            ..
+                        }
+                        | CTypeKind::Typeof { .. }
+                        | CTypeKind::Decltype(_),
+                    ..
+                })
+            )
+    }
 }
 
 /// Where a type is written is no part of it.

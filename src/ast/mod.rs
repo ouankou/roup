@@ -1899,6 +1899,8 @@ fn acc_cache_designator_shape(
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
+        | ExprKind::Cast { .. }
+        | ExprKind::Construct { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }

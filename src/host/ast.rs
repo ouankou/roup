@@ -206,6 +206,22 @@ pub enum ExprKind {
     This,
     Sizeof(TypeOrExpression),
     Parenthesized(Box<Expr>),
+    /// `(T)operand` or a named cast such as `static_cast<T>(operand)`
+    ///
+    /// Without name lookup, `(a) - b` and `(a)(b)` can also be casts. The tree
+    /// has the operator or the call there, whose left operand is a
+    /// parenthesized name.
+    Cast {
+        style: CastStyle,
+        type_name: Box<TypeName>,
+        operand: Box<Expr>,
+    },
+    /// `int(value)`, `typename T::type(a, b)`: a value of a type that a keyword
+    /// introduces. After a mere name, the parentheses are those of a call.
+    Construct {
+        type_name: Box<TypeName>,
+        arguments: Vec<Expr>,
+    },
     Unary {
         op: UnaryOp,
         operand: Box<Expr>,
@@ -260,6 +276,16 @@ pub enum ExprKind {
         designator: Box<Expr>,
         arguments: Vec<FortranArgument>,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CastStyle {
+    /// `(T)operand`
+    Parenthesized,
+    Static,
+    Dynamic,
+    Const,
+    Reinterpret,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

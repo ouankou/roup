@@ -11,8 +11,9 @@ mod name;
 
 use std::collections::HashMap;
 use std::fmt;
+use std::hash::Hash;
 
-use super::ast::{Expr, HostLanguage, Identifier, TypeOrExpression};
+use super::ast::{Expr, ExprKind, HostLanguage, Identifier, TypeOrExpression};
 use super::lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind, Word};
 use super::types::{TypeName, TypeNameKind};
 use crate::keyword::Keyword;
@@ -189,7 +190,10 @@ pub(crate) struct Parser<'t> {
     /// How deep trees with two readings nest in what was parsed last
     ambiguity: u16,
     /// What [`Self::type_or_expression`] found where
-    parsed: HashMap<(usize, Context), Parsed>,
+    operands: Memory<Context, TypeOrExpression>,
+    /// The same for [`Self::parentheses`], which reads `>` as
+    /// [`Self::in_template_arguments`] tells
+    parentheses: Memory<bool, ExprKind>,
 }
 
 /// How far the parser has read
@@ -212,12 +216,16 @@ enum Context {
     },
 }
 
+/// What a rule made of the tokens at some place. Going back would otherwise
+/// parse nested ones over and over again.
 #[derive(Clone)]
-struct Parsed {
-    result: Result<TypeOrExpression, ParseError>,
+struct Parsed<T> {
+    result: Result<T, ParseError>,
     place: Place,
     ambiguity: u16,
 }
+
+type Memory<K, T> = HashMap<(usize, K), Parsed<T>>;
 
 impl<'t> Parser<'t> {
     /// Each level takes several frames of the stack, so this is low enough for
@@ -239,7 +247,8 @@ impl<'t> Parser<'t> {
             in_template_arguments: false,
             depth: 0,
             ambiguity: 0,
-            parsed: HashMap::new(),
+            operands: HashMap::new(),
+            parentheses: HashMap::new(),
         }
     }
 
@@ -299,23 +308,34 @@ impl<'t> Parser<'t> {
 
     /// The operand of `sizeof` or `typeof`, or a template argument.
     fn type_or_expression(&mut self, context: Context) -> Result<TypeOrExpression, ParseError> {
-        // Going back would otherwise parse nested ones over and over again.
-        let key = (self.place.cursor, context);
-        if let Some(parsed) = self.parsed.get(&key).cloned() {
+        self.once(
+            context,
+            |parser| &mut parser.operands,
+            |parser| parser.read_type_or_expression(context),
+        )
+    }
+
+    /// Applies a rule, or returns what it made of the tokens here before.
+    fn once<K: Eq + Hash, T: Clone>(
+        &mut self,
+        key: K,
+        memory: impl Fn(&mut Self) -> &mut Memory<K, T>,
+        rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
+    ) -> Result<T, ParseError> {
+        let key = (self.place.cursor, key);
+        if let Some(parsed) = memory(self).get(&key).cloned() {
             self.place = parsed.place;
             self.ambiguity = self.ambiguity.max(parsed.ambiguity);
             return parsed.result;
         }
         let outer = std::mem::take(&mut self.ambiguity);
-        let result = self.read_type_or_expression(context);
-        self.parsed.insert(
-            key,
-            Parsed {
-                result: result.clone(),
-                place: self.place,
-                ambiguity: self.ambiguity,
-            },
-        );
+        let result = rule(self);
+        let parsed = Parsed {
+            result: result.clone(),
+            place: self.place,
+            ambiguity: self.ambiguity,
+        };
+        memory(self).insert(key, parsed);
         self.ambiguity = self.ambiguity.max(outer);
         result
     }
@@ -338,6 +358,10 @@ impl<'t> Parser<'t> {
             }))
         })?;
         match (type_name, expression) {
+            // The language takes `int()` for a function type there.
+            (Ok(type_name), Ok(expression)) if names_only_types(&expression) => {
+                Ok(TypeOrExpression::Type(type_name))
+            }
             (Ok(type_name), Ok(expression)) => {
                 self.ambiguity += 1;
                 if self.ambiguity > Self::MAX_AMBIGUITY {
@@ -532,6 +556,14 @@ impl<'t> Parser<'t> {
             expected,
             found: self.kind().description(),
         })
+    }
+}
+
+/// Whether an expression such as `int(int())` consists of nothing but types.
+fn names_only_types(expression: &Expr) -> bool {
+    match &expression.kind {
+        ExprKind::Construct { arguments, .. } => arguments.iter().all(names_only_types),
+        _ => false,
     }
 }
 
