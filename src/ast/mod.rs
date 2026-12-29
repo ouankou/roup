@@ -6,6 +6,7 @@
 
 mod display;
 
+use crate::c_layout::CLayout;
 use std::fmt;
 
 use crate::host::{
@@ -49,7 +50,7 @@ impl RoupDirective {
 }
 
 /// Fully structured OpenMP directive.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct OmpDirective {
     kind: OmpDirectiveKind,
     parameter: Option<OmpDirectiveParameter>,
@@ -62,7 +63,7 @@ pub struct OmpDirective {
 ///
 /// This provenance is private because it affects syntax-version checks, not
 /// the directive's semantic identity. Raw source text never enters the AST.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpDirectiveSourceAlias {
     /// An underscore-bearing directive name standardized in OpenMP 6.0.
     OpenMp60Underscore,
@@ -71,7 +72,7 @@ pub enum OmpDirectiveSourceAlias {
 }
 
 /// Fully structured OpenACC directive.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct AccDirective {
     kind: AccDirectiveKind,
     parameter: Option<AccDirectiveParameter>,
@@ -223,7 +224,7 @@ impl PartialEq for AccDirective {
 }
 
 /// Typed OpenMP clause record.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct OmpClause {
     payload: OmpClausePayload,
     directive_name_modifier: Option<OmpDirectiveKind>,
@@ -232,7 +233,7 @@ pub struct OmpClause {
 }
 
 /// Lossless source provenance kept outside the semantic clause payload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct OmpClauseSyntax {
     source_alias: Option<OmpClauseSourceAlias>,
     preceding_separator: OmpClauseSourceSeparator,
@@ -251,14 +252,14 @@ impl OmpClauseSyntax {
 }
 
 /// Exact separator that preceded a clause in the directive source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpClauseSourceSeparator {
     Space,
     Comma,
 }
 
 /// Historical standardized spelling accepted before canonical AST lowering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpClauseSourceAlias {
     DependSource,
     DependSourceCurrent,
@@ -352,7 +353,7 @@ impl PartialEq for OmpClause {
 }
 
 /// Typed OpenACC clause record.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct AccClause {
     payload: AccClausePayload,
     syntax: AccClauseSyntax,
@@ -360,7 +361,7 @@ pub struct AccClause {
 }
 
 /// Lossless OpenACC clause spelling provenance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct AccClauseSyntax {
     source_alias: Option<AccClauseSourceAlias>,
 }
@@ -372,7 +373,7 @@ impl AccClauseSyntax {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccClauseSourceAlias {
     PCopy,
     PresentOrCopy,
@@ -472,7 +473,7 @@ impl PartialEq for AccClause {
 }
 
 /// Metadirective selector payload (typed, no post-parse strings).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSelector {
     entries: Vec<OmpSelectorEntry>,
     nested_directive: Option<Box<OmpDirective>>,
@@ -500,7 +501,7 @@ impl OmpSelector {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpSelectorEntry {
     Device {
         traits: Vec<OmpSelectorDeviceTrait>,
@@ -521,7 +522,7 @@ pub enum OmpSelectorEntry {
 }
 
 /// A standardized name-list trait selector.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpSelectorNameListKind {
     Kind,
     Isa,
@@ -532,7 +533,7 @@ pub enum OmpSelectorNameListKind {
 
 /// One name-list trait with all of its properties retained as one semantic
 /// node.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSelectorNameListTrait {
     kind: OmpSelectorNameListKind,
     properties: Vec<OmpSelectorTraitValue>,
@@ -557,7 +558,7 @@ impl OmpSelectorNameListTrait {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpSelectorDeviceTrait {
     NameList(OmpSelectorNameListTrait),
     DeviceNum(Expression),
@@ -567,7 +568,7 @@ pub enum OmpSelectorDeviceTrait {
 
 /// One implementation trait. Scores live only on this node, so the AST cannot
 /// attach a score to a construct, device, target-device, or user trait.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSelectorImplementationTrait {
     score: Option<Expression>,
     kind: OmpSelectorImplementationTraitKind,
@@ -589,7 +590,7 @@ impl OmpSelectorImplementationTrait {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpSelectorImplementationTraitKind {
     NameList(OmpSelectorNameListTrait),
     AtomicDefaultMemOrder(crate::ir::MemoryOrder),
@@ -599,7 +600,7 @@ pub enum OmpSelectorImplementationTraitKind {
 }
 
 /// One typed clause property in an implementation `requires(...)` trait.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSelectorRequirement {
     requirement: crate::ir::RequireModifier,
     required: Option<Expression>,
@@ -629,7 +630,7 @@ impl OmpSelectorRequirement {
 
 /// An implementation-defined selector trait and its recursively typed
 /// extension properties.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSelectorExtensionTrait {
     name: Identifier,
     properties: Vec<OmpSelectorExtensionProperty>,
@@ -651,7 +652,7 @@ impl OmpSelectorExtensionTrait {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpSelectorExtensionProperty {
     Name(OmpSelectorTraitValue),
     Call {
@@ -662,7 +663,7 @@ pub enum OmpSelectorExtensionProperty {
 }
 
 /// A property of a selector trait
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum OmpSelectorTraitValue {
     Identifier(Identifier),
     StringLiteral(crate::host::StringLiteral),
@@ -676,14 +677,14 @@ pub enum OmpSelectorTraitValue {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum OmpSelectorTraitSpelling {
     Identifier(Identifier),
     StringLiteral(crate::host::StringLiteral),
 }
 
 /// A standardized device-kind selector property with a closed semantic value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpSelectorDeviceKind {
     Host,
     NoHost,
@@ -694,7 +695,7 @@ pub enum OmpSelectorDeviceKind {
 }
 
 /// A standardized implementation-vendor selector property known to OpenMP.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpSelectorVendor {
     Amd,
     Arm,
@@ -809,16 +810,14 @@ impl fmt::Display for OmpSelectorTraitSpelling {
 }
 
 /// A construct trait
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSelectorConstruct {
-    directive: Box<OmpDirective>,
+    directive: OmpDirective,
 }
 
 impl OmpSelectorConstruct {
-    pub(crate) fn new(directive: OmpDirective) -> Self {
-        Self {
-            directive: Box::new(directive),
-        }
+    pub(crate) const fn new(directive: OmpDirective) -> Self {
+        Self { directive }
     }
 
     #[must_use]
@@ -828,7 +827,7 @@ impl OmpSelectorConstruct {
 }
 
 /// One typed entry in an OpenMP `flush` variable list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpFlushListItem {
     /// An unqualified variable name.
     Identifier(Identifier),
@@ -855,7 +854,7 @@ impl fmt::Display for OmpFlushListItem {
 /// the `allocate`, `threadprivate`, and `groupprivate` restrictions only admit
 /// whole variables. C++ qualified names and Fortran named common blocks remain
 /// distinct typed cases.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum OmpStorageListItem {
     Name(QualifiedName),
     FortranCommonBlock(Identifier),
@@ -874,7 +873,7 @@ impl fmt::Display for OmpStorageListItem {
 ///
 /// The directive-specific type prevents that historical list from silently
 /// acquiring the broader grammar of an unrelated variable or locator list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum OmpDeclareTargetListItem {
     /// A whole variable or procedure name.
     Name(QualifiedName),
@@ -892,7 +891,7 @@ impl fmt::Display for OmpDeclareTargetListItem {
 }
 
 /// Typed argument of a `declare variant` directive.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpDeclareVariantTarget {
     base: Option<Identifier>,
     variant: QualifiedName,
@@ -916,7 +915,7 @@ impl OmpDeclareVariantTarget {
 
 /// Additional syntax carried by OpenMP directives that accept custom
 /// parameters outside the clause stream.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpDirectiveParameter {
     AllocateList(Vec<OmpStorageListItem>),
     ThreadprivateList(Vec<OmpStorageListItem>),
@@ -934,7 +933,7 @@ pub enum OmpDirectiveParameter {
 }
 
 /// OpenMP constructs accepted by `cancel` / `cancellation point` parameters.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OmpConstructType {
     Parallel,
     Sections,
@@ -943,7 +942,7 @@ pub enum OmpConstructType {
 }
 
 /// Declare reduction signature.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpDeclareReduction {
     identifier: OmpReductionIdentifier,
     type_names: Vec<TypeName>,
@@ -954,7 +953,7 @@ pub struct OmpDeclareReduction {
 }
 
 /// Source grammar used for a declare-reduction directive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OmpDeclareReductionSyntax {
     /// The standardized historical `identifier : types : combiner` argument.
     InlineCombiner,
@@ -963,7 +962,7 @@ pub enum OmpDeclareReductionSyntax {
 }
 
 /// The name of a reduction or an induction
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum OmpIdExpression {
     Name(QualifiedName),
     CppOperatorFunction(OmpCppOperatorFunctionId),
@@ -989,7 +988,7 @@ impl fmt::Display for OmpIdExpression {
 }
 
 /// The name of an operator function in C++, such as `::ns::operator+`
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct OmpCppOperatorFunctionId {
     root: NameRoot,
     scope: Vec<NameSegment>,
@@ -1037,7 +1036,7 @@ impl fmt::Display for OmpCppOperatorFunctionId {
 }
 
 /// Operator token of an id-expression usable as a reduction identifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpCppReductionOperator {
     Add,
     Subtract,
@@ -1065,7 +1064,7 @@ impl fmt::Display for OmpCppReductionOperator {
 }
 
 /// An intrinsic Fortran procedure name permitted as a reduction identifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpFortranReductionIntrinsic {
     Max,
     Min,
@@ -1087,7 +1086,7 @@ impl fmt::Display for OmpFortranReductionIntrinsic {
 }
 
 /// Fully classified reduction identifier for the configured base language.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpReductionIdentifier {
     Add,
     /// Standardized through OpenMP 5.2 and accepted cumulatively thereafter.
@@ -1131,7 +1130,7 @@ impl fmt::Display for OmpReductionIdentifier {
 
 /// Typed combiner grammar. C and C++ use expressions; Fortran permits only an
 /// assignment statement or a subroutine reference with an argument list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpReductionCombiner {
     COrCppExpression(Expression),
     FortranAssignment(Box<OmpFortranAssignment>),
@@ -1162,7 +1161,7 @@ impl fmt::Display for OmpReductionCombiner {
 }
 
 /// A parsed Fortran assignment statement used by OpenMP stylized syntax.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpFortranAssignment {
     target: Variable,
     value: Expression,
@@ -1191,7 +1190,7 @@ impl fmt::Display for OmpFortranAssignment {
 }
 
 /// Fully classified initializer expression for a declared reduction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpReductionInitializer {
     CAssignment(Initializer),
     CppCopy(Initializer),
@@ -1230,7 +1229,7 @@ impl fmt::Display for OmpReductionInitializer {
 /// Fully classified inductor expression for the configured base language.
 /// Fortran uses statement syntax for assignments, so it cannot be represented
 /// by the ordinary host expression node used by C and C++.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpInductorExpression {
     COrCppExpression(Expression),
     FortranAssignment(Box<OmpFortranAssignment>),
@@ -1262,7 +1261,7 @@ impl fmt::Display for OmpInductorExpression {
 
 /// Declare-induction identifier. OpenMP defines `+` and `*` implicitly and
 /// also permits a base-language name or Fortran defined operator.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpInductionIdentifier {
     Add,
     Multiply,
@@ -1283,14 +1282,14 @@ impl fmt::Display for OmpInductionIdentifier {
 
 /// One declare-induction type specifier. A pair gives distinct induction
 /// variable and step-expression types.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpInductionTypeSpecifier {
     Same(TypeName),
     Pair { variable: TypeName, step: TypeName },
 }
 
 /// Typed `declare induction` directive argument.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpDeclareInduction {
     identifier: OmpInductionIdentifier,
     type_specifiers: Vec<OmpInductionTypeSpecifier>,
@@ -1374,7 +1373,7 @@ impl OmpDeclareReduction {
 /// Bare `declare simd` is represented by an absent directive parameter. Keeping
 /// the name required here prevents empty parentheses from becoming a second AST
 /// spelling of the same bare directive.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpSimdTarget {
     function: Identifier,
 }
@@ -1390,13 +1389,13 @@ impl OmpSimdTarget {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpMapperId {
     Default,
     User(Identifier),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpDeclareMapper {
     identifier: Option<OmpMapperId>,
     type_name: TypeName,
@@ -1433,7 +1432,7 @@ impl OmpDeclareMapper {
 }
 
 /// OpenACC directive parameter payloads.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccDirectiveParameter {
     Cache(AccCacheDirective),
     Wait(Box<AccWaitDirective>),
@@ -1446,7 +1445,7 @@ pub enum AccDirectiveParameter {
 /// Cache items identify a scalar, one array element, or one contiguous
 /// subarray. An array section with an explicit stride cannot be represented by
 /// this type.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccCacheItem {
     Scalar(Identifier),
     ArrayElement(Variable),
@@ -1495,7 +1494,7 @@ impl fmt::Display for AccCacheItem {
 }
 
 /// `cache` directive payload.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccCacheDirective {
     readonly: bool,
     items: Vec<AccCacheItem>,
@@ -1586,7 +1585,7 @@ fn acc_cache_designator_shape(
 }
 
 /// `wait` directive payload.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccWaitDirective {
     devnum: Option<Expression>,
     queues: Vec<Expression>,
@@ -1623,7 +1622,7 @@ impl AccWaitDirective {
 }
 
 /// Present `routine(name)` directive payload.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccRoutineDirective {
     name: Identifier,
 }
@@ -1640,7 +1639,7 @@ impl AccRoutineDirective {
 }
 
 /// Standardized directive kinds accepted after a Fortran OpenACC `end`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccEndKind {
     Atomic,
     Data,
@@ -1698,7 +1697,7 @@ impl AccEndKind {
 }
 
 /// OpenACC clause payloads covering the clauses that require structured data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccClausePayload {
     Bare {
         kind: AccClauseKind,
@@ -1731,7 +1730,7 @@ pub enum AccClausePayload {
 ///
 /// The specification permits a host-language name or a string literal.  An
 /// arbitrary host expression cannot be represented by this type.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum AccBindTarget {
     Name(Identifier),
     StringLiteral(crate::host::StringLiteral),
@@ -1757,7 +1756,7 @@ impl AccBindTarget {
 
 /// One OpenACC size argument. `*` requests an implementation-selected size
 /// and is not a host-language multiplication expression.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccSizeExpression {
     Automatic,
     Expression(Box<Expression>),
@@ -1779,7 +1778,7 @@ impl AccSizeExpression {
 }
 
 /// OpenACC loop-collapse payload, including the 3.4 `force` modifier.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccCollapseClause {
     force: bool,
     count: Expression,
@@ -1802,7 +1801,7 @@ impl AccCollapseClause {
 }
 
 /// Copy-like clause payload (`copy`, `pcopy`, `present_or_copy`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccCopyClause {
     kind: AccCopyKind,
     modifiers: Vec<AccDataModifier>,
@@ -1839,7 +1838,7 @@ impl AccCopyClause {
 }
 
 /// Create-like clause payload (`create`, `pcreate`, `present_or_create`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccCreateClause {
     kind: AccCreateKind,
     modifiers: Vec<AccDataModifier>,
@@ -1876,7 +1875,7 @@ impl AccCreateClause {
 }
 
 /// Generic data movement clauses (`attach`, `detach`, `link`, etc.).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccDataClause {
     kind: AccDataKind,
     variables: Vec<ClauseItem>,
@@ -1899,7 +1898,7 @@ impl AccDataClause {
 }
 
 /// OpenACC data clause modifiers (shared across copy/copyin/copyout/create).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccDataModifier {
     Always,
     AlwaysIn,
@@ -1910,7 +1909,7 @@ pub enum AccDataModifier {
 }
 
 /// OpenACC device types for `device_type(...)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub enum AccDeviceType {
     Host,
     Wildcard,
@@ -1921,7 +1920,7 @@ pub enum AccDeviceType {
 
 /// Ordered OpenACC gang arguments. Positional `num`, explicit `num`, `dim`,
 /// and `static` remain distinct typed forms.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccGangClause {
     arguments: Vec<AccGangArgument>,
 }
@@ -1937,7 +1936,7 @@ impl AccGangClause {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccGangArgument {
     Positional(Box<Expression>),
     Num(Box<Expression>),
@@ -1950,7 +1949,7 @@ pub enum AccGangArgument {
 /// Parentheses contain exactly one integer expression, optionally introduced
 /// by the explicit `num:` spelling.  Keeping the bare form as its own
 /// variant prevents empty and multi-expression states.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccWorkerClause {
     Bare,
     Num(Box<Expression>),
@@ -1987,7 +1986,7 @@ pub enum AccWorkerModifier {
 /// Parentheses contain exactly one integer expression, optionally introduced
 /// by the explicit `length:` spelling.  Keeping the bare form as its own
 /// variant prevents empty and multi-expression states.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum AccVectorClause {
     Bare,
     Length(Box<Expression>),
@@ -2020,7 +2019,7 @@ pub enum AccVectorModifier {
 }
 
 /// Wait clause payload (mirrors directive form).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccWaitClause {
     devnum: Option<Expression>,
     queues: Vec<Expression>,
@@ -2057,7 +2056,7 @@ impl AccWaitClause {
 }
 
 /// OpenACC reduction clause payload.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccReductionClause {
     operator: AccReductionOperator,
     variables: Vec<ClauseItem>,
@@ -2082,7 +2081,7 @@ impl AccReductionClause {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccReductionOperator {
     Add,
     Sub,
@@ -2103,13 +2102,13 @@ pub enum AccReductionOperator {
     FortIeor,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccDefaultKind {
     None,
     Present,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccCopyKind {
     Copy,
     CopyIn,
@@ -2126,7 +2125,7 @@ impl AccCopyKind {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccCreateKind {
     Create,
 }
@@ -2139,7 +2138,7 @@ impl AccCreateKind {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AccDataKind {
     Attach,
     Detach,
@@ -2702,7 +2701,7 @@ const fn acc_payload_kind(payload: &AccClausePayload) -> AccClauseKind {
 
 macro_rules! define_omp_directive_kind {
     ($( $variant:ident => $name:expr ),+ $(,)?) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
         pub enum OmpDirectiveKind {
             $( $variant, )+
         }
@@ -2727,7 +2726,7 @@ macro_rules! define_omp_directive_kind {
 
 macro_rules! define_omp_clause_kind {
     ($( $variant:ident => $name:expr ),+ $(,)?) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
         pub enum OmpClauseKind {
             $( $variant, )+
         }
@@ -2757,7 +2756,7 @@ macro_rules! define_omp_clause_kind {
 
 macro_rules! define_acc_directive_kind {
     ($( $variant:ident => $name:expr ),+ $(,)?) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
         pub enum AccDirectiveKind {
             $( $variant, )+
         }
@@ -2782,7 +2781,7 @@ macro_rules! define_acc_directive_kind {
 
 macro_rules! define_acc_clause_kind {
     ($( $variant:ident => $name:expr ),+ $(,)?) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
         pub enum AccClauseKind {
             $( $variant, )+
         }

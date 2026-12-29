@@ -1,5 +1,6 @@
 //! Stable structured diagnostics returned by strict parsing and validation.
 
+use crate::c_layout::CLayout;
 use crate::source::Span;
 use std::error::Error;
 use std::fmt;
@@ -8,7 +9,7 @@ use std::fmt;
 ///
 /// Numeric values are part of the public interface and must never be reused.
 /// New codes should receive a new value in the appropriate category.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[repr(u16)]
 pub enum DiagnosticCode {
     InvalidConfiguration = 1000,
@@ -20,6 +21,7 @@ pub enum DiagnosticCode {
     UnterminatedComment = 2003,
     InvalidContinuation = 2004,
     InvalidSentinel = 2005,
+    InvalidEncoding = 2006,
     InvalidIdentifier = 2100,
     InvalidLiteral = 2101,
     InvalidExpression = 2102,
@@ -65,6 +67,7 @@ impl DiagnosticCode {
             Self::UnterminatedComment => "unterminated-comment",
             Self::InvalidContinuation => "invalid-continuation",
             Self::InvalidSentinel => "invalid-sentinel",
+            Self::InvalidEncoding => "invalid-encoding",
             Self::InvalidIdentifier => "invalid-identifier",
             Self::InvalidLiteral => "invalid-literal",
             Self::InvalidExpression => "invalid-expression",
@@ -109,7 +112,7 @@ impl fmt::Display for DiagnosticCode {
 }
 
 /// A secondary source location associated with a diagnostic.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct RelatedSpan {
     span: Span,
     message: Box<str>,
@@ -140,7 +143,7 @@ impl RelatedSpan {
 /// Diagnostics always carry one primary source span. Related spans identify
 /// earlier declarations, opening constructs, or conflicting clauses without
 /// changing which error was reported first.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
 pub struct Diagnostic {
     code: DiagnosticCode,
     message: Box<str>,

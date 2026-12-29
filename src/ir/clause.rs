@@ -23,6 +23,7 @@
 //! - OpenMP version-specific features
 //! - User-defined reduction operators
 
+use crate::c_layout::CLayout;
 use std::fmt;
 use std::num::NonZeroU64;
 
@@ -52,7 +53,7 @@ use crate::host::{StringLiteral, TypeName};
 /// let mt = MapType::ToFrom;
 /// assert_eq!(mt.to_string(), "tofrom");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MapType {
     /// Map data to device (host → device)
     To,
@@ -76,7 +77,7 @@ impl fmt::Display for MapType {
 }
 
 /// Exact source spelling that selected canonical storage map semantics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MapTypeSpelling {
     Canonical,
     Alloc,
@@ -85,7 +86,7 @@ pub enum MapTypeSpelling {
 }
 
 /// Map-type modifiers (e.g., `always`, `close`, `present`, `self`)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MapModifier {
     Always,
     Close,
@@ -97,7 +98,7 @@ pub enum MapModifier {
 }
 
 /// Reference handling selected by an OpenMP 6.0 map `ref` modifier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MapRefKind {
     Pointee,
     Pointer,
@@ -138,7 +139,7 @@ impl fmt::Display for MapModifier {
 /// let sk = ScheduleKind::Dynamic;
 /// assert_eq!(sk.to_string(), "dynamic");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ScheduleKind {
     /// Iterations divided into chunks of specified size, assigned statically
     Static,
@@ -179,7 +180,7 @@ impl fmt::Display for ScheduleKind {
 /// let sm = ScheduleModifier::Monotonic;
 /// assert_eq!(sm.to_string(), "monotonic");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ScheduleModifier {
     /// Iterations assigned in monotonically increasing order
     Monotonic,
@@ -217,7 +218,7 @@ impl fmt::Display for ScheduleModifier {
 /// let dt = DependType::Inout;
 /// assert_eq!(dt.to_string(), "inout");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DependType {
     /// Read dependency
     In,
@@ -232,7 +233,7 @@ pub enum DependType {
 }
 
 /// The two semantically distinct payloads of an OpenMP `depend` clause.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpDependence {
     /// A task-dependence type applied to storage locators.
     Locators {
@@ -246,7 +247,7 @@ pub enum OmpDependence {
 }
 
 /// Depobj update dependence types
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DepobjUpdateDependence {
     In,
     Out,
@@ -297,7 +298,7 @@ impl fmt::Display for DepobjUpdateDependence {
 /// let dk = DefaultKind::None;
 /// assert_eq!(dk.to_string(), "none");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DefaultKind {
     /// Variables are shared by default
     Shared,
@@ -325,7 +326,7 @@ impl fmt::Display for DefaultKind {
 // ============================================================================
 
 /// Behavior applied to implicit data mappings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DefaultmapBehavior {
     Alloc,
     To,
@@ -360,7 +361,7 @@ impl fmt::Display for DefaultmapBehavior {
 }
 
 /// Category of data to which the defaultmap clause applies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DefaultmapCategory {
     Scalar,
     Aggregate,
@@ -397,7 +398,7 @@ impl fmt::Display for DefaultmapCategory {
 /// let pb = ProcBind::Close;
 /// assert_eq!(pb.to_string(), "close");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ProcBind {
     /// Threads execute close to the primary thread.
     Close,
@@ -422,7 +423,7 @@ impl fmt::Display for ProcBind {
 // ============================================================================
 
 /// Binding for `bind(...)` on loop constructs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BindModifier {
     Teams,
     Parallel,
@@ -454,7 +455,7 @@ impl fmt::Display for BindModifier {
 /// let mo = MemoryOrder::SeqCst;
 /// assert_eq!(mo.to_string(), "seq_cst");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MemoryOrder {
     /// Sequential consistency (strongest)
     SeqCst,
@@ -495,7 +496,7 @@ impl fmt::Display for MemoryOrder {
 /// let ao = AtomicOp::Read;
 /// assert_eq!(ao.to_string(), "read");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AtomicOp {
     /// Atomic read
     Read,
@@ -517,7 +518,7 @@ impl fmt::Display for AtomicOp {
 
 /// Extended atomic operation modifiers represented independently from the
 /// mutually exclusive read/write/update operation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ExtendedAtomicKind {
     Capture,
     Compare,
@@ -542,7 +543,7 @@ pub enum ExtendedAtomicKind {
 /// let dt = DeviceType::Nohost;
 /// assert_eq!(dt.to_string(), "nohost");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DeviceType {
     /// Host device
     Host,
@@ -557,7 +558,7 @@ pub enum DeviceType {
 // ============================================================================
 
 /// Built-in allocator identifiers recognized by the specification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum UsesAllocatorBuiltin {
     Null,
     Default,
@@ -593,14 +594,14 @@ impl fmt::Display for UsesAllocatorBuiltin {
 }
 
 /// Kind of allocator referenced by a `uses_allocators` clause entry.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum UsesAllocatorKind {
     Builtin(UsesAllocatorBuiltin),
     Custom(Identifier),
 }
 
 /// Predefined OpenMP memory-space handle accepted by `memspace(...)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpMemorySpace {
     Default,
     LargeCap,
@@ -645,7 +646,7 @@ impl fmt::Display for UsesAllocatorKind {
 
 /// Parser-only provenance for version diagnostics. It is intentionally not
 /// part of the public semantic AST or canonical rendering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum UsesAllocatorSourceSyntax {
     /// OpenMP 5.0 comma-list item: `allocator[(traits)]`.
     Historical,
@@ -654,7 +655,7 @@ pub enum UsesAllocatorSourceSyntax {
 }
 
 /// Parsed `uses_allocators` clause entry.
-#[derive(Debug, Clone)]
+#[derive(CLayout, Clone, Debug)]
 pub struct UsesAllocatorSpec {
     allocator: UsesAllocatorKind,
     traits: Option<Expression>,
@@ -706,7 +707,7 @@ impl PartialEq for UsesAllocatorSpec {
 }
 
 /// Requires clause modifiers (OpenMP 5.x)
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum RequireModifier {
     ReverseOffload,
     UnifiedAddress,
@@ -761,7 +762,7 @@ impl fmt::Display for DeviceType {
 /// let lm = LinearModifier::Val;
 /// assert_eq!(lm.to_string(), "val");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum LinearModifier {
     /// Linear variable value
     Val,
@@ -772,7 +773,7 @@ pub enum LinearModifier {
 }
 
 /// Standardized source grammar used for a linear clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum LinearSourceSyntax {
     Historical,
     ModifierPrefix,
@@ -780,7 +781,7 @@ pub enum LinearSourceSyntax {
 }
 
 /// Standardized source grammar used for an `allocate` clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AllocateSourceSyntax {
     /// `allocate(list)` with no allocator or alignment modifier.
     Unmodified,
@@ -815,14 +816,14 @@ impl fmt::Display for LinearModifier {
 /// let lm = LastprivateModifier::Conditional;
 /// assert_eq!(lm.to_string(), "conditional");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum LastprivateModifier {
     /// Update only if condition is true
     Conditional,
 }
 
 /// OpenMP 6.0 modifier that reads firstprivate originals from saved state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FirstprivateModifier {
     Saved,
 }
@@ -836,7 +837,7 @@ impl fmt::Display for FirstprivateModifier {
 }
 
 /// Thread set selected by the OpenMP 6.0 `threadset` clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ThreadsetKind {
     OmpPool,
     OmpTeam,
@@ -852,7 +853,7 @@ impl fmt::Display for ThreadsetKind {
 }
 
 /// Binding thread set selected by the OpenMP 6.0 `memscope` clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MemscopeKind {
     All,
     Cgroup,
@@ -874,7 +875,7 @@ impl fmt::Display for MemscopeKind {
 // ============================================================================
 
 /// Reduction clause modifiers (`task`, `inscan`, `default`)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ReductionModifier {
     Task,
     Inscan,
@@ -882,7 +883,7 @@ pub enum ReductionModifier {
     Original(OriginalSharing),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OriginalSharing {
     Default,
     Private,
@@ -911,7 +912,7 @@ impl fmt::Display for OriginalSharing {
 }
 
 /// Device clause modifier
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DeviceModifier {
     Ancestor,
     DeviceNum,
@@ -927,7 +928,7 @@ impl fmt::Display for DeviceModifier {
 }
 
 /// Grainsize clause modifier (OpenMP 5.1)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum GrainsizeModifier {
     Strict,
 }
@@ -941,7 +942,7 @@ impl fmt::Display for GrainsizeModifier {
 }
 
 /// Num_tasks clause modifier (OpenMP 5.1)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum NumTasksModifier {
     Strict,
 }
@@ -977,14 +978,14 @@ impl fmt::Display for LastprivateModifier {
 /// let ok = OrderKind::Concurrent;
 /// assert_eq!(ok.to_string(), "concurrent");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OrderKind {
     /// Iterations may execute concurrently
     Concurrent,
 }
 
 /// Order clause execution modifiers (OpenMP 5.1)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OrderModifier {
     /// Enforce reproducible execution.
     Reproducible,
@@ -1000,28 +1001,28 @@ impl fmt::Display for OrderKind {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum DoacrossType {
     Source,
     Sink,
 }
 
 /// A signed constant offset from one loop-iteration variable.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpDoacrossOffset {
     Add(Expression),
     Subtract(Expression),
 }
 
 /// One dimension in a doacross loop-iteration vector.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpDoacrossVectorItem {
     pub variable: Identifier,
     pub offset: Option<OmpDoacrossOffset>,
 }
 
 /// The iteration selected by a doacross dependence.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpDoacrossIteration {
     /// The predefined `omp_cur_iteration` value.
     Current,
@@ -1041,7 +1042,7 @@ impl fmt::Display for DoacrossType {
 }
 
 /// Scan clause mode (inclusive/exclusive) used for `scan` clauses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ScanClauseMode {
     Inclusive,
     Exclusive,
@@ -1073,7 +1074,7 @@ impl fmt::Display for OrderModifier {
 ///
 /// Example: `iterator(int i=0:N:1)` yields a type of `int`, name `i`,
 /// start `0`, end `N`, and step `1`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct DependIterator {
     /// Optional type name (e.g., `int` or `double`).
     type_name: Option<TypeName>,
@@ -1189,7 +1190,7 @@ impl fmt::Display for DependIterator {
 /// ```
 ///
 /// This is like a tagged union in C, but type-safe.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum ClauseItem {
     /// Simple identifier (e.g., `x` in `private(x)`)
     Identifier(Identifier),
@@ -1229,7 +1230,7 @@ impl From<Variable> for ClauseItem {
 // ========================================================================
 
 /// Modifier for `adjust_args` clauses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AdjustArgsModifier {
     Nothing,
     NeedDevicePtr,
@@ -1242,7 +1243,7 @@ pub enum AdjustArgsModifier {
 /// one-based absolute positions and inclusive ranges. Range bounds remain
 /// typed host expressions because the specification permits constant integer
 /// expressions, including expressions relative to `omp_num_args`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpParameterListItem {
     /// A named function parameter or Fortran dummy argument.
     Named(Identifier),
@@ -1258,7 +1259,7 @@ pub enum OmpParameterListItem {
 /// This is boxed by [`OmpParameterListItem::Range`] so the common named and
 /// absolute-position variants remain compact while both optional bounds retain
 /// their fully typed host-expression trees.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpParameterRange {
     lower: Option<Expression>,
     upper: Option<Expression>,
@@ -1281,7 +1282,7 @@ impl OmpParameterRange {
 }
 
 /// Severity levels for the `error` directive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum SeverityKind {
     Fatal,
     Warning,
@@ -1297,7 +1298,7 @@ impl fmt::Display for SeverityKind {
 }
 
 /// Error location for the `error` directive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AtKind {
     Compilation,
     Execution,
@@ -1313,7 +1314,7 @@ impl fmt::Display for AtKind {
 }
 
 /// An interoperability property set requested by an OpenMP `init` clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpInteropType {
     Target,
     Targetsync,
@@ -1333,21 +1334,21 @@ impl fmt::Display for OmpInteropType {
 /// String literals are retained as typed literals. Every other permitted form
 /// is a typed host expression whose constant-integral status is established by
 /// semantic validation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpForeignRuntimeIdentifier {
     StringLiteral(StringLiteral),
     ConstantExpression(Expression),
 }
 
 /// One selector in an OpenMP 6.0 interoperability preference specification.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpPreferenceSelector {
     ForeignRuntime(OmpForeignRuntimeIdentifier),
     Attributes(Vec<StringLiteral>),
 }
 
 /// One preference specification in the `prefer_type` modifier.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpPreferenceSpecification {
     /// The OpenMP 5.1 spelling, which remains a canonical shorthand for an
     /// `fr(...)` selector in later specifications.
@@ -1358,14 +1359,14 @@ pub enum OmpPreferenceSpecification {
 
 /// Interoperability modifiers shared by `init` and operations that request
 /// the same foreign-runtime property sets.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpInteropInitModifiers {
     pub interop_types: Vec<OmpInteropType>,
     pub preferences: Vec<OmpPreferenceSpecification>,
 }
 
 /// One operation that appends an argument to an OpenMP function variant.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpAppendOperation {
     /// Construct or consume an interoperability object using the same typed
     /// modifiers accepted by the `init` clause.
@@ -1373,7 +1374,7 @@ pub enum OmpAppendOperation {
 }
 
 /// The generated-loop group selected by an OpenMP 6.0 `apply` clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpApplyLoopKind {
     Fused,
     Grid,
@@ -1387,14 +1388,14 @@ pub enum OmpApplyLoopKind {
 }
 
 /// Optional generated-loop modifier on an OpenMP 6.0 `apply` clause.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpApplyLoopModifier {
     pub kind: OmpApplyLoopKind,
     pub indices: Vec<Expression>,
 }
 
 /// Execution guarantee selected by an OpenMP 6.0 `induction` clause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpInductionModifier {
     Relaxed,
     Strict,
@@ -1405,7 +1406,7 @@ pub enum OmpInductionModifier {
 /// C and C++ locator lists admit any lvalue expression, not only a variable
 /// designator. Fortran common blocks remain a distinct standardized list item
 /// and are never reconstructed from a string in downstream consumers.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpLocator {
     /// The standardized `omp_all_memory` reserved locator.
     AllMemory,
@@ -1429,7 +1430,7 @@ pub enum OmpLocator {
     FortranCommonBlock(Identifier),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpArrayShapingSubscript {
     Index(Box<Expression>),
     Section {
@@ -1439,7 +1440,7 @@ pub enum OmpArrayShapingSubscript {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpDistDataPolicyKind {
     Duplicate,
     Block,
@@ -1447,7 +1448,7 @@ pub enum OmpDistDataPolicyKind {
 }
 
 /// `duplicate`, `block`, `block(size)`, `cyclic` or `cyclic(size)`
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct OmpDistDataPolicy {
     pub kind: OmpDistDataPolicyKind,
     pub size: Option<Expression>,
@@ -1550,7 +1551,7 @@ impl fmt::Display for OmpDistDataPolicy {
 }
 
 /// One entry in the OpenMP 6.0 `counts` clause.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpCount {
     /// The predefined `omp_fill` identifier.
     Fill,
@@ -1588,7 +1589,7 @@ pub enum OmpCount {
 /// - `Schedule`: Schedule kind + optional modifiers + optional chunk size
 ///
 /// This is much richer than the parser's textual parser representation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpClausePayload {
     // ========================================================================
     // Bare clauses (no parameters)

@@ -1,0 +1,11 @@
+[package]
+name = "roup-derive"
+version = "0.8.0"
+edition = "2024"
+rust-version = "1.101"
+license = "BSD-3-Clause"
+description = "The derive macro behind the C interface of ROUP"
+repository = "https://github.com/ouankou/roup"
+
+[lib]
+proc-macro = true

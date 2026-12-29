@@ -17,6 +17,7 @@ use crate::availability::{
     openacc_compatible_versions, openacc_directive_availability, openmp_compatible_versions,
     openmp_directive_availability,
 };
+use crate::c_layout::CLayout;
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::feature_availability::{
     FeatureAvailability, openacc_clause_syntax_availability,
@@ -322,7 +323,7 @@ impl OpenAccParser {
 
 /// OpenMP parse result with the standardized compatibility set for all syntax
 /// in the directive.
-#[derive(Debug)]
+#[derive(CLayout, Debug)]
 pub struct ParsedOpenMpDirective {
     directive: OmpDirective,
     compatible_versions: VersionSet<OpenMpVersion>,
@@ -347,7 +348,7 @@ impl ParsedOpenMpDirective {
 
 /// OpenACC parse result with the standardized compatibility set for all syntax
 /// in the directive.
-#[derive(Debug)]
+#[derive(CLayout, Debug)]
 pub struct ParsedOpenAccDirective {
     directive: AccDirective,
     compatible_versions: VersionSet<OpenAccVersion>,

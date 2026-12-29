@@ -28,10 +28,12 @@ reject_matches() {
     fi
 }
 
-if ! rg -q '^#!\[forbid\(unsafe_code\)\]$' src/lib.rs; then
-    echo "error: the pure Rust crate must forbid unsafe code at its root" >&2
-    failures=1
-fi
+for crate in src/lib.rs crates/roup-derive/src/lib.rs; do
+    if ! rg -q '^#!\[forbid\(unsafe_code\)\]$' "$crate"; then
+        echo "error: $crate must forbid unsafe code" >&2
+        failures=1
+    fi
+done
 
 if ! rg -q '^#!\[deny\(unsafe_code\)\]$' crates/roup-capi/src/lib.rs; then
     echo "error: the C ABI crate must deny unsafe code by default" >&2

@@ -1,5 +1,6 @@
 //! Directive and host-language version configuration.
 
+use crate::c_layout::CLayout;
 use std::error::Error;
 use std::fmt;
 use std::iter::FromIterator;
@@ -79,7 +80,7 @@ pub trait DirectiveVersion:
 }
 
 /// A supported OpenMP specification version.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[repr(u8)]
 pub enum OpenMpVersion {
     V1_0 = 0,
@@ -172,7 +173,7 @@ impl FromStr for OpenMpVersion {
 }
 
 /// A supported OpenACC specification version.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[repr(u8)]
 pub enum OpenAccVersion {
     V1_0 = 0,
@@ -257,10 +258,16 @@ impl FromStr for OpenAccVersion {
 }
 
 /// A compact set containing versions from exactly one specification family.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub struct VersionSet<V: DirectiveVersion> {
     bits: u64,
     version: PhantomData<fn() -> V>,
+}
+
+impl<V: DirectiveVersion> fmt::Debug for VersionSet<V> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_list().entries(self.iter()).finish()
+    }
 }
 
 impl<V: DirectiveVersion> VersionSet<V> {
@@ -651,7 +658,7 @@ impl HostLanguageProfile {
 }
 
 /// Physical representation of a directive in source text.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SourceForm {
     Pragma,
     FortranFree,

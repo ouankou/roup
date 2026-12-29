@@ -25,11 +25,12 @@ include = [
 ]
 
 [workspace]
-members = [".", "crates/roup-capi"]
+members = [".", "crates/roup-capi", "crates/roup-derive"]
 default-members = ["."]
 resolver = "2"
 
 [dependencies]
+roup-derive = { version = "0.8.0", path = "crates/roup-derive" }
 
 [dev-dependencies]
 criterion = "0.8.2"

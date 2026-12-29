@@ -5,6 +5,7 @@
 //! columns count Unicode scalar values rather than bytes. Newlines are delimited
 //! by `\n`, so CRLF input has the same line numbering as LF input.
 
+use crate::c_layout::CLayout;
 use std::cell::Cell;
 use std::error::Error;
 use std::fmt;
@@ -19,7 +20,7 @@ pub struct SourcePosition {
     column: usize,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 struct SourceLocation {
     byte_offset: usize,
     line: usize,
@@ -104,8 +105,9 @@ impl fmt::Display for SourcePosition {
 /// boundaries and retain their human-facing line and column. A `Span` must be
 /// used with the source from which it was constructed; [`Span::slice`] checks
 /// that its endpoint positions still agree with the supplied source.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct Span {
+    #[c_layout(skip)]
     source_id: SourceId,
     start: SourceLocation,
     end: SourceLocation,
