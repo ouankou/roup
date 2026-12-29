@@ -180,9 +180,7 @@ impl Parser<'_> {
             .take_while(|kind| matches!(kind, TokenKind::Word(_) | TokenKind::Plus))
             .count();
         let directive = directive_of(self.kinds().take(count), self.language()).ok_or(error)?;
-        for _ in 0..count {
-            self.advance();
-        }
+        self.skip(count);
         Ok(directive)
     }
 }

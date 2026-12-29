@@ -62,15 +62,16 @@ fn fortran_end_allocators_and_end_dispatch_are_cumulative_from_openmp_52() {
 
 #[test]
 fn fortran_only_endings_and_malformed_forms_are_hard_errors() {
-    for source in [
-        "#pragma omp end allocators",
-        "#pragma omp endallocators",
-        "#pragma omp end dispatch",
-        "#pragma omp enddispatch",
+    use DiagnosticCode::{InvalidDirective, NotAvailableInVersion};
+    for (source, code) in [
+        ("#pragma omp end allocators", NotAvailableInVersion),
+        ("#pragma omp endallocators", InvalidDirective),
+        ("#pragma omp end dispatch", NotAvailableInVersion),
+        ("#pragma omp enddispatch", InvalidDirective),
     ] {
         let error = omp_c(OpenMpVersion::V6_0, source)
             .expect_err("Fortran-only paired end directive was accepted in C");
-        assert_eq!(error.code(), DiagnosticCode::NotAvailableInVersion);
+        assert_eq!(error.code(), code, "{source}");
     }
 
     for source in [

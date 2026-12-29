@@ -10,8 +10,9 @@ use std::collections::{HashMap, HashSet};
 use crate::ast::{
     AccClause, AccClauseKind, AccClausePayload, AccDeviceType, AccDirective, AccDirectiveKind,
     AccGangArgument, AccVectorClause, AccWorkerClause, OmpClause, OmpClauseKind, OmpDirective,
-    OmpDirectiveKind, OmpDirectiveParameter, OmpSelector, OmpSelectorDeviceTrait, OmpSelectorEntry,
-    OmpSelectorExtensionProperty, OmpSelectorImplementationTraitKind,
+    OmpDirectiveKind, OmpDirectiveParameter, OmpSelector, OmpSelectorDeviceKind,
+    OmpSelectorDeviceTrait, OmpSelectorEntry, OmpSelectorExtensionProperty,
+    OmpSelectorImplementationTraitKind,
 };
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::ir::{
@@ -2300,15 +2301,7 @@ fn require_selector_semantic_facts(
                     require_constant_expression(condition, site, span, facts)?;
                 }
             }
-            OmpSelectorEntry::Construct { constructs } => {
-                for construct in constructs {
-                    if let Some(score) = construct.score() {
-                        let site = OmpExpressionSite::new(clause_site, expression_index);
-                        expression_index += 1;
-                        require_nonnegative_constant_integer(score, site, span, facts)?;
-                    }
-                }
-            }
+            OmpSelectorEntry::Construct { .. } => {}
         }
     }
     Ok(())
@@ -2956,10 +2949,9 @@ fn validate_selector_obvious_constraints(
                 let kind_any = traits.iter().find_map(|trait_| match trait_ {
                     OmpSelectorDeviceTrait::NameList(name_list)
                         if name_list.kind() == crate::ast::OmpSelectorNameListKind::Kind
-                            && name_list
-                                .properties()
-                                .iter()
-                                .any(|property| property.semantic_name() == "any") =>
+                            && name_list.properties().iter().any(|property| {
+                                property.device_kind() == Some(OmpSelectorDeviceKind::Any)
+                            }) =>
                     {
                         Some(name_list.properties().len())
                     }
@@ -4539,9 +4531,9 @@ fn is_same_unique_clause(first: &OmpClause, second: &OmpClause) -> bool {
 fn implementation_defined_requirement(clause: &OmpClause) -> Option<&Identifier> {
     match clause.payload() {
         ClauseData::Requirement {
-            requirement: RequireModifier::ExtImplementationDefinedRequirement(name),
+            requirement: RequireModifier::ImplementationDefined(name),
             ..
-        } => name.as_ref(),
+        } => Some(name),
         _ => None,
     }
 }

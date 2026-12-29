@@ -1,126 +1,25 @@
 //! The arguments of OpenMP directives, which stand before the clauses: lists of
 //! names and the declarations of reductions, inductions, mappers and variants.
 
-use super::ast_builder::AstBuildError;
-use super::clause::{ClauseKind, ClauseName, LocatedClause, lookup_clause_name};
-use super::directive::Directive;
-use super::directive_kind::DirectiveName;
+use super::clauses::Commas;
 use crate::ast::{
-    OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator, OmpDeclareInduction,
-    OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax, OmpDeclareTargetListItem,
-    OmpDeclareVariantTarget, OmpDirectiveParameter, OmpFlushListItem, OmpFortranAssignment,
-    OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
-    OmpInductionTypeSpecifier, OmpInductorExpression, OmpMapperId, OmpReductionCombiner,
-    OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget, OmpStorageListItem,
+    OmpClauseSourceSeparator, OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator,
+    OmpDeclareInduction, OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax,
+    OmpDeclareTargetListItem, OmpDeclareVariantTarget, OmpDirectiveKind, OmpDirectiveParameter,
+    OmpFlushListItem, OmpFortranAssignment, OmpFortranReductionIntrinsic, OmpIdExpression,
+    OmpInductionIdentifier, OmpInductionTypeSpecifier, OmpInductorExpression, OmpMapperId,
+    OmpReductionCombiner, OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget,
+    OmpStorageListItem,
 };
-use crate::host::parser::{Parser, parse_all};
+use crate::host::parser::Parser;
 use crate::host::{
     Expr, ExprKind, FortranArgument, HostLanguage, MemberAccess, ParseError, ParseErrorKind,
     TokenKind, TypeName, UnaryOp,
 };
 use crate::ir::{
-    ClauseItem, DependIterator, Expression, Identifier, LValue, ParserConfig, Variable,
+    ClauseError, ClauseItem, DependIterator, Expression, Identifier, LValue, Variable,
 };
 use crate::keyword::Keyword;
-
-pub(super) fn parse_directive_argument(
-    directive: &Directive<'_>,
-    config: &ParserConfig,
-) -> Result<Option<OmpDirectiveParameter>, AstBuildError> {
-    let Some(source) = directive.parameter.as_deref() else {
-        return Ok(None);
-    };
-    let name = directive.name.clone();
-    if name == DirectiveName::DeclareReduction {
-        let reduction = parse_reduction(source, &directive.clauses, config)?;
-        return Ok(Some(OmpDirectiveParameter::DeclareReduction(Box::new(
-            reduction,
-        ))));
-    }
-    if matches!(
-        name,
-        DirectiveName::Cancel | DirectiveName::CancellationPoint
-    ) {
-        let construct = parse_all(source, config.profile(), |parser| parser.construct_type())?;
-        return Ok(Some(OmpDirectiveParameter::Construct(construct)));
-    }
-    let argument = parse_all(source, config.profile(), |parser| {
-        parser.parenthesized(|parser| parser.directive_argument(&name))
-    })?;
-    match argument {
-        Some(argument) => Ok(Some(argument)),
-        None => Err(AstBuildError::ParseFailure(format!(
-            "{} directive does not accept a parameter",
-            name.as_str()
-        ))),
-    }
-}
-
-fn parse_reduction(
-    source: &str,
-    clauses: &[LocatedClause<'_>],
-    config: &ParserConfig,
-) -> Result<OmpDeclareReduction, AstBuildError> {
-    let profile = config.profile();
-    let declaration = parse_all(source, profile, |parser| {
-        parser.parenthesized(Parser::reduction_declaration)
-    })?;
-    let clause = only_clause(clauses, ClauseName::Combiner)?;
-    let (combiner, syntax) = match (declaration.combiner, clause) {
-        (Some(combiner), None) => (combiner, OmpDeclareReductionSyntax::InlineCombiner),
-        (None, Some(source)) => (
-            parse_all(source, profile, |parser| parser.reduction_combiner())?,
-            OmpDeclareReductionSyntax::CombinerClause,
-        ),
-        (Some(_), Some(_)) => {
-            return Err(AstBuildError::ParseFailure(
-                "historical inline declare-reduction syntax must not also specify a combiner clause"
-                    .to_string(),
-            ));
-        }
-        (None, None) => {
-            return Err(AstBuildError::ParseFailure(
-                "declare reduction requires exactly one combiner clause".to_string(),
-            ));
-        }
-    };
-    let initializer = only_clause(clauses, ClauseName::Initializer)?
-        .map(|source| parse_all(source, profile, |parser| parser.reduction_initializer()))
-        .transpose()?;
-    Ok(OmpDeclareReduction::new(
-        declaration.identifier,
-        declaration.type_names,
-        combiner,
-        initializer,
-        syntax,
-    ))
-}
-
-/// The argument of the clause, if there is one
-fn only_clause<'a>(
-    clauses: &'a [LocatedClause<'_>],
-    name: ClauseName,
-) -> Result<Option<&'a str>, AstBuildError> {
-    let mut clauses = clauses
-        .iter()
-        .filter(|clause| lookup_clause_name(clause.name.as_ref()) == name);
-    let Some(clause) = clauses.next() else {
-        return Ok(None);
-    };
-    if clauses.next().is_some() {
-        return Err(AstBuildError::ParseFailure(format!(
-            "declare reduction contains duplicate {} clauses",
-            clause.name
-        )));
-    }
-    match &clause.kind {
-        ClauseKind::Parenthesized(argument) => Ok(Some(argument)),
-        _ => Err(AstBuildError::ParseFailure(format!(
-            "declare reduction {} clause requires parentheses",
-            clause.name
-        ))),
-    }
-}
 
 /// `identifier : types`, and before OpenMP 6.0 `: combiner`
 struct ReductionDeclaration {
@@ -137,34 +36,103 @@ enum StylizedExpression {
 }
 
 impl Parser<'_> {
-    /// What the parentheses behind the name of a directive contain, or nothing
-    /// if the directive takes no argument.
-    fn directive_argument(
+    /// What stands between the name of a directive and its clauses
+    pub(super) fn omp_directive_arguments(
         &mut self,
-        name: &DirectiveName,
+        kind: OmpDirectiveKind,
     ) -> Result<Option<OmpDirectiveParameter>, ParseError> {
+        use OmpDirectiveKind as Kind;
         use OmpDirectiveParameter as Argument;
 
-        Ok(Some(match name {
-            DirectiveName::Allocate => Argument::AllocateList(self.list(Self::storage)?),
-            DirectiveName::Threadprivate => Argument::ThreadprivateList(self.list(Self::storage)?),
-            DirectiveName::Groupprivate => Argument::GroupprivateList(self.list(Self::storage)?),
-            DirectiveName::DeclareTarget | DirectiveName::DeclareTargetUnderscore => {
-                Argument::DeclareTargetList(self.list(Self::declared_target)?)
+        let is_optional = matches!(
+            kind,
+            Kind::Critical
+                | Kind::DeclareSimd
+                | Kind::DeclareTarget
+                | Kind::Depobj
+                | Kind::EndCritical
+                | Kind::Flush
+        );
+        if is_optional && !self.at(&TokenKind::LeftParen) {
+            return Ok(None);
+        }
+        Ok(Some(match kind {
+            Kind::Cancel | Kind::CancellationPoint => Argument::Construct(self.construct_type()?),
+            Kind::Allocate => Argument::AllocateList(self.names(Self::storage)?),
+            Kind::Threadprivate => Argument::ThreadprivateList(self.names(Self::storage)?),
+            Kind::Groupprivate => Argument::GroupprivateList(self.names(Self::storage)?),
+            Kind::DeclareTarget => Argument::DeclareTargetList(self.names(Self::declared_target)?),
+            Kind::Flush => Argument::FlushList(self.names(Self::flushed)?),
+            Kind::Depobj => Argument::Depobj(self.parenthesized(Self::depend_object)?),
+            Kind::Critical | Kind::EndCritical => Argument::CriticalSection(
+                self.parenthesized(|parser| parser.identifier("name of a critical section"))?,
+            ),
+            Kind::DeclareSimd => Argument::DeclareSimd(self.parenthesized(Self::simd_target)?),
+            Kind::DeclareMapper => {
+                Argument::DeclareMapper(self.parenthesized(Self::mapper_declaration)?)
             }
-            DirectiveName::Flush => Argument::FlushList(self.list(Self::flushed)?),
-            DirectiveName::Depobj => Argument::Depobj(self.depend_object()?),
-            DirectiveName::Critical | DirectiveName::EndCritical => {
-                Argument::CriticalSection(self.identifier("name of a critical section")?)
+            Kind::DeclareVariant => {
+                Argument::DeclareVariant(self.parenthesized(Self::variant_target)?)
             }
-            DirectiveName::DeclareSimd => Argument::DeclareSimd(self.simd_target()?),
-            DirectiveName::DeclareMapper => Argument::DeclareMapper(self.mapper_declaration()?),
-            DirectiveName::DeclareVariant => Argument::DeclareVariant(self.variant_target()?),
-            DirectiveName::DeclareInduction => {
-                Argument::DeclareInduction(self.induction_declaration()?)
+            Kind::DeclareInduction => {
+                Argument::DeclareInduction(self.parenthesized(Self::induction_declaration)?)
             }
             _ => return Ok(None),
         }))
+    }
+
+    /// A list in parentheses
+    fn names<T>(
+        &mut self,
+        item: impl FnMut(&mut Self) -> Result<T, ParseError>,
+    ) -> Result<Vec<T>, ParseError> {
+        self.parenthesized(|parser| parser.list(item))
+    }
+
+    /// The arguments of `declare reduction`, to which its clauses belong, too
+    pub(super) fn declare_reduction(
+        &mut self,
+        commas: Commas,
+    ) -> Result<OmpDirectiveParameter, ParseError> {
+        use OmpDeclareReductionSyntax as Syntax;
+
+        let declaration = self.parenthesized(Self::reduction_declaration)?;
+        let mut combiner = declaration
+            .combiner
+            .map(|combiner| (combiner, Syntax::InlineCombiner));
+        let mut initializer = None;
+        let mut first_separator = None;
+        self.clauses(commas, |parser, separator| {
+            first_separator.get_or_insert(separator);
+            let repeated = parser.invalid_clause(ClauseError::RepeatedClause);
+            let is_repeated = match parser.kind().keyword() {
+                Some(Keyword::Combiner) => {
+                    parser.advance();
+                    let clause = parser.parenthesized(Self::reduction_combiner)?;
+                    combiner.replace((clause, Syntax::CombinerClause)).is_some()
+                }
+                Some(Keyword::Initializer) => {
+                    parser.advance();
+                    let clause = parser.parenthesized(Self::reduction_initializer)?;
+                    initializer.replace(clause).is_some()
+                }
+                _ => return Err(parser.unexpected("`combiner` or `initializer`")),
+            };
+            if is_repeated { Err(repeated) } else { Ok(()) }
+        })?;
+        let Some((combiner, syntax)) = combiner else {
+            return Err(self.invalid_clause(ClauseError::NoCombiner));
+        };
+        Ok(OmpDirectiveParameter::DeclareReduction(Box::new(
+            OmpDeclareReduction::new(
+                declaration.identifier,
+                declaration.type_names,
+                combiner,
+                initializer,
+                syntax,
+                first_separator.unwrap_or(OmpClauseSourceSeparator::Space),
+            ),
+        )))
     }
 
     fn construct_type(&mut self) -> Result<OmpConstructType, ParseError> {
@@ -608,58 +576,51 @@ fn is_part_of(expression: &Expr, variable: Keyword) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::RoupDirective;
     use crate::host::Initializer;
+    use crate::parser::parse_openmp;
+    use crate::version::{HostLanguageProfile, SourceForm};
 
-    #[test]
-    fn parses_declare_reduction_parameter_payload() {
-        let config = ParserConfig::c();
-        let ast = crate::parser::openmp::parser()
-            .parse_ast(
-                "#pragma omp declare reduction(min : struct point : minproc(&omp_out, &omp_in)) initializer(omp_priv = init(1, 2))",
-                &config,
-            )
-            .expect("declare reduction should parse");
-        let RoupDirective::OpenMp(directive) = ast else {
-            panic!("expected OpenMP directive");
-        };
-        let Some(OmpDirectiveParameter::DeclareReduction(parsed)) = directive.parameter() else {
-            panic!("expected typed declare-reduction parameter");
-        };
-        assert_eq!(parsed.identifier().to_string(), "min");
-        assert_eq!(
-            parsed
-                .type_names()
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>(),
-            vec!["struct point"]
-        );
-        assert_eq!(parsed.combiner().to_string(), "minproc(&omp_out, &omp_in)");
-        assert_eq!(
-            parsed.initializer().map(ToString::to_string),
-            Some("omp_priv = init(1, 2)".to_string())
-        );
+    fn reduction(source: &str) -> OmpDeclareReduction {
+        let host = HostLanguageProfile::latest(HostLanguage::C);
+        let directive = parse_openmp(source, SourceForm::Pragma, host).expect("valid directive");
+        assert!(directive.clauses().is_empty());
+        match directive.parameter() {
+            Some(OmpDirectiveParameter::DeclareReduction(reduction)) => (**reduction).clone(),
+            other => panic!("unexpected argument {other:?}"),
+        }
     }
 
     #[test]
-    fn declare_reduction_keeps_a_typed_c_braced_initializer() {
-        let ast = crate::parser::openmp::parser()
-            .parse_ast(
-                "#pragma omp declare reduction(min : struct point : minproc(&omp_out, &omp_in)) initializer(omp_priv = { 1, 2 })",
-                &ParserConfig::c(),
-            )
-            .expect("standard C braced initializer should parse");
-        let RoupDirective::OpenMp(directive) = ast else {
-            panic!("expected OpenMP directive");
-        };
-        let Some(OmpDirectiveParameter::DeclareReduction(parsed)) = directive.parameter() else {
-            panic!("expected typed declare-reduction parameter");
-        };
+    fn a_reduction_owns_its_clauses() {
+        let inline = reduction(
+            "#pragma omp declare reduction(min : struct point : minproc(&omp_out, &omp_in)) \
+             initializer(omp_priv = init(1, 2))",
+        );
+        assert_eq!(inline.identifier().to_string(), "min");
+        assert_eq!(inline.type_names().len(), 1);
+        assert_eq!(inline.type_names()[0].to_string(), "struct point");
+        assert_eq!(inline.combiner().to_string(), "minproc(&omp_out, &omp_in)");
+        let initializer = inline.initializer().map(ToString::to_string);
+        assert_eq!(initializer.as_deref(), Some("omp_priv = init(1, 2)"));
+
+        let clauses = reduction(
+            "#pragma omp declare_reduction(min : struct point) \
+             initializer(omp_priv = init(1, 2)), combiner(minproc(&omp_out, &omp_in))",
+        );
+        assert_eq!(clauses.combiner(), inline.combiner());
+        assert_eq!(clauses.initializer(), inline.initializer());
+    }
+
+    #[test]
+    fn a_reduction_can_have_an_initializer_in_braces() {
+        let reduction = reduction(
+            "#pragma omp declare reduction(min : struct point : minproc(&omp_out, &omp_in)) \
+             initializer(omp_priv = { 1, 2 })",
+        );
         assert!(matches!(
-            parsed.initializer(),
-            Some(OmpReductionInitializer::CAssignment(Initializer::List(initializer)))
-                if initializer.elements.len() == 2
+            reduction.initializer(),
+            Some(OmpReductionInitializer::CAssignment(Initializer::List(list)))
+                if list.elements.len() == 2
         ));
     }
 }

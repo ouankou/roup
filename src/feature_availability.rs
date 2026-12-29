@@ -10,9 +10,9 @@
 use crate::ast::{
     AccClause, AccClauseKind, AccClausePayload, AccClauseSourceAlias, AccDataModifier,
     AccDefaultKind, AccDirective, AccDirectiveKind, AccDirectiveParameter, AccEndKind,
-    AccGangArgument, OmpClause, OmpClauseKind, OmpClauseSourceAlias, OmpDeclareReductionSyntax,
-    OmpDirective, OmpDirectiveKind, OmpDirectiveParameter, OmpDirectiveSourceAlias,
-    OmpReductionIdentifier, OmpSelectorDeviceTrait, OmpSelectorEntry,
+    AccGangArgument, OmpClause, OmpClauseKind, OmpClauseSourceAlias, OmpClauseSourceSeparator,
+    OmpDeclareReductionSyntax, OmpDirective, OmpDirectiveKind, OmpDirectiveParameter,
+    OmpDirectiveSourceAlias, OmpReductionIdentifier, OmpSelectorDeviceTrait, OmpSelectorEntry,
     OmpSelectorImplementationTraitKind,
 };
 use crate::availability::openmp_directive_availability;
@@ -278,6 +278,20 @@ pub fn openmp_directive_spelling_availability(
     let spelling = match directive.source_alias() {
         Some(OmpDirectiveSourceAlias::OpenMp60Underscore) => base.intersect(omp(V::V6_0)),
         Some(OmpDirectiveSourceAlias::FortranCompact) | None => base,
+    };
+    let first_separator = match directive.parameter() {
+        Some(OmpDirectiveParameter::DeclareReduction(reduction)) => {
+            Some(reduction.clause_separator())
+        }
+        _ => directive.clauses().first().map(OmpClause::source_separator),
+    };
+    // Before, commas could only stand between clauses.
+    let spelling = match first_separator {
+        Some(OmpClauseSourceSeparator::Comma) => spelling.intersect(omp(match host_language {
+            HostLanguage::Fortran => V::V5_2,
+            HostLanguage::C | HostLanguage::Cpp => V::V5_1,
+        })),
+        Some(OmpClauseSourceSeparator::Space) | None => spelling,
     };
     match directive.parameter() {
         Some(OmpDirectiveParameter::DeclareReduction(reduction))

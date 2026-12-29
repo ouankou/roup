@@ -18,11 +18,11 @@
 #pragma omp parallel private(value) allocate(select_allocator(device): value)
 #pragma omp allocate(value) allocator(select_allocator(device))
 #pragma omp unknown_directive
-  ! UnexpectedToken
+  ! InvalidDirective
 #pragma omp parallel private(value
-  ! UnexpectedToken
-#pragma omp parallel private(value@)
   ! InvalidClause
+#pragma omp parallel private(value@)
+  ! UnexpectedToken
 #pragma omp parallel private(c/)
   ! InvalidClause
 #pragma omp parallel reduction(+: foo(x))
@@ -56,11 +56,11 @@
 #pragma omp parallel loop private(i)
 #pragma omp metadirective default(parallel)
 #pragma omp parallel for private(i
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma omp does_not_exist
-  ! UnexpectedToken
+  ! InvalidDirective
 #pragma omp for schedule(static
-  ! UnexpectedToken
+  ! InvalidClause
 #pragma omp target map(to: obj.dist_data(x))
   ! InvalidClause
 #pragma omp target map(to: foo(a, dist_data(b)))

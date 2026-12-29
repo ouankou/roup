@@ -89,7 +89,6 @@ pub(crate) struct DirectiveRegistry {
     prefixes: HashSet<String>,
     default_rule: DirectiveRule,
     case_insensitive: bool,
-    optional_keyword_whitespace: bool,
 }
 
 impl DirectiveRegistry {
@@ -102,15 +101,6 @@ impl DirectiveRegistry {
         self
     }
 
-    /// Apply the OpenMP Fortran rule that blanks between adjacent keywords in
-    /// a directive name may be omitted. [`LocatedDirective`] still retains the
-    /// exact source slice so typed lowering can record compact-spelling
-    /// provenance without storing a raw string in the AST.
-    pub(crate) fn with_optional_keyword_whitespace(mut self, enabled: bool) -> Self {
-        self.optional_keyword_whitespace = enabled;
-        self
-    }
-
     fn skip_trivia<'a>(&self, input: &'a str) -> IResult<&'a str, &'a str> {
         if self.case_insensitive {
             crate::lexer::skip_fortran_space_and_comments(input)
@@ -120,31 +110,18 @@ impl DirectiveRegistry {
     }
 
     fn matching_rule_name(&self, candidate: &str) -> Option<&'static str> {
-        let exact = if self.case_insensitive {
+        if self.case_insensitive {
             self.rules
                 .keys()
                 .copied()
                 .find(|name| name.eq_ignore_ascii_case(candidate))
         } else {
             self.rules.keys().copied().find(|name| *name == candidate)
-        };
-        if exact.is_some() || !self.optional_keyword_whitespace {
-            return exact;
         }
-
-        // Reject ambiguous compact forms instead of allowing hash-map
-        // iteration order to select a directive.
-        let mut matches = self
-            .rules
-            .keys()
-            .copied()
-            .filter(|name| compact_name_eq(name, candidate));
-        let matched = matches.next()?;
-        matches.next().is_none().then_some(matched)
     }
 
     fn has_matching_prefix(&self, candidate: &str) -> bool {
-        let exact = if self.case_insensitive {
+        if self.case_insensitive {
             self.prefixes
                 .iter()
                 .any(|prefix| prefix.eq_ignore_ascii_case(candidate))
@@ -154,17 +131,7 @@ impl DirectiveRegistry {
                     .any(|name| name.eq_ignore_ascii_case(candidate))
         } else {
             self.prefixes.contains(candidate) || self.rules.contains_key(candidate)
-        };
-        exact
-            || (self.optional_keyword_whitespace
-                && (self
-                    .prefixes
-                    .iter()
-                    .any(|prefix| compact_name_eq(prefix, candidate))
-                    || self
-                        .rules
-                        .keys()
-                        .any(|name| compact_name_eq(name, candidate))))
+        }
     }
 
     pub(crate) fn parse<'a>(
@@ -304,7 +271,6 @@ impl DirectiveRegistryBuilder {
             prefixes: self.prefixes,
             default_rule: self.default_rule,
             case_insensitive: self.case_insensitive,
-            optional_keyword_whitespace: false,
         }
     }
 
@@ -336,20 +302,10 @@ impl Default for DirectiveRegistryBuilder {
     }
 }
 
-fn compact_name_eq(left: &str, right: &str) -> bool {
-    left.bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .map(|byte| byte.to_ascii_lowercase())
-        .eq(right
-            .bytes()
-            .filter(|byte| !byte.is_ascii_whitespace())
-            .map(|byte| byte.to_ascii_lowercase()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parser::ClauseKind;
+    use crate::parser::clause::ClauseKind;
     use nom::bytes::complete::tag;
 
     #[test]

@@ -715,7 +715,8 @@ pub enum RequireModifier {
     SelfMaps,
     DeviceSafesync,
     AtomicDefaultMemOrder(MemoryOrder),
-    ExtImplementationDefinedRequirement(Option<Identifier>),
+    /// `ext_` stands before the name.
+    ImplementationDefined(Identifier),
 }
 
 impl fmt::Display for RequireModifier {
@@ -730,10 +731,7 @@ impl fmt::Display for RequireModifier {
             Self::AtomicDefaultMemOrder(order) => {
                 write!(formatter, "atomic_default_mem_order({order})")
             }
-            Self::ExtImplementationDefinedRequirement(Some(name)) => write!(formatter, "{name}"),
-            Self::ExtImplementationDefinedRequirement(None) => {
-                formatter.write_str("ext_implementation_defined_requirement")
-            }
+            Self::ImplementationDefined(name) => write!(formatter, "ext_{name}"),
         }
     }
 }

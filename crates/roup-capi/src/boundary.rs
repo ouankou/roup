@@ -1551,7 +1551,7 @@ mod tests {
         let span = roup_error_span(directive.result.error);
         assert!(code.result.status.is_ok());
         assert_ne!(code.value, 0);
-        assert_eq!(span.value.start_byte, 0);
+        assert_eq!(span.value.start_byte, "#pragma omp ".len());
         assert_eq!(span.value.end_byte, source.len());
         let message = unsafe {
             copied_string(
@@ -2435,8 +2435,10 @@ mod tests {
         assert_eq!(roup_node_has_span(expression.value).value, 1);
         let span = roup_node_span(expression.value);
         assert!(span.result.status.is_ok());
-        // The positions count from the parenthesis in front of the argument.
-        assert_eq!(span.value.start_byte, 1);
+        assert_eq!(
+            span.value.start_byte,
+            "#pragma omp parallel num_threads(".len()
+        );
         assert_eq!(host_node_spelling(expression.value), "a + 2");
 
         let operator_index = (0..roup_node_field_count(expression.value).value)

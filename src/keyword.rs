@@ -600,6 +600,29 @@ impl Keyword {
         })
     }
 
+    /// Does the same as [`Self::from_text`] at compile time.
+    pub(crate) const fn find(text: &str) -> Option<Self> {
+        Self::find_bytes(text.as_bytes(), 0, text.len())
+    }
+
+    const fn find_bytes(bytes: &[u8], start: usize, end: usize) -> Option<Self> {
+        let mut candidate = 0;
+        while candidate < Self::ALL.len() {
+            let text = Self::ALL[candidate].as_str().as_bytes();
+            if text.len() == end - start {
+                let mut index = 0;
+                while index < text.len() && text[index] == bytes[start + index] {
+                    index += 1;
+                }
+                if index == text.len() {
+                    return Some(Self::ALL[candidate]);
+                }
+            }
+            candidate += 1;
+        }
+        None
+    }
+
     /// Whether the word is an extension that every C and C++ compiler has.
     const fn is_gnu(self) -> bool {
         matches!(
@@ -776,7 +799,7 @@ pub(crate) struct Words {
 }
 
 impl Words {
-    const MAX: usize = 8;
+    pub(crate) const MAX: usize = 8;
 
     pub(crate) const fn new(name: &str) -> Self {
         let bytes = name.as_bytes();
@@ -790,29 +813,14 @@ impl Words {
             while end < bytes.len() && bytes[end] != b' ' {
                 end += 1;
             }
-            result.words[result.count] = Self::word(bytes, start, end);
+            let Some(word) = Keyword::find_bytes(bytes, start, end) else {
+                panic!("a name has an unknown word")
+            };
+            result.words[result.count] = word;
             result.count += 1;
             start = end + 1;
         }
         result
-    }
-
-    const fn word(bytes: &[u8], start: usize, end: usize) -> Keyword {
-        let mut candidate = 0;
-        while candidate < Keyword::ALL.len() {
-            let text = Keyword::ALL[candidate].as_str().as_bytes();
-            if text.len() == end - start {
-                let mut index = 0;
-                while index < text.len() && text[index] == bytes[start + index] {
-                    index += 1;
-                }
-                if index == text.len() {
-                    return Keyword::ALL[candidate];
-                }
-            }
-            candidate += 1;
-        }
-        panic!("a name has an unknown word")
     }
 
     pub(crate) fn as_slice(&self) -> &[Keyword] {

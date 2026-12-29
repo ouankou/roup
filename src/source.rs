@@ -373,6 +373,20 @@ impl fmt::Display for Span {
     }
 }
 
+/// Where a part of a text comes from that consists of parts of the source.
+/// It reaches to the next part.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Piece {
+    /// Its start in the text
+    pub(crate) text: usize,
+    /// Its start in the source
+    pub(crate) source: usize,
+}
+
+impl Piece {
+    const WHOLE: &'static [Self] = &[Self { text: 0, source: 0 }];
+}
+
 /// Finds the spans of tokens.
 ///
 /// A lexer asks for them mostly from the front to the back, so that one pass
@@ -381,26 +395,47 @@ impl fmt::Display for Span {
 pub(crate) struct Locator<'s> {
     source: &'s str,
     source_id: SourceId,
+    pieces: &'s [Piece],
     last: Cell<SourceLocation>,
 }
 
 impl<'s> Locator<'s> {
+    /// For a text that is the source
     pub(crate) fn new(source: &'s str) -> Self {
+        Self::of_pieces(source, Piece::WHOLE)
+    }
+
+    pub(crate) fn of_pieces(source: &'s str, pieces: &'s [Piece]) -> Self {
         Self {
             source,
             source_id: source_id(source),
+            pieces,
             last: Cell::new(SourceLocation::START),
         }
     }
 
-    /// The span of a range between two characters of the source
+    /// The span in the source of a range between two characters of the text
     pub(crate) fn span(&self, range: Range<usize>) -> Span {
-        let start = self.location(range.start);
+        let start = self.place(range.start);
+        // The end belongs to the piece of the last character, not to the next
+        // one.
+        let end = if range.is_empty() {
+            start
+        } else {
+            self.place(range.end - 1) + 1
+        };
+        let start = self.location(start);
         Span {
             source_id: self.source_id,
             start,
-            end: self.location(range.end),
+            end: self.location(end),
         }
+    }
+
+    fn place(&self, offset: usize) -> usize {
+        let next = self.pieces.partition_point(|piece| piece.text <= offset);
+        let piece = self.pieces[next - 1];
+        piece.source + (offset - piece.text)
     }
 
     fn location(&self, byte_offset: usize) -> SourceLocation {
@@ -652,6 +687,23 @@ mod tests {
                 Ok(locator.span(range.clone())),
                 Span::new(source, range.start, range.end)
             );
+        }
+    }
+
+    #[test]
+    fn a_locator_finds_places_in_joined_lines() {
+        let source = "α\\\n b\\\n\\\nc";
+        // The text is `α bc`.
+        let pieces = [(0, 0), (2, 4), (4, 8), (4, 10)].map(|(text, source)| Piece { text, source });
+        let locator = Locator::of_pieces(source, &pieces);
+        for (range, expected) in [
+            (0..2, "α"),
+            (3..4, "b"),
+            (3..5, "b\\\n\\\nc"),
+            (4..5, "c"),
+            (5..5, ""),
+        ] {
+            assert_eq!(locator.span(range).slice(source), Ok(expected));
         }
     }
 

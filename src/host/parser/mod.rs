@@ -13,13 +13,14 @@ mod name;
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::Hash;
+use std::ops::Range;
 
 use super::ast::{
     ConstructorArguments, Expr, ExprKind, HostLanguage, Identifier, TypeOrExpression,
 };
 use super::lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind, Word};
 use super::types::{TypeName, TypeNameKind};
-use crate::ir::ClauseError;
+use crate::ir::{ClauseError, MAX_STRUCTURAL_NESTING_DEPTH};
 use crate::keyword::Keyword;
 use crate::source::Span;
 use crate::version::HostLanguageProfile;
@@ -46,6 +47,12 @@ pub enum ParseErrorKind {
     UnsupportedConstruct(&'static str),
     NotAvailableInProfile(&'static str),
     InvalidClause(ClauseError),
+    /// The parts of a directive do not fit together.
+    InvalidDirective(&'static str),
+    /// A directive, or a line that continues one, does not start as it has to.
+    NoSentinel,
+    /// More text follows on a line that does not belong to the directive.
+    LineNotContinued,
     NestingLimitExceeded,
 }
 
@@ -122,9 +129,12 @@ impl fmt::Display for ParseError {
                 )
             }
             ParseErrorKind::InvalidClause(error) => error.fmt(f),
-            ParseErrorKind::NestingLimitExceeded => {
-                f.write_str("expression nesting limit exceeded")
+            ParseErrorKind::InvalidDirective(reason) => f.write_str(reason),
+            ParseErrorKind::NoSentinel => f.write_str("expected the sentinel of a directive"),
+            ParseErrorKind::LineNotContinued => {
+                f.write_str("the line before this one does not continue the directive")
             }
+            ParseErrorKind::NestingLimitExceeded => f.write_str("nesting limit exceeded"),
         }
     }
 }
@@ -178,16 +188,14 @@ pub(crate) fn parse_all<T>(
 
 /// Applies one rule of the parser to all tokens. The last one is
 /// [`TokenKind::End`].
-pub(crate) fn parse_tokens<T>(
+pub(crate) fn parse_tokens<T, E: From<ParseError>>(
     tokens: &[Token],
     profile: HostLanguageProfile,
-    rule: impl FnOnce(&mut Parser<'_>) -> Result<T, ParseError>,
-) -> Result<T, ParseError> {
+    rule: impl FnOnce(&mut Parser<'_>) -> Result<T, E>,
+) -> Result<T, E> {
     let mut parser = Parser::new(tokens, profile);
     let result = rule(&mut parser)?;
-    if !parser.at(&TokenKind::End) {
-        return Err(parser.error(ParseErrorKind::TrailingToken(parser.kind().description())));
-    }
+    parser.expect_end()?;
     Ok(result)
 }
 
@@ -195,14 +203,18 @@ pub(crate) fn parse_tokens<T>(
 static GREATER: TokenKind = TokenKind::Greater;
 
 pub(crate) struct Parser<'t> {
-    /// They end with [`TokenKind::End`], which is never consumed.
+    /// Behind them is [`TokenKind::End`], which is never consumed.
     tokens: &'t [Token],
+    /// Tokens that no rule sees
+    hidden: Range<usize>,
     profile: HostLanguageProfile,
     language: HostLanguage,
     place: Place,
     /// Whether `>` closes a list instead of comparing
     in_template_arguments: bool,
     depth: u16,
+    /// The same for directives and properties inside others
+    structure_depth: u16,
     /// How deep trees with two readings nest in what was parsed last
     ambiguity: u16,
     /// What [`Self::type_or_expression`] found where
@@ -253,6 +265,7 @@ impl<'t> Parser<'t> {
     fn new(tokens: &'t [Token], profile: HostLanguageProfile) -> Self {
         Self {
             tokens,
+            hidden: 0..0,
             profile,
             language: profile.language(),
             place: Place {
@@ -262,6 +275,7 @@ impl<'t> Parser<'t> {
             },
             in_template_arguments: false,
             depth: 0,
+            structure_depth: 0,
             ambiguity: 0,
             operands: HashMap::new(),
             parentheses: HashMap::new(),
@@ -304,7 +318,7 @@ impl<'t> Parser<'t> {
 
     /// Whether a word with a colon behind it follows
     pub(crate) fn at_label(&self) -> bool {
-        let next = self.place.cursor + 1;
+        let next = self.behind(self.place.cursor);
         self.word().is_some()
             && *self.next_kind() == TokenKind::Colon
             && !self.is_double_colon(next)
@@ -443,6 +457,21 @@ impl<'t> Parser<'t> {
         result
     }
 
+    /// Something that can contain others of its kind and that the tree limits
+    /// in depth
+    pub(crate) fn nested_structure<T>(
+        &mut self,
+        rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
+    ) -> Result<T, ParseError> {
+        if self.structure_depth == MAX_STRUCTURAL_NESTING_DEPTH {
+            return Err(self.error(ParseErrorKind::NestingLimitExceeded));
+        }
+        self.structure_depth += 1;
+        let result = rule(self);
+        self.structure_depth -= 1;
+        result
+    }
+
     pub(crate) fn parenthesized<T>(
         &mut self,
         rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
@@ -455,6 +484,13 @@ impl<'t> Parser<'t> {
         rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
     ) -> Result<T, ParseError> {
         self.enclosed(&TokenKind::LeftBracket, rule, &TokenKind::RightBracket)
+    }
+
+    pub(crate) fn braced<T>(
+        &mut self,
+        rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
+    ) -> Result<T, ParseError> {
+        self.enclosed(&TokenKind::LeftBrace, rule, &TokenKind::RightBrace)
     }
 
     /// Something between delimiters, where `>` compares again.
@@ -477,27 +513,89 @@ impl<'t> Parser<'t> {
         if self.place.is_split {
             &GREATER
         } else {
-            &self.tokens[self.place.cursor].kind
+            self.kind_at(self.place.cursor)
+        }
+    }
+
+    fn kind_at(&self, cursor: usize) -> &'t TokenKind {
+        self.tokens
+            .get(cursor)
+            .map_or(&TokenKind::End, |token| &token.kind)
+    }
+
+    /// The token behind another one
+    fn behind(&self, cursor: usize) -> usize {
+        let next = cursor + 1;
+        if self.hidden.contains(&next) {
+            self.hidden.end
+        } else {
+            next
         }
     }
 
     /// The kind of the token after the current one
     pub(crate) fn next_kind(&self) -> &'t TokenKind {
-        match self.tokens.get(self.place.cursor + 1) {
-            Some(token) => &token.kind,
-            None => &TokenKind::End,
-        }
+        self.kind_at(self.behind(self.place.cursor))
     }
 
     /// The kinds of the tokens from the current one on
     pub(crate) fn kinds(&self) -> impl Iterator<Item = &'t TokenKind> + use<'t> {
-        self.tokens[self.place.cursor..]
+        let hidden = self.hidden.clone();
+        self.tokens
             .iter()
-            .map(|token| &token.kind)
+            .enumerate()
+            .skip(self.place.cursor)
+            .filter(move |(cursor, _)| !hidden.contains(cursor))
+            .map(|(_, token)| &token.kind)
     }
 
-    fn span(&self) -> Span {
-        let span = self.tokens[self.place.cursor].span;
+    /// The tokens from the current one on
+    pub(crate) fn rest(&self) -> &'t [Token] {
+        &self.tokens[self.place.cursor..]
+    }
+
+    /// Lets a rule read the next tokens as if there were no others, and
+    /// without the `hidden` ones.  Both count from the current token.
+    pub(crate) fn within<T>(
+        &mut self,
+        length: usize,
+        hidden: Range<usize>,
+        rule: impl FnOnce(&mut Self) -> Result<T, ParseError>,
+    ) -> Result<T, ParseError> {
+        let start = self.place.cursor;
+        let end = start + length;
+        let tokens = self.tokens;
+        self.tokens = &tokens[..end];
+        let hidden = start + hidden.start..start + hidden.end;
+        if hidden.contains(&start) {
+            self.place.cursor = hidden.end;
+        }
+        let outer = std::mem::replace(&mut self.hidden, hidden);
+        let result = rule(self).and_then(|result| {
+            self.expect_end()?;
+            Ok(result)
+        });
+        self.tokens = tokens;
+        self.hidden = outer;
+        if self.hidden.contains(&self.place.cursor) {
+            self.place.cursor = self.hidden.end;
+        }
+        result
+    }
+
+    fn expect_end(&self) -> Result<(), ParseError> {
+        if self.at(&TokenKind::End) {
+            Ok(())
+        } else {
+            Err(self.error(ParseErrorKind::TrailingToken(self.kind().description())))
+        }
+    }
+
+    pub(crate) fn span(&self) -> Span {
+        let Some(token) = self.tokens.get(self.place.cursor) else {
+            return self.place.previous;
+        };
+        let span = token.span;
         if self.place.is_split {
             span.split_after_first().1
         } else {
@@ -506,7 +604,7 @@ impl<'t> Parser<'t> {
     }
 
     /// From a token that was current to the one that was consumed last
-    fn through(&self, start: Span) -> Span {
+    pub(crate) fn through(&self, start: Span) -> Span {
         start.through(self.place.previous)
     }
 
@@ -514,7 +612,7 @@ impl<'t> Parser<'t> {
         self.kind() == kind
     }
 
-    fn word(&self) -> Option<&'t Word> {
+    pub(crate) fn word(&self) -> Option<&'t Word> {
         match self.kind() {
             TokenKind::Word(word) => Some(word),
             _ => None,
@@ -530,10 +628,17 @@ impl<'t> Parser<'t> {
     pub(crate) fn advance(&mut self) {
         if !self.at(&TokenKind::End) {
             self.place = Place {
-                cursor: self.place.cursor + 1,
+                cursor: self.behind(self.place.cursor),
                 is_split: false,
                 previous: self.span(),
             };
+        }
+    }
+
+    /// Consumes several tokens.
+    pub(crate) fn skip(&mut self, count: usize) {
+        for _ in 0..count {
+            self.advance();
         }
     }
 
