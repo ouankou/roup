@@ -97,19 +97,6 @@ pub fn parse_expression_with_profile(
     Parser::with_profile(source, profile)?.parse()
 }
 
-pub(crate) fn parse_extension_expression_with_profile(
-    source: &str,
-    profile: HostLanguageProfile,
-) -> Result<Expr, ParseError> {
-    let mut tokens = Lexer::with_profile(source, profile).tokenize()?;
-    for token in &mut tokens {
-        if let TokenKind::Word(word) = &token.kind {
-            token.kind = TokenKind::Word(word.clone().into_unreserved());
-        }
-    }
-    Parser::with_tokens(source, profile, tokens).parse()
-}
-
 /// Strict Pratt parser over typed tokens.
 pub struct Parser<'a> {
     source: &'a str,
@@ -1340,10 +1327,7 @@ impl<'a> Parser<'a> {
 
 fn is_assignable(expression: &Expr) -> bool {
     match &expression.kind {
-        ExprKind::Name(_)
-        | ExprKind::LegacyQualifiedName { .. }
-        | ExprKind::Member { .. }
-        | ExprKind::Subscript { .. } => true,
+        ExprKind::Name(_) | ExprKind::Member { .. } | ExprKind::Subscript { .. } => true,
         ExprKind::Parenthesized(inner) => is_assignable(inner),
         ExprKind::Unary {
             op: UnaryOp::Dereference,

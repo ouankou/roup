@@ -183,7 +183,7 @@ static void visit_fields(const Owner *owner, int depth) {
     }
 }
 
-static void visit_directive(RoupDirectiveHandle directive, int is_standard) {
+static void visit_directive(RoupDirectiveHandle directive) {
     RoupDirectiveKindResult kind = roup_directive_kind(directive);
     check(kind.result, "the directive has no kind");
     if (printing)
@@ -193,7 +193,7 @@ static void visit_directive(RoupDirectiveHandle directive, int is_standard) {
     visit_span(span.value);
     RoupU64Result versions = roup_directive_compatible_versions(directive);
     check(versions.result, "the directive has no versions");
-    if (is_standard && versions.value == 0)
+    if (versions.value == 0)
         fail("the directive belongs to no version");
 
     RoupU32Result has_parameter = roup_directive_has_parameter(directive);
@@ -247,8 +247,6 @@ static RoupParserHandle create_parser(int is_openacc, const char *heading) {
     options.struct_size = (uint32_t)sizeof(options);
     options.dialect = is_openacc ? ROUP_DIALECT_OPENACC : ROUP_DIALECT_OPENMP;
     options.version_policy = ROUP_VERSION_ANY;
-    options.flags = is_openacc ? ROUP_PARSER_ACCPARSER_EXTENSIONS
-                               : ROUP_PARSER_OMPPARSER_EXTENSIONS;
     if (strcmp(heading, "[C]") == 0) {
         options.host_language = ROUP_HOST_C;
         options.host_standard = ROUP_C_23;
@@ -298,15 +296,11 @@ static size_t visit_file(const char *path) {
     char *text = read_file(path);
     for (char *line = strtok(text, "\n"), *next; line != NULL; line = next) {
         /* What the parser makes of the directive */
-        int is_accepted = 1, is_standard = 1;
+        int is_accepted = 1;
         next = strtok(NULL, "\n");
         for (; next != NULL && strncmp(next, "  ", 2) == 0;
-             next = strtok(NULL, "\n")) {
-            if (next[2] == '!' || strncmp(next, "  + !", 5) == 0)
-                is_accepted = is_standard = 0;
-            else if (next[2] == '+')
-                is_accepted = 1;
-        }
+             next = strtok(NULL, "\n"))
+            is_accepted = next[2] != '!';
         if (line[0] == '[') {
             if (has_parser)
                 check(roup_parser_release(parser),
@@ -327,7 +321,7 @@ static size_t visit_file(const char *path) {
             fail(is_accepted ? "rejected by the C API"
                              : "accepted by the C API");
         if (is_accepted) {
-            visit_directive(directive.value, is_standard);
+            visit_directive(directive.value);
             check(roup_directive_release(directive.value),
                   "the directive can't be released");
         } else {

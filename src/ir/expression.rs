@@ -29,7 +29,6 @@ pub use crate::host::{
 pub struct ParserConfig {
     profile: HostLanguageProfile,
     openmp_version_policy: VersionPolicy<OpenMpVersion>,
-    source_extensions: bool,
     structural_nesting_depth: u16,
 }
 
@@ -46,7 +45,6 @@ impl ParserConfig {
         Self {
             profile,
             openmp_version_policy: VersionPolicy::Any,
-            source_extensions: false,
             structural_nesting_depth: 0,
         }
     }
@@ -63,17 +61,6 @@ impl ParserConfig {
     #[must_use]
     pub(crate) const fn openmp_version_policy(self) -> VersionPolicy<OpenMpVersion> {
         self.openmp_version_policy
-    }
-
-    #[must_use]
-    pub(crate) const fn with_source_extensions(mut self, enabled: bool) -> Self {
-        self.source_extensions = enabled;
-        self
-    }
-
-    #[must_use]
-    pub(crate) const fn source_extensions(self) -> bool {
-        self.source_extensions
     }
 
     /// Enter one recursively nested typed structure.
@@ -146,159 +133,8 @@ pub struct Expression {
 impl Expression {
     /// Parse an expression using the language profile and source policy in `config`.
     pub fn new(source: impl Into<String>, config: &ParserConfig) -> Result<Self, ExpressionError> {
-        Self::parse_configured(source.into(), config)
-    }
-
-    fn parse_legacy_qualified_value(source: &str, config: &ParserConfig) -> Option<Self> {
-        if !config.source_extensions() {
-            return None;
-        }
-        let components = source.split("::").collect::<Vec<_>>();
-        if components.len() < 2 || components.iter().any(|component| component.is_empty()) {
-            return None;
-        }
-        let kind =
-            if components.len() == 2 && components[1].bytes().all(|byte| byte.is_ascii_digit()) {
-                host::ExprKind::LegacyQualifiedInteger {
-                    qualifier: host::Identifier::new(components[0]).ok()?,
-                    value: host::IntegerLiteral {
-                        base: host::IntegerBase::Decimal,
-                        value: components[1].parse::<u128>().ok()?,
-                        suffix: host::IntegerSuffix::None,
-                    },
-                }
-            } else {
-                host::ExprKind::LegacyQualifiedName {
-                    segments: components
-                        .into_iter()
-                        .map(host::Identifier::new)
-                        .collect::<Result<Vec<_>, _>>()
-                        .ok()?,
-                }
-            };
-        let source = source.to_owned().into_boxed_str();
-        let ast = host::Expr::new(Span::entire(&source), kind);
-        Some(Self {
-            source,
-            profile: config.profile(),
-            ast,
-        })
-    }
-
-    pub(crate) fn new_with_legacy_qualified_value(
-        source: &str,
-        config: &ParserConfig,
-    ) -> Result<Self, ExpressionError> {
-        if config.source_extensions()
-            && config.host_language() == HostLanguage::Cpp
-            && let Ok(expression) = Self::parse_with_profile(source, config.profile())
-        {
-            return Ok(expression);
-        }
-        if let Some(expression) = Self::parse_legacy_qualified_value(source, config) {
-            return Ok(expression);
-        }
-        Self::parse_configured(source.to_owned(), config)
-    }
-
-    fn parse_legacy_fortran_bracket_designator(
-        source: &str,
-        config: &ParserConfig,
-    ) -> Result<Option<Self>, ExpressionError> {
-        if !config.source_extensions()
-            || config.host_language() != HostLanguage::Fortran
-            || !source.contains('[')
-        {
-            return Ok(None);
-        }
-        let contains_bracket_syntax = host::Lexer::with_profile(source, config.profile())
-            .tokenize()
-            .map_err(host::ParseError::from)?
-            .iter()
-            .any(|token| matches!(token.kind, host::TokenKind::LeftBracket));
-        if !contains_bracket_syntax {
-            return Ok(None);
-        }
-        let source = source.to_owned().into_boxed_str();
-        let parsed = host::parse_expression_with_profile(
-            &source,
-            HostLanguageProfile::Cpp(CppStandard::Cpp23),
-        )?;
-        let ast = lower_cpp_extension_to_fortran(parsed)?;
-        if !matches!(ast.kind, ExprKind::LegacyFortranSubscript { .. }) {
-            return Ok(None);
-        }
-        Ok(Some(Self {
-            source,
-            profile: config.profile(),
-            ast,
-        }))
-    }
-
-    fn parse_legacy_fortran_c_unary_designator(
-        source: &str,
-        config: &ParserConfig,
-    ) -> Result<Option<Self>, ExpressionError> {
-        if !config.source_extensions()
-            || config.host_language() != HostLanguage::Fortran
-            || !matches!(source.trim_start().chars().next(), Some('*' | '&'))
-        {
-            return Ok(None);
-        }
-        let source = source.to_owned().into_boxed_str();
-        let parsed = host::parse_expression_with_profile(
-            &source,
-            HostLanguageProfile::Cpp(CppStandard::Cpp23),
-        )?;
-        let ast = match parsed.kind {
-            ExprKind::Unary {
-                op: UnaryOp::Dereference,
-                operand,
-            } => host::Expr::new(
-                parsed.span,
-                ExprKind::LegacyFortranUnaryDesignator {
-                    op: host::LegacyFortranUnaryOp::Dereference,
-                    operand: Box::new(lower_cpp_extension_to_fortran(*operand)?),
-                },
-            ),
-            ExprKind::Unary {
-                op: UnaryOp::AddressOf,
-                operand,
-            } => host::Expr::new(
-                parsed.span,
-                ExprKind::LegacyFortranUnaryDesignator {
-                    op: host::LegacyFortranUnaryOp::AddressOf,
-                    operand: Box::new(lower_cpp_extension_to_fortran(*operand)?),
-                },
-            ),
-            _ => return Ok(None),
-        };
-        Ok(Some(Self {
-            source,
-            profile: config.profile(),
-            ast,
-        }))
-    }
-
-    fn parse_configured(source: String, config: &ParserConfig) -> Result<Self, ExpressionError> {
-        if let Some(expression) =
-            Self::parse_legacy_fortran_c_unary_designator(source.as_str(), config)?
-        {
-            return Ok(expression);
-        }
-        if let Some(expression) =
-            Self::parse_legacy_fortran_bracket_designator(source.as_str(), config)?
-        {
-            return Ok(expression);
-        }
-        let source = source.into_boxed_str();
-        let ast = match host::parse_expression_with_profile(&source, config.profile()) {
-            Ok(ast) => ast,
-            Err(_) if config.source_extensions() => {
-                host::parse_extension_expression_with_profile(&source, config.profile())?
-            }
-            Err(error) => return Err(error.into()),
-        };
+        let source = source.into().into_boxed_str();
+        let ast = host::parse_expression_with_profile(&source, config.profile())?;
         Ok(Self {
             source,
             profile: config.profile(),
@@ -359,10 +195,7 @@ impl Expression {
     }
 
     /// Exact source spelling covered by the root of this typed expression.
-    ///
-    /// This is intended for source-compatible adapters whose public contract
-    /// preserves expression spelling. Semantic consumers should continue to
-    /// inspect [`Self::ast`] and use [`fmt::Display`] for canonical rendering.
+    /// [`Self::ast`] is the expression, and [`fmt::Display`] writes it.
     #[must_use]
     pub fn source_spelling(&self) -> &str {
         self.ast
@@ -371,8 +204,8 @@ impl Expression {
             .expect("typed expression root span must match its source backing")
     }
 
-    /// Render the typed host expression using the compact token separation
-    /// used by the historical directive parsers.
+    /// Render the typed host expression with separators only where two tokens
+    /// need one.
     ///
     /// This walks the classified syntax tree; it does not rescan or normalize
     /// an opaque source string. Literal token spellings come from their checked
@@ -394,97 +227,6 @@ impl Expression {
             ast: ast.clone(),
         }
     }
-}
-
-fn lower_cpp_extension_to_fortran(expression: Expr) -> Result<Expr, host::ParseError> {
-    let span = expression.span;
-    let kind = match expression.kind {
-        ExprKind::Literal(
-            literal @ (host::Literal::Integer(_)
-            | host::Literal::Real(_)
-            | host::Literal::Character(_)
-            | host::Literal::String(_)),
-        ) => ExprKind::Literal(literal),
-        ExprKind::Name(name) if !name.global && name.segments.len() == 1 => ExprKind::Name(name),
-        ExprKind::Parenthesized(inner) => {
-            ExprKind::Parenthesized(Box::new(lower_cpp_extension_to_fortran(*inner)?))
-        }
-        ExprKind::Unary { op, operand }
-            if matches!(op, UnaryOp::Plus | UnaryOp::Minus | UnaryOp::LogicalNot) =>
-        {
-            ExprKind::Unary {
-                op,
-                operand: Box::new(lower_cpp_extension_to_fortran(*operand)?),
-            }
-        }
-        ExprKind::Binary { op, left, right }
-            if matches!(
-                op,
-                BinaryOp::Multiply
-                    | BinaryOp::Divide
-                    | BinaryOp::Add
-                    | BinaryOp::Subtract
-                    | BinaryOp::Less
-                    | BinaryOp::LessEqual
-                    | BinaryOp::Greater
-                    | BinaryOp::GreaterEqual
-                    | BinaryOp::Equal
-                    | BinaryOp::NotEqual
-                    | BinaryOp::LogicalAnd
-                    | BinaryOp::LogicalOr
-            ) =>
-        {
-            ExprKind::Binary {
-                op,
-                left: Box::new(lower_cpp_extension_to_fortran(*left)?),
-                right: Box::new(lower_cpp_extension_to_fortran(*right)?),
-            }
-        }
-        ExprKind::Call { callee, arguments } => ExprKind::FortranApply {
-            designator: Box::new(lower_cpp_extension_to_fortran(*callee)?),
-            arguments: arguments
-                .into_iter()
-                .map(lower_cpp_extension_to_fortran)
-                .map(|result| result.map(FortranArgument::Positional))
-                .collect::<Result<Vec<_>, _>>()?,
-        },
-        ExprKind::Subscript { base, subscript } => ExprKind::LegacyFortranSubscript {
-            base: Box::new(lower_cpp_extension_to_fortran(*base)?),
-            subscript: lower_cpp_extension_subscript(subscript)?,
-        },
-        _ => {
-            return Err(host::ParseError {
-                span,
-                kind: host::ParseErrorKind::UnsupportedConstruct(
-                    "unsupported ompparser Fortran extension expression",
-                ),
-            });
-        }
-    };
-    Ok(Expr::new(span, kind))
-}
-
-fn lower_cpp_extension_subscript(subscript: Subscript) -> Result<Subscript, host::ParseError> {
-    Ok(match subscript {
-        Subscript::Index(index) => {
-            Subscript::Index(Box::new(lower_cpp_extension_to_fortran(*index)?))
-        }
-        Subscript::Section(section) => Subscript::Section(ArraySection {
-            semantics: section.semantics,
-            lower: section
-                .lower
-                .map(|value| lower_cpp_extension_to_fortran(*value).map(Box::new))
-                .transpose()?,
-            upper_or_length: section
-                .upper_or_length
-                .map(|value| lower_cpp_extension_to_fortran(*value).map(Box::new))
-                .transpose()?,
-            stride: section
-                .stride
-                .map(|value| lower_cpp_extension_to_fortran(*value).map(Box::new))
-                .transpose()?,
-        }),
-    })
 }
 
 fn render_compact_expression(
@@ -546,35 +288,6 @@ fn render_compact_expression(
                 }
             }
             output.push('>');
-        }
-        ExprKind::LegacyQualifiedInteger { .. } | ExprKind::LegacyQualifiedName { .. } => output
-            .extend(
-                expression
-                    .span
-                    .slice(source)
-                    .expect("typed legacy expression span must match its source backing")
-                    .chars()
-                    .filter(|character| !character.is_whitespace()),
-            ),
-        ExprKind::LegacyFortranSubscript { base, subscript } => {
-            render_compact_expression(output, source, language, base);
-            output.push('[');
-            match subscript {
-                Subscript::Index(index) => {
-                    render_compact_expression(output, source, language, index);
-                }
-                Subscript::Section(section) => {
-                    render_compact_section(output, source, language, section);
-                }
-            }
-            output.push(']');
-        }
-        ExprKind::LegacyFortranUnaryDesignator { op, operand } => {
-            output.push_str(match op {
-                host::LegacyFortranUnaryOp::Dereference => "*",
-                host::LegacyFortranUnaryOp::AddressOf => "&",
-            });
-            render_compact_expression(output, source, language, operand);
         }
         ExprKind::Parenthesized(inner) => {
             output.push('(');
@@ -867,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    fn standard_cpp_keyword_expressions_do_not_require_source_extensions() {
+    fn cpp_keywords_are_expressions() {
         let source = "this->ready";
         let expression = Expression::new(source, &ParserConfig::cpp())
             .expect("standard C++ this expressions must parse strictly");
@@ -906,29 +619,6 @@ mod tests {
             ExprKind::Sizeof(crate::host::SizeofOperand::Ambiguous { .. })
         ));
         assert_eq!(global.compact_source_spelling(), "sizeof(::std::size_t)");
-    }
-
-    #[test]
-    fn cpp_extensions_do_not_reclassify_standard_qualified_names_as_legacy() {
-        let config = ParserConfig::cpp().with_source_extensions(true);
-        let standard = Expression::new_with_legacy_qualified_value("ns::x", &config).unwrap();
-        let ExprKind::Name(name) = &standard.ast().kind else {
-            panic!("standard C++ qualification must remain a qualified-name node");
-        };
-        assert!(!name.global);
-        assert!(
-            name.segments
-                .iter()
-                .map(|segment| segment.as_str())
-                .eq(["ns", "x"])
-        );
-
-        let legacy = Expression::new_with_legacy_qualified_value("zero::12", &config).unwrap();
-        assert!(matches!(
-            &legacy.ast().kind,
-            ExprKind::LegacyQualifiedInteger { qualifier, value }
-                if qualifier.as_str() == "zero" && value.value == 12
-        ));
     }
 
     #[test]

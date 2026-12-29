@@ -827,8 +827,7 @@ mod tests {
             host_language: ROUP_HOST_C,
             host_standard: 23,
             source_form: ROUP_SOURCE_PRAGMA,
-            flags: 0,
-            reserved: [0; 3],
+            reserved: [0; 4],
         }
     }
 

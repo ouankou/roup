@@ -12,7 +12,7 @@
               source_spelling: "b[0:n]"
               compact_spelling: "b[0:n]"
               expression:
-                node 80.19 1:1-1:7
+                node 80.15 1:1-1:7
                   source_spelling: "b[0:n]"
                   host_profile: 23
                   host_language: 1
@@ -119,7 +119,7 @@
         node 14.4
           value:
             node 13.1
-    clause 43 1:73-1:79
+    clause 42 1:73-1:79
       modifier: 1
       value:
         node 80.1 1:1-1:2
@@ -134,7 +134,7 @@
               suffix:
                 node 90.1
           compact_spelling: "8"
-    clause 40 1:88-1:94
+    clause 39 1:88-1:94
       modifier: 1
       value:
         node 80.1 1:1-1:3
@@ -149,7 +149,7 @@
               suffix:
                 node 90.1
           compact_spelling: "32"
-    clause 37 1:107-1:111
+    clause 36 1:107-1:111
       sizes:
         node 13.2
           value:
@@ -168,7 +168,7 @@
         node 13.1
 #pragma acc parallel loop reduction(+: total) device_type(host, gpu)
   directive 13 1:13-1:26
-    clause 33 1:27-1:36
+    clause 32 1:27-1:36
       operator:
         node 31.1
       items:
@@ -224,7 +224,7 @@
               source_spelling: "values[index]"
               compact_spelling: "values[index]"
               expression:
-                node 80.19 1:1-1:14
+                node 80.15 1:1-1:14
                   source_spelling: "values[index]"
                   host_profile: 23
                   host_language: 1
@@ -251,7 +251,7 @@
               source_spelling: "tile[0:n]"
               compact_spelling: "tile[0:n]"
               expression:
-                node 80.19 1:1-1:10
+                node 80.15 1:1-1:10
                   source_spelling: "tile[0:n]"
                   host_profile: 23
                   host_language: 1
@@ -327,14 +327,14 @@ entry"
           name: "a"
 #pragma acc update host(a)
   directive 19 1:13-1:19
-    clause 35 1:20-1:24
+    clause 34 1:20-1:24
       source_alias: 9
       items:
         node 18.1
           name: "a"
 #pragma acc update self(a)
   directive 19 1:13-1:19
-    clause 35 1:20-1:24
+    clause 34 1:20-1:24
       items:
         node 18.1
           name: "a"
@@ -359,12 +359,7 @@ entry"
 #pragma acc parallel bind()
   error 3002: clause conversion failed: OpenACC bind parentheses require a name or string literal
 #pragma acc cache(scalar)
-  directive 1 1:13-1:18
-    parameter 1
-      readonly: false
-      items:
-        node 15.3
-          variable: "scalar"
+  error 2001: parse failed: OpenACC cache item must be an array element or contiguous subarray, not scalar `scalar`
 #pragma acc cache(values[0:n:2])
   error 3002: clause conversion failed: OpenACC cache item must not contain a stride or keyword subscript
 #pragma acc routine()
@@ -383,99 +378,15 @@ entry"
 #pragma acc loop device_type(host, host)
   error 3002: clause conversion failed: OpenACC device_type list must not contain duplicates
 #pragma acc routine gang(4)
-  directive 14 1:13-1:20
-    clause 21 1:21-1:25
-      arguments:
-        node 14.1
-          value:
-            node 13.2
-              value:
-                node 80.1 1:1-1:2
-                  source_spelling: "4"
-                  host_profile: 23
-                  host_language: 1
-                  literal:
-                    node 81.3
-                      base: 10
-                      low: 4
-                      high: 0
-                      suffix:
-                        node 90.1
-                  compact_spelling: "4"
+  error 3002: OpenACC clause Gang has a payload that is not standardized on routine
 #pragma acc routine gang(num: 4)
-  directive 14 1:13-1:20
-    clause 21 1:21-1:25
-      arguments:
-        node 14.2
-          value:
-            node 13.2
-              value:
-                node 80.1 1:1-1:2
-                  source_spelling: "4"
-                  host_profile: 23
-                  host_language: 1
-                  literal:
-                    node 81.3
-                      base: 10
-                      low: 4
-                      high: 0
-                      suffix:
-                        node 90.1
-                  compact_spelling: "4"
+  error 3002: OpenACC clause Gang has a payload that is not standardized on routine
 #pragma acc routine gang(static: 4)
-  directive 14 1:13-1:20
-    clause 21 1:21-1:25
-      arguments:
-        node 14.4
-          value:
-            node 13.2
-              value:
-                node 80.1 1:1-1:2
-                  source_spelling: "4"
-                  host_profile: 23
-                  host_language: 1
-                  literal:
-                    node 81.3
-                      base: 10
-                      low: 4
-                      high: 0
-                      suffix:
-                        node 90.1
-                  compact_spelling: "4"
+  error 3002: OpenACC clause Gang has a payload that is not standardized on routine
 #pragma acc routine worker(4)
-  directive 14 1:13-1:20
-    clause 43 1:21-1:27
-      modifier: 2
-      value:
-        node 80.1 1:1-1:2
-          source_spelling: "4"
-          host_profile: 23
-          host_language: 1
-          literal:
-            node 81.3
-              base: 10
-              low: 4
-              high: 0
-              suffix:
-                node 90.1
-          compact_spelling: "4"
+  error 3002: OpenACC clause Worker has a payload that is not standardized on routine
 #pragma acc routine vector(4)
-  directive 14 1:13-1:20
-    clause 40 1:21-1:27
-      modifier: 2
-      value:
-        node 80.1 1:1-1:2
-          source_spelling: "4"
-          host_profile: 23
-          host_language: 1
-          literal:
-            node 81.3
-              base: 10
-              low: 4
-              high: 0
-              suffix:
-                node 90.1
-          compact_spelling: "4"
+  error 3002: OpenACC clause Vector has a payload that is not standardized on routine
 #pragma acc routine bind(a + b)
   error 3002: clause conversion failed: OpenACC bind target must be one host-language name or string literal
 #pragma acc routine bind(u8"device_entry")
@@ -548,7 +459,7 @@ entry"
               source_spelling: "array[0:length]"
               compact_spelling: "array[0:length]"
               expression:
-                node 80.19 1:1-1:16
+                node 80.15 1:1-1:16
                   source_spelling: "array[0:length]"
                   host_profile: 23
                   host_language: 1
@@ -872,7 +783,7 @@ entry"
     clause 7 1:37-1:45
       preceding_separator: 1
       allocator_expression:
-        node 80.18 1:1-1:25
+        node 80.14 1:1-1:25
           source_spelling: "select_allocator(device)"
           host_profile: 23
           host_language: 1
@@ -904,7 +815,7 @@ entry"
     clause 8 1:29-1:38
       preceding_separator: 1
       allocator_expression:
-        node 80.18 1:1-1:25
+        node 80.14 1:1-1:25
           source_spelling: "select_allocator(device)"
           host_profile: 23
           host_language: 1
@@ -930,74 +841,13 @@ entry"
 #pragma omp parallel private(value@)
   error 3002: clause conversion failed: Invalid clause syntax: invalid expression at 1:6..1:7: unexpected character `@`
 #pragma omp parallel private(c/)
-  directive 115 1:13-1:21
-    clause 96 1:22-1:29
-      preceding_separator: 1
-      items:
-        node 18.5
-          name: "c"
+  error 3002: clause conversion failed: Invalid clause syntax: invalid expression at 1:3: expected expression, found end of input
 #pragma omp parallel reduction(+: foo(x))
-  directive 115 1:13-1:21
-    clause 99 1:22-1:31
-      preceding_separator: 1
-      modifiers:
-      operator:
-        node 25.1
-      items:
-        node 18.4
-          expression:
-            node 80.18 1:1-1:7
-              source_spelling: "foo(x)"
-              host_profile: 23
-              host_language: 1
-              callee:
-                node 80.2 1:1-1:4
-                  source_spelling: "foo"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "foo"
-              arguments:
-                node 80.2 1:5-1:6
-                  source_spelling: "x"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "x"
-              compact_spelling: "foo(x)"
+  error 3002: clause conversion failed: Invalid clause syntax: variable or locator list contains a general expression: `foo(x)`
 #pragma omp parallel firstprivate(foo(x))
-  directive 115 1:13-1:21
-    clause 46 1:22-1:34
-      preceding_separator: 1
-      items:
-        node 18.4
-          expression:
-            node 80.18 1:1-1:7
-              source_spelling: "foo(x)"
-              host_profile: 23
-              host_language: 1
-              callee:
-                node 80.2 1:1-1:4
-                  source_spelling: "foo"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "foo"
-              arguments:
-                node 80.2 1:5-1:6
-                  source_spelling: "x"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "x"
-              compact_spelling: "foo(x)"
+  error 3002: clause conversion failed: Invalid clause syntax: variable or locator list contains a general expression: `foo(x)`
 #pragma omp parallel private(value),
-  directive 115 1:13-1:21
-    clause 96 1:22-1:29
-      preceding_separator: 1
-      items:
-        node 18.1
-          name: "value"
+  error 3002: clause conversion failed: a directive clause sequence must not end with a comma
 #pragma omp atomic read(use_it)
   directive 4 1:13-1:19
     clause 98 1:20-1:24
@@ -1312,133 +1162,11 @@ entry"
 #pragma omp for schedule(static
   error 2001: parse failed: unexpected trailing tokens: "schedule(static"
 #pragma omp target map(to: obj.dist_data(x))
-  directive 141 1:13-1:19
-    clause 71 1:20-1:23
-      preceding_separator: 1
-      map_type: 1
-      map_type_spelling: 1
-      modifiers:
-      iterators:
-      locators:
-        node 33.3
-          potential_lvalue:
-            node 80.18 1:1-1:17
-              source_spelling: "obj.dist_data(x)"
-              host_profile: 23
-              host_language: 1
-              callee:
-                node 80.20 1:1-1:14
-                  source_spelling: "obj.dist_data"
-                  host_profile: 23
-                  host_language: 1
-                  base:
-                    node 80.2 1:1-1:4
-                      source_spelling: "obj"
-                      host_profile: 23
-                      host_language: 1
-                      global: false
-                      segments: "obj"
-                  access: 1
-                  member: "dist_data"
-              arguments:
-                node 80.2 1:15-1:16
-                  source_spelling: "x"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "x"
-              compact_spelling: "obj.dist_data(x)"
+  error 3002: clause conversion failed: Invalid clause syntax: expression is not an lvalue
 #pragma omp target map(to: foo(a, dist_data(b)))
-  directive 141 1:13-1:19
-    clause 71 1:20-1:23
-      preceding_separator: 1
-      map_type: 1
-      map_type_spelling: 1
-      modifiers:
-      iterators:
-      locators:
-        node 33.3
-          potential_lvalue:
-            node 80.18 1:1-1:21
-              source_spelling: "foo(a, dist_data(b))"
-              host_profile: 23
-              host_language: 1
-              callee:
-                node 80.2 1:1-1:4
-                  source_spelling: "foo"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "foo"
-              arguments:
-                node 80.2 1:5-1:6
-                  source_spelling: "a"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "a"
-                node 80.18 1:8-1:20
-                  source_spelling: "dist_data(b)"
-                  host_profile: 23
-                  host_language: 1
-                  callee:
-                    node 80.2 1:8-1:17
-                      source_spelling: "dist_data"
-                      host_profile: 23
-                      host_language: 1
-                      global: false
-                      segments: "dist_data"
-                  arguments:
-                    node 80.2 1:18-1:19
-                      source_spelling: "b"
-                      host_profile: 23
-                      host_language: 1
-                      global: false
-                      segments: "b"
-              compact_spelling: "foo(a,dist_data(b))"
+  error 3002: clause conversion failed: Invalid clause syntax: expression is not an lvalue
 #pragma omp target map(to: foo + dist_data(duplicate))
-  directive 141 1:13-1:19
-    clause 71 1:20-1:23
-      preceding_separator: 1
-      map_type: 1
-      map_type_spelling: 1
-      modifiers:
-      iterators:
-      locators:
-        node 33.3
-          potential_lvalue:
-            node 80.14 1:1-1:27
-              source_spelling: "foo + dist_data(duplicate)"
-              host_profile: 23
-              host_language: 1
-              operator: 5
-              left:
-                node 80.2 1:1-1:4
-                  source_spelling: "foo"
-                  host_profile: 23
-                  host_language: 1
-                  global: false
-                  segments: "foo"
-              right:
-                node 80.18 1:7-1:27
-                  source_spelling: "dist_data(duplicate)"
-                  host_profile: 23
-                  host_language: 1
-                  callee:
-                    node 80.2 1:7-1:16
-                      source_spelling: "dist_data"
-                      host_profile: 23
-                      host_language: 1
-                      global: false
-                      segments: "dist_data"
-                  arguments:
-                    node 80.2 1:17-1:26
-                      source_spelling: "duplicate"
-                      host_profile: 23
-                      host_language: 1
-                      global: false
-                      segments: "duplicate"
-              compact_spelling: "foo+dist_data(duplicate)"
+  error 3002: clause conversion failed: Invalid clause syntax: expression is not an lvalue
 #pragma omp allocate(::ns::value, Type::storage)
   directive 0 1:13-1:21
     parameter 1
@@ -1461,12 +1189,12 @@ entry"
               source_spelling: "this->values[0:count]"
               compact_spelling: "this->values[0:count]"
               expression:
-                node 80.19 1:1-1:22
+                node 80.15 1:1-1:22
                   source_spelling: "this->values[0:count]"
                   host_profile: 23
                   host_language: 2
                   base:
-                    node 80.20 1:1-1:13
+                    node 80.16 1:1-1:13
                       source_spelling: "this->values"
                       host_profile: 23
                       host_language: 2
@@ -1547,12 +1275,12 @@ entry"
       combiner:
         node 26.1
           expression:
-            node 80.18 1:1-1:34
+            node 80.14 1:1-1:34
               source_spelling: "std::plus<int>()(omp_out, omp_in)"
               host_profile: 23
               host_language: 2
               callee:
-                node 80.18 1:1-1:17
+                node 80.14 1:1-1:17
                   source_spelling: "std::plus<int>()"
                   host_profile: 23
                   host_language: 2
@@ -1670,7 +1398,7 @@ entry"
                   segments: "omp_out"
                   compact_spelling: "omp_out"
           value:
-            node 80.15 1:1-1:19
+            node 80.11 1:1-1:19
               source_spelling: "omp_out.add.omp_in"
               host_profile: 2023
               host_language: 3
@@ -1693,7 +1421,7 @@ entry"
       initializer:
         node 27.7
           call:
-            node 80.22 1:1-1:18
+            node 80.18 1:1-1:18
               source_spelling: "dt_init(omp_priv)"
               host_profile: 2023
               host_language: 3
@@ -1715,22 +1443,7 @@ entry"
                       segments: "omp_priv"
               compact_spelling: "dt_init(omp_priv)"
 !$omp omp teams num_teams(4)
-  directive 178 1:7-1:16
-    clause 88 1:17-1:26
-      preceding_separator: 1
-      upper_bound:
-        node 80.1 1:1-1:2
-          source_spelling: "4"
-          host_profile: 2023
-          host_language: 3
-          literal:
-            node 81.3
-              base: 10
-              low: 4
-              high: 0
-              suffix:
-                node 90.1
-          compact_spelling: "4"
+  error 3000: directive kind not supported in current dialect: Other("omp teams") not supported for OpenMP
 !$omp end allocators
   directive 32 1:7-1:21
 !$omp end dispatch

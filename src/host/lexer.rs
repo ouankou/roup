@@ -52,11 +52,6 @@ impl Word {
     pub const fn is_reserved(&self) -> bool {
         self.reserved
     }
-
-    pub(crate) const fn into_unreserved(mut self) -> Self {
-        self.reserved = false;
-        self
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

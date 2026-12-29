@@ -340,10 +340,9 @@ fn openacc_exact_policy_intersects_clause_introductions() {
 
 #[test]
 fn strict_facade_rejects_explicitly_nonstandard_clause_vocabulary() {
-    let error = acc()
+    acc()
         .parse("#pragma acc routine indirect")
-        .expect_err("indirect is not standardized by OpenACC 3.4");
-    assert_eq!(error.code(), DiagnosticCode::InvalidClause);
+        .expect_err("OpenACC has no indirect clause");
 
     let error = omp()
         .parse("#pragma omp parallel device_resident(x)")

@@ -3,7 +3,7 @@ module roup_capi
     implicit none
     private
 
-    integer(c_int32_t), parameter, public :: ROUP_ABI_VERSION = 3
+    integer(c_int32_t), parameter, public :: ROUP_ABI_VERSION = 4
     integer(c_int32_t), parameter, public :: ROUP_STATUS_OK = 0
     integer(c_int32_t), parameter, public :: ROUP_DIALECT_OPENMP = 1
     integer(c_int32_t), parameter, public :: ROUP_DIALECT_OPENACC = 2
@@ -45,8 +45,7 @@ module roup_capi
         integer(c_int32_t) :: host_language
         integer(c_int32_t) :: host_standard
         integer(c_int32_t) :: source_form
-        integer(c_int32_t) :: flags
-        integer(c_int32_t) :: reserved(3)
+        integer(c_int32_t) :: reserved(4)
     end type
 
     type, bind(C), public :: RoupParserResult

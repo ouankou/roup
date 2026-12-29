@@ -163,9 +163,6 @@ impl OmpDirective {
     fn write_name(&self, f: &mut Formatter<'_>) -> fmt::Result {
         use OmpDirectiveKind as Kind;
         f.write_str(match (self.source_alias(), self.kind()) {
-            // The sentinel is the name.
-            (_, Kind::Ompx) => "",
-            (Some(OmpDirectiveSourceAlias::FortranRedundantOmp), Kind::Teams) => "omp teams",
             (Some(OmpDirectiveSourceAlias::OpenMp60Underscore), kind) => match kind {
                 Kind::BeginDeclareTarget => "begin declare_target",
                 Kind::BeginDeclareVariant => "begin declare_variant",
@@ -216,11 +213,7 @@ impl Display for OmpDirectiveParameter {
                 induction.identifier(),
                 list(induction.type_specifiers())
             ),
-            Self::DeclareSimd(target) => {
-                let hash = if target.hash_prefixed() { "#" } else { "" };
-                write!(f, "({hash}{})", target.function())
-            }
-            Self::Ompx(payload) => Joined(payload.items(), " ").fmt(f),
+            Self::DeclareSimd(target) => write!(f, "({})", target.function()),
         }
     }
 }
@@ -1014,9 +1007,7 @@ impl Display for OmpSelectorNameListKind {
 
 impl Display for OmpSelectorNameListTrait {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{}(", self.kind())?;
-        write_score(f, self.score())?;
-        write!(f, "{})", list(self.properties()))
+        write!(f, "{}({})", self.kind(), list(self.properties()))
     }
 }
 
@@ -1038,7 +1029,7 @@ impl Display for OmpSelectorImplementationTrait {
         match self.kind() {
             Kind::NameList(names) => {
                 write!(f, "{}(", names.kind())?;
-                write_score(f, score.or(names.score()))?;
+                write_score(f, score)?;
                 write!(f, "{})", list(names.properties()))
             }
             Kind::AtomicDefaultMemOrder(order) => {
@@ -1209,7 +1200,6 @@ impl AccClausePayload {
             Self::Tile(sizes) => out.value(list(sizes)),
             Self::ItemList { items, .. } => out.value(list(items)),
             Self::Bind(target) => out.value(target),
-            Self::Indirect(target) => out.value_if(target.as_ref()),
             Self::Collapse(collapse) => {
                 out.modifier_if(collapse.force(), "force")?;
                 out.value(collapse.count())

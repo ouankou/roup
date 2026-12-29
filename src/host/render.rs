@@ -72,31 +72,6 @@ impl Renderer {
                 }
                 f.write_str(">")?;
             }
-            ExprKind::LegacyQualifiedInteger { qualifier, value } => {
-                write!(f, "{qualifier}::")?;
-                self.integer(f, value)?;
-            }
-            ExprKind::LegacyQualifiedName { segments } => {
-                for (index, segment) in segments.iter().enumerate() {
-                    if index != 0 {
-                        f.write_str("::")?;
-                    }
-                    write!(f, "{segment}")?;
-                }
-            }
-            ExprKind::LegacyFortranSubscript { base, subscript } => {
-                self.expression(f, base, 100)?;
-                f.write_str("[")?;
-                self.subscript(f, subscript)?;
-                f.write_str("]")?;
-            }
-            ExprKind::LegacyFortranUnaryDesignator { op, operand } => {
-                f.write_str(match op {
-                    LegacyFortranUnaryOp::Dereference => "*",
-                    LegacyFortranUnaryOp::AddressOf => "&",
-                })?;
-                self.expression(f, operand, 90)?;
-            }
             ExprKind::Parenthesized(inner) => {
                 f.write_str("(")?;
                 self.expression(f, inner, 0)?;
@@ -357,18 +332,14 @@ impl Renderer {
             | ExprKind::Name(_)
             | ExprKind::This
             | ExprKind::Sizeof(_)
-            | ExprKind::LegacyQualifiedInteger { .. }
-            | ExprKind::LegacyQualifiedName { .. }
             | ExprKind::Parenthesized(_) => 110,
             ExprKind::Call { .. }
             | ExprKind::CppTemplateId { .. }
             | ExprKind::Subscript { .. }
-            | ExprKind::LegacyFortranSubscript { .. }
             | ExprKind::Member { .. }
             | ExprKind::Postfix { .. }
             | ExprKind::FortranApply { .. } => 100,
             ExprKind::Unary { op, .. } => self.unary_precedence(*op),
-            ExprKind::LegacyFortranUnaryDesignator { .. } => 90,
             ExprKind::FortranDefinedUnary { .. } => 17,
             ExprKind::Binary { op, .. } => self.binary_precedence(*op),
             ExprKind::FortranDefinedBinary { .. } => 1,

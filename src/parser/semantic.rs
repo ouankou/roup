@@ -94,11 +94,7 @@ pub(crate) fn parse_identifier_list(
         .map(|item| match item {
             ClauseItem::Identifier(_)
             | ClauseItem::Variable(_)
-            | ClauseItem::FortranCommonBlock(_)
-            | ClauseItem::OmpparserTrailingSlash(_) => Ok(item),
-            ClauseItem::Expression(expression) if config.source_extensions() => {
-                Ok(ClauseItem::Expression(expression))
-            }
+            | ClauseItem::FortranCommonBlock(_) => Ok(item),
             ClauseItem::Expression(expression) => Err(ConversionError::InvalidClauseSyntax(
                 format!("variable or locator list contains a general expression: `{expression}`"),
             )),
@@ -116,14 +112,6 @@ pub(crate) fn parse_acc_identifier_list(
             ClauseItem::Identifier(_)
             | ClauseItem::Variable(_)
             | ClauseItem::FortranCommonBlock(_) => Ok(item),
-            ClauseItem::OmpparserTrailingSlash(identifier) => {
-                Err(ConversionError::InvalidClauseSyntax(format!(
-                    "OpenACC variable or locator lists do not accept the ompparser trailing-slash extension: `{identifier}/`"
-                )))
-            }
-            ClauseItem::Expression(expression) if config.source_extensions() => {
-                Ok(ClauseItem::Expression(expression))
-            }
             ClauseItem::Expression(expression) => Err(ConversionError::InvalidClauseSyntax(
                 format!("variable or locator list contains a general expression: `{expression}`"),
             )),
@@ -469,10 +457,7 @@ pub fn parse_schedule_clause(
         None => None,
     };
 
-    if chunk_size.is_some()
-        && matches!(kind, ScheduleKind::Auto | ScheduleKind::Runtime)
-        && !config.source_extensions()
-    {
+    if chunk_size.is_some() && matches!(kind, ScheduleKind::Auto | ScheduleKind::Runtime) {
         return Err(ConversionError::InvalidClauseSyntax(
             "schedule(auto) and schedule(runtime) do not accept a chunk expression".to_string(),
         ));
@@ -810,7 +795,6 @@ fn parse_omp_locator_list_with_reserved(
             ExprKind::FortranApply { .. } => true,
             ExprKind::Parenthesized(inner)
             | ExprKind::Unary { operand: inner, .. }
-            | ExprKind::LegacyFortranUnaryDesignator { operand: inner, .. }
             | ExprKind::FortranDefinedUnary { operand: inner, .. }
             | ExprKind::Postfix { operand: inner, .. } => contains_fortran_apply(inner),
             ExprKind::CppTemplateId {
@@ -844,8 +828,7 @@ fn parse_omp_locator_list_with_reserved(
             ExprKind::Call { callee, arguments } => {
                 contains_fortran_apply(callee) || arguments.iter().any(contains_fortran_apply)
             }
-            ExprKind::Subscript { base, subscript }
-            | ExprKind::LegacyFortranSubscript { base, subscript } => {
+            ExprKind::Subscript { base, subscript } => {
                 contains_fortran_apply(base)
                     || match subscript {
                         crate::host::Subscript::Index(index) => contains_fortran_apply(index),
@@ -858,12 +841,9 @@ fn parse_omp_locator_list_with_reserved(
                     }
             }
             ExprKind::Member { base, .. } => contains_fortran_apply(base),
-            ExprKind::Literal(_)
-            | ExprKind::Name(_)
-            | ExprKind::This
-            | ExprKind::Sizeof(_)
-            | ExprKind::LegacyQualifiedInteger { .. }
-            | ExprKind::LegacyQualifiedName { .. } => false,
+            ExprKind::Literal(_) | ExprKind::Name(_) | ExprKind::This | ExprKind::Sizeof(_) => {
+                false
+            }
         }
     }
 
@@ -890,16 +870,12 @@ fn parse_omp_locator_list_with_reserved(
         }
     }
 
-    fn classify(
-        expression: Expression,
-        config: &ParserConfig,
-    ) -> Result<OmpLocator, ConversionError> {
+    fn classify(expression: Expression) -> Result<OmpLocator, ConversionError> {
         if is_potential_lvalue(&expression) {
             return Ok(OmpLocator::PotentialLValue(expression));
         }
         match LValue::from_expression(expression.clone()) {
             Ok(value) => Ok(OmpLocator::LValue(value)),
-            Err(_) if config.source_extensions() => Ok(OmpLocator::PotentialLValue(expression)),
             Err(error) => Err(error.into()),
         }
     }
@@ -920,13 +896,10 @@ fn parse_omp_locator_list_with_reserved(
                             ))
                         };
                     }
-                    classify(Expression::new(identifier.as_str(), config)?, config)
+                    classify(Expression::new(identifier.as_str(), config)?)
                 }
-                ClauseItem::Variable(variable) => classify(variable.expression().clone(), config),
-                ClauseItem::Expression(expression) => classify(expression, config),
-                ClauseItem::OmpparserTrailingSlash(_) => Err(ConversionError::InvalidClauseSyntax(
-                    "an ompparser trailing-slash item is not a locator".to_string(),
-                )),
+                ClauseItem::Variable(variable) => classify(variable.expression().clone()),
+                ClauseItem::Expression(expression) => classify(expression),
             },
         })
         .collect()
@@ -936,9 +909,7 @@ fn parse_array_shaping_locator(
     source: &str,
     config: &ParserConfig,
 ) -> Result<Option<OmpLocator>, ConversionError> {
-    if !config.source_extensions()
-        || !matches!(config.host_language(), HostLanguage::C | HostLanguage::Cpp)
-    {
+    if config.host_language() == HostLanguage::Fortran {
         return Ok(None);
     }
     let source = source.trim();
@@ -1040,27 +1011,10 @@ fn parse_array_shaping_locator(
     }))
 }
 
-fn parse_optional_array_shaping_expression(
-    source: &str,
-    config: &ParserConfig,
-) -> Result<Option<Expression>, ConversionError> {
-    let source = source.trim();
-    if source.is_empty() {
-        Ok(None)
-    } else {
-        Expression::new(source, config)
-            .map(Some)
-            .map_err(ConversionError::from)
-    }
-}
-
 fn parse_distributed_locator(
     source: &str,
     config: &ParserConfig,
 ) -> Result<Option<OmpLocator>, ConversionError> {
-    if !config.source_extensions() {
-        return Ok(None);
-    }
     let source = source.trim();
     let Some(keyword_start) = rfind_payload_keyword(source, "dist_data", config) else {
         return Ok(None);
@@ -1122,6 +1076,20 @@ fn parse_distributed_locator(
         base: Expression::new(base_source, config)?,
         policy: OmpDistDataPolicy::Duplicate,
     }))
+}
+
+fn parse_optional_array_shaping_expression(
+    source: &str,
+    config: &ParserConfig,
+) -> Result<Option<Expression>, ConversionError> {
+    let source = source.trim();
+    if source.is_empty() {
+        Ok(None)
+    } else {
+        Expression::new(source, config)
+            .map(Some)
+            .map_err(ConversionError::from)
+    }
 }
 
 fn parse_depend_locator_list(
@@ -1393,11 +1361,6 @@ fn parse_iterator_definition(
     let type_source = lhs[..name_start].trim();
     let type_name = if type_source.is_empty() {
         None
-    } else if config.source_extensions() {
-        Some(crate::host::TypeName::parse_extension_with_profile(
-            type_source,
-            config.profile(),
-        )?)
     } else {
         Some(crate::host::TypeName::parse_with_profile(
             type_source,
@@ -2223,8 +2186,7 @@ fn parse_selector_content(
     let (selector_part, nested_directive_part) = split_selector_and_directive(trimmed)?;
     match mode {
         SelectorClauseMode::When
-            if nested_directive_part.is_none_or(|directive| directive.trim().is_empty())
-                && !config.source_extensions() =>
+            if nested_directive_part.is_none_or(|directive| directive.trim().is_empty()) =>
         {
             return Err(ConversionError::InvalidClauseSyntax(
                 "when clause requires a directive variant after ':'".to_string(),
@@ -2438,33 +2400,18 @@ fn parse_device_selector(
         }
         if let Some(args) = parse_selector_trait_call(item, "kind", config)? {
             insert_selector_trait_name(&mut names, "kind")?;
-            let (score, mut name_list) = parse_name_list_selector_trait(
-                args,
-                OmpSelectorNameListKind::Kind,
-                config.source_extensions(),
-                config,
-            )?;
-            name_list.set_score(score);
+            let (_, name_list) =
+                parse_name_list_selector_trait(args, OmpSelectorNameListKind::Kind, false, config)?;
             traits.push(OmpSelectorDeviceTrait::NameList(name_list));
         } else if let Some(args) = parse_selector_trait_call(item, "isa", config)? {
             insert_selector_trait_name(&mut names, "isa")?;
-            let (score, mut name_list) = parse_name_list_selector_trait(
-                args,
-                OmpSelectorNameListKind::Isa,
-                config.source_extensions(),
-                config,
-            )?;
-            name_list.set_score(score);
+            let (_, name_list) =
+                parse_name_list_selector_trait(args, OmpSelectorNameListKind::Isa, false, config)?;
             traits.push(OmpSelectorDeviceTrait::NameList(name_list));
         } else if let Some(args) = parse_selector_trait_call(item, "arch", config)? {
             insert_selector_trait_name(&mut names, "arch")?;
-            let (score, mut name_list) = parse_name_list_selector_trait(
-                args,
-                OmpSelectorNameListKind::Arch,
-                config.source_extensions(),
-                config,
-            )?;
-            name_list.set_score(score);
+            let (_, name_list) =
+                parse_name_list_selector_trait(args, OmpSelectorNameListKind::Arch, false, config)?;
             traits.push(OmpSelectorDeviceTrait::NameList(name_list));
         } else if let Some(expr) = parse_selector_trait_call(item, "device_num", config)? {
             insert_selector_trait_name(&mut names, "device_num")?;
@@ -3187,10 +3134,7 @@ fn parse_historical_uses_allocator_spec(
         .map(|source| parse_uses_allocator_traits(source.trim(), config))
         .transpose()?;
 
-    if traits.is_some()
-        && matches!(allocator, UsesAllocatorKind::Builtin(_))
-        && !config.source_extensions()
-    {
+    if traits.is_some() && matches!(allocator, UsesAllocatorKind::Builtin(_)) {
         return Err(ConversionError::InvalidClauseSyntax(
             "predefined allocators cannot specify allocator traits".to_string(),
         ));
@@ -3263,7 +3207,6 @@ fn parse_uses_allocator_modifier_spec(
 
     if matches!(allocator, UsesAllocatorKind::Builtin(_))
         && (traits.is_some() || memspace.is_some())
-        && !config.source_extensions()
     {
         return Err(ConversionError::InvalidClauseSyntax(
             "predefined allocators cannot have uses_allocators modifiers".to_string(),
@@ -3284,9 +3227,7 @@ fn parse_uses_allocator_traits(
     config: &ParserConfig,
 ) -> Result<Expression, ConversionError> {
     let expression = Expression::new(source, config)?;
-    if !config.source_extensions() {
-        Variable::from_expression(expression.clone())?;
-    }
+    Variable::from_expression(expression.clone())?;
     Ok(expression)
 }
 
@@ -3516,7 +3457,6 @@ fn parse_allocate_clause(
                 ObviousIntegerValue::NonNegative(value)
                     if value != 0 && value.is_power_of_two() => {}
                 ObviousIntegerValue::Unknown => {}
-                _ if config.source_extensions() => {}
                 _ => {
                     return Err(ConversionError::InvalidClauseSyntax(
                         "allocate align modifier requires a positive integer power-of-two expression"
@@ -3746,12 +3686,12 @@ fn parse_parameter_list_item(
     })?;
     match item {
         ClauseItem::Identifier(identifier) => Ok(OmpParameterListItem::Named(identifier)),
-        ClauseItem::Variable(_)
-        | ClauseItem::FortranCommonBlock(_)
-        | ClauseItem::Expression(_)
-        | ClauseItem::OmpparserTrailingSlash(_) => Err(ConversionError::InvalidClauseSyntax(
-            "adjust_args parameter item must be a parameter name, position, or range".to_string(),
-        )),
+        ClauseItem::Variable(_) | ClauseItem::FortranCommonBlock(_) | ClauseItem::Expression(_) => {
+            Err(ConversionError::InvalidClauseSyntax(
+                "adjust_args parameter item must be a parameter name, position, or range"
+                    .to_string(),
+            ))
+        }
     }
 }
 
@@ -3839,7 +3779,7 @@ fn parse_depend_objects(
                 }
                 ClauseItem::Variable(variable) => variable.expression().clone(),
                 ClauseItem::Expression(expression) => expression,
-                ClauseItem::FortranCommonBlock(_) | ClauseItem::OmpparserTrailingSlash(_) => {
+                ClauseItem::FortranCommonBlock(_) => {
                     return Err(ConversionError::InvalidClauseSyntax(
                         "depend(depobj: ...) accepts only depend-object lvalues".to_string(),
                     ));
@@ -3954,7 +3894,7 @@ fn parse_doacross_iteration(
     };
     let source = source.trim();
     if source.is_empty() {
-        if kind == DoacrossType::Source && config.source_extensions() {
+        if kind == DoacrossType::Source {
             return Ok(OmpDoacrossIteration::Current);
         }
         return Err(ConversionError::InvalidClauseSyntax(
@@ -4831,7 +4771,6 @@ fn parse_nonrecursive_clause_data<'a>(
                                 ObviousIntegerValue::NonNegative(value)
                                     if value != 0 && value.is_power_of_two() => {}
                                 ObviousIntegerValue::Unknown => {}
-                                _ if config.source_extensions() => {}
                                 _ => {
                                     return Err(ConversionError::InvalidClauseSyntax(
                                         "aligned requires a positive integer power-of-two alignment"
@@ -5126,11 +5065,7 @@ fn parse_nonrecursive_clause_data<'a>(
                         ));
                     }
                     let rest = rest.trim_start();
-                    let separator = if config.source_extensions() {
-                        rest.strip_prefix(',').or_else(|| rest.strip_prefix(':'))
-                    } else {
-                        rest.strip_prefix(':')
-                    };
+                    let separator = rest.strip_prefix(':');
                     let Some(rest) = separator else {
                         return Err(ConversionError::InvalidClauseSyntax(
                             "affinity iterator modifier must be followed by a colon".to_string(),
@@ -5497,7 +5432,6 @@ fn parse_nonrecursive_clause_data<'a>(
                     .into_iter()
                     .map(|item| match item {
                         ClauseItem::Identifier(_) => Ok(item),
-                        _ if config.source_extensions() => Ok(item),
                         other => Err(ConversionError::InvalidClauseSyntax(format!(
                             "uniform accepts only named parameters, not `{other}`"
                         ))),
@@ -5808,7 +5742,6 @@ fn parse_nonrecursive_clause_data<'a>(
                     ObviousIntegerValue::NonNegative(value)
                         if value.is_power_of_two() && value != 0 => {}
                     ObviousIntegerValue::Unknown => {}
-                    _ if config.source_extensions() => {}
                     _ => {
                         return Err(ConversionError::InvalidClauseSyntax(
                             "align requires a positive integer power-of-two expression"

@@ -1,9 +1,9 @@
 # Test directives
 
-`tests/corpus.rs` parses every directive in this directory with the standard
-parser and with the parser with extensions. It writes each tree as text, reads
-the text again and compares the trees. `crates/roup-capi/tests/corpus.c` visits
-every field of the same trees through the C API.
+`tests/corpus.rs` parses every directive in this directory. It writes each tree
+as text, reads the text again and compares the trees.
+`crates/roup-capi/tests/corpus.c` visits every field of the same trees through
+the C API.
 
 | File | Directives | Origin |
 |---|---:|---|
@@ -20,13 +20,11 @@ every distinct one of its suite once per language. `LICENSES.md` has the
 licenses.
 
 A heading such as `[C++]` names the language of the directives behind it.
-Indented lines behind a directive are what the parsers make of it:
+An indented line behind a directive is what the parser makes of it:
 
 - `= text`: the text of the tree, if it differs from the directive in more than
   spaces.
-- `! code`: the standard parser rejects the directive.
-- `+ text`: the parser with extensions accepts it nevertheless.
-- `+ ! code`: only the parser with extensions rejects it.
+- `! code`: the parser rejects the directive.
 
 To add a directive, write it below its heading and run
 
@@ -34,4 +32,4 @@ To add a directive, write it below its heading and run
 ROUP_UPDATE_CORPUS=1 cargo test --test corpus
 ```
 
-Then read the difference: the command records whatever the parsers do.
+Then read the difference: the command records whatever the parser does.

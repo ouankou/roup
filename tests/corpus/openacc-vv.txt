@@ -472,7 +472,6 @@
 #pragma acc routine vector bind(device_function_identifier_unnamed)
 #pragma acc loop reduction(-:returned)
   ! InvalidClause
-  + loop reduction(-: returned)
 #pragma acc routine vector bind("device_function_string_unnamed")
 #pragma acc data copyin(a[0:n][0:n]) copyout(b[0:n])
 #pragma acc loop gang worker vector
@@ -1051,7 +1050,6 @@
 #pragma acc routine vector bind(device_function_identifier_unnamed)
 #pragma acc loop reduction(-:returned)
   ! InvalidClause
-  + loop reduction(-: returned)
 #pragma acc routine vector bind("device_function_string_unnamed")
 #pragma acc data copyin(a[0:n][0:n]) copyout(b[0:n])
 #pragma acc loop gang worker vector

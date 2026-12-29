@@ -18,7 +18,6 @@ program tutorial_basic
     options%host_language = ROUP_HOST_FORTRAN
     options%host_standard = ROUP_FORTRAN_2023
     options%source_form = ROUP_SOURCE_FORTRAN_FREE
-    options%flags = 0
     options%reserved = 0
 
     parser = roup_parser_create(options)

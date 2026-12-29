@@ -40,23 +40,6 @@ impl TypeName {
         source: &str,
         profile: HostLanguageProfile,
     ) -> Result<Self, TypeNameError> {
-        Self::parse_with_profile_mode(source, profile, true)
-    }
-
-    /// Parse a compatibility-front-end type slot into typed lexical syntax
-    /// while deferring declaration-specifier completeness to that frontend.
-    pub(crate) fn parse_extension_with_profile(
-        source: &str,
-        profile: HostLanguageProfile,
-    ) -> Result<Self, TypeNameError> {
-        Self::parse_with_profile_mode(source, profile, false)
-    }
-
-    fn parse_with_profile_mode(
-        source: &str,
-        profile: HostLanguageProfile,
-        validate_structure: bool,
-    ) -> Result<Self, TypeNameError> {
         let language = profile.language();
         if source.trim().is_empty() {
             return Err(TypeNameError::Empty);
@@ -174,9 +157,7 @@ impl TypeName {
         }
 
         let syntax = TypeSyntaxParser::new(&kinds).parse(language)?;
-        if validate_structure {
-            validate_structured_syntax(&syntax, language)?;
-        }
+        validate_structured_syntax(&syntax, language)?;
         validate_profile_features(&kinds, profile)?;
 
         Ok(Self {

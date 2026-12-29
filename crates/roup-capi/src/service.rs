@@ -632,8 +632,6 @@ fn omp_directive_kind_ordinal(kind: roup::ast::OmpDirectiveKind) -> u32 {
         roup::ast::OmpDirectiveKind::Unroll => crate::ROUP_OMP_DIRECTIVE_UNROLL,
         roup::ast::OmpDirectiveKind::Workdistribute => crate::ROUP_OMP_DIRECTIVE_WORKDISTRIBUTE,
         roup::ast::OmpDirectiveKind::Workshare => crate::ROUP_OMP_DIRECTIVE_WORKSHARE,
-        roup::ast::OmpDirectiveKind::EndSection => crate::ROUP_OMP_DIRECTIVE_END_SECTION,
-        roup::ast::OmpDirectiveKind::Ompx => crate::ROUP_OMP_DIRECTIVE_OMPX,
     }
 }
 
@@ -854,7 +852,6 @@ fn acc_clause_kind_ordinal(kind: roup::ast::AccClauseKind) -> u32 {
         roup::ast::AccClauseKind::If => crate::ROUP_ACC_CLAUSE_IF,
         roup::ast::AccClauseKind::IfPresent => crate::ROUP_ACC_CLAUSE_IF_PRESENT,
         roup::ast::AccClauseKind::Independent => crate::ROUP_ACC_CLAUSE_INDEPENDENT,
-        roup::ast::AccClauseKind::Indirect => crate::ROUP_ACC_CLAUSE_INDIRECT,
         roup::ast::AccClauseKind::Link => crate::ROUP_ACC_CLAUSE_LINK,
         roup::ast::AccClauseKind::NoCreate => crate::ROUP_ACC_CLAUSE_NO_CREATE,
         roup::ast::AccClauseKind::NoHost => crate::ROUP_ACC_CLAUSE_NO_HOST,
@@ -1228,9 +1225,6 @@ pub(crate) fn directive_source_alias(handle: RoupDirectiveHandle) -> ServiceResu
             }
             Some(OmpDirectiveSourceAlias::FortranCompact) => {
                 crate::ROUP_OMP_DIRECTIVE_ALIAS_FORTRAN_COMPACT
-            }
-            Some(OmpDirectiveSourceAlias::FortranRedundantOmp) => {
-                crate::ROUP_OMP_DIRECTIVE_ALIAS_FORTRAN_REDUNDANT_OMP
             }
         }),
         RoupDirective::OpenAcc(_) => Ok(crate::ROUP_OMP_DIRECTIVE_ALIAS_NONE),
@@ -2115,14 +2109,6 @@ fn validate_options(options: RoupParserOptions) -> UnrecordedResult<ParserRecord
         value => return Err(config_error(format!("unknown source form value {value}"))),
     };
 
-    let known_flags =
-        crate::ROUP_PARSER_OMPPARSER_EXTENSIONS | crate::ROUP_PARSER_ACCPARSER_EXTENSIONS;
-    if options.flags & !known_flags != 0 {
-        return Err(config_error(format!(
-            "unsupported parser option flags {:#x}",
-            options.flags
-        )));
-    }
     if let Some((index, value)) = options
         .reserved
         .iter()
@@ -2137,41 +2123,21 @@ fn validate_options(options: RoupParserOptions) -> UnrecordedResult<ParserRecord
 
     match dialect {
         ROUP_DIALECT_OPENMP => {
-            if options.flags & crate::ROUP_PARSER_ACCPARSER_EXTENSIONS != 0 {
-                return Err(config_error(
-                    "accparser extensions cannot be enabled for an OpenMP parser",
-                ));
-            }
             let config = if options.version_policy == ROUP_VERSION_ANY {
                 OpenMpConfig::new(host, source_form)
             } else {
                 OpenMpConfig::exact(openmp_version(options.version)?, host, source_form)
             }
             .map_err(config_diagnostic)?;
-            let config = if options.flags & crate::ROUP_PARSER_OMPPARSER_EXTENSIONS != 0 {
-                config.with_ompparser_extensions()
-            } else {
-                config
-            };
             Ok(ParserRecord::OpenMp(config.parser()))
         }
         ROUP_DIALECT_OPENACC => {
-            if options.flags & crate::ROUP_PARSER_OMPPARSER_EXTENSIONS != 0 {
-                return Err(config_error(
-                    "ompparser extensions cannot be enabled for an OpenACC parser",
-                ));
-            }
             let config = if options.version_policy == ROUP_VERSION_ANY {
                 OpenAccConfig::new(host, source_form)
             } else {
                 OpenAccConfig::exact(openacc_version(options.version)?, host, source_form)
             }
             .map_err(config_diagnostic)?;
-            let config = if options.flags & crate::ROUP_PARSER_ACCPARSER_EXTENSIONS != 0 {
-                config.with_accparser_extensions()
-            } else {
-                config
-            };
             Ok(ParserRecord::OpenAcc(config.parser()))
         }
         _ => Err(internal_failure("validated dialect became invalid")),
@@ -2233,28 +2199,6 @@ fn version_bits<V: DirectiveVersion>(versions: VersionSet<V>) -> u64 {
     versions
         .iter()
         .fold(0_u64, |bits, version| bits | (1_u64 << version.ordinal()))
-}
-
-fn ompx_payload_item_node(item: &roup::ast::OmpxPayloadItem) -> NodeRecord {
-    match item {
-        roup::ast::OmpxPayloadItem::Identifier(identifier) => semantic_node(
-            crate::ROUP_NODE_FAMILY_OMPX_PAYLOAD_ITEM,
-            crate::ROUP_OMPX_PAYLOAD_IDENTIFIER,
-            vec![ClauseField::string(
-                crate::ROUP_FIELD_NAME,
-                "name",
-                identifier,
-            )],
-        ),
-        roup::ast::OmpxPayloadItem::Invocation { name, arguments } => semantic_node(
-            crate::ROUP_NODE_FAMILY_OMPX_PAYLOAD_ITEM,
-            crate::ROUP_OMPX_PAYLOAD_INVOCATION,
-            vec![
-                ClauseField::string(crate::ROUP_FIELD_NAME, "name", name),
-                ClauseField::strings(crate::ROUP_FIELD_ARGUMENTS, "arguments", arguments),
-            ],
-        ),
-    }
 }
 
 fn parameter_fields(body: &RoupDirective) -> UnrecordedResult<Vec<ClauseField>> {
@@ -2400,22 +2344,10 @@ fn parameter_fields(body: &RoupDirective) -> UnrecordedResult<Vec<ClauseField>> 
                     ));
                 }
                 roup::ast::OmpDirectiveParameter::DeclareSimd(target) => {
-                    let function = if target.hash_prefixed() {
-                        format!("#{}", target.function())
-                    } else {
-                        target.function().to_string()
-                    };
                     fields.push(ClauseField::string(
                         crate::ROUP_FIELD_FUNCTION,
                         "function",
-                        function.as_str(),
-                    ));
-                }
-                roup::ast::OmpDirectiveParameter::Ompx(payload) => {
-                    fields.push(ClauseField::nodes(
-                        crate::ROUP_FIELD_ITEMS,
-                        "payload_items",
-                        payload.items().iter().map(ompx_payload_item_node).collect(),
+                        target.function(),
                     ));
                 }
             }
@@ -3380,15 +3312,6 @@ fn acc_fields(payload: &AccClausePayload) -> UnrecordedResult<Vec<ClauseField>> 
             "target",
             acc_bind_target_node(target),
         )),
-        AccClausePayload::Indirect(target) => {
-            if let Some(target) = target {
-                fields.push(ClauseField::node(
-                    crate::ROUP_FIELD_VALUE,
-                    "target",
-                    acc_bind_target_node(target),
-                ));
-            }
-        }
         AccClausePayload::Collapse(collapse) => {
             fields.push(ClauseField::boolean(
                 crate::ROUP_FIELD_FORCE,
@@ -4027,60 +3950,6 @@ fn host_expr_node(
                     .collect(),
             ));
             crate::ROUP_HOST_EXPR_CPP_TEMPLATE_ID
-        }
-        E::LegacyQualifiedInteger { qualifier, value } => {
-            fields.push(ClauseField::string(
-                crate::ROUP_FIELD_QUALIFIER,
-                "qualifier",
-                qualifier,
-            ));
-            fields.push(ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "value",
-                host_literal_node(&roup::host::Literal::Integer(value.clone())),
-            ));
-            crate::ROUP_HOST_EXPR_LEGACY_QUALIFIED_INTEGER
-        }
-        E::LegacyQualifiedName { segments } => {
-            fields.push(ClauseField::strings(
-                crate::ROUP_FIELD_VALUES,
-                "segments",
-                segments,
-            ));
-            crate::ROUP_HOST_EXPR_LEGACY_QUALIFIED_NAME
-        }
-        E::LegacyFortranSubscript { base, subscript } => {
-            fields.push(ClauseField::node(
-                crate::ROUP_FIELD_BASE,
-                "base",
-                child(base),
-            ));
-            fields.push(ClauseField::node(
-                crate::ROUP_FIELD_VALUE,
-                "subscript",
-                host_subscript_node(subscript, source, profile),
-            ));
-            crate::ROUP_HOST_EXPR_LEGACY_FORTRAN_SUBSCRIPT
-        }
-        E::LegacyFortranUnaryDesignator { op, operand } => {
-            fields.push(ClauseField::u32(
-                crate::ROUP_FIELD_OPERATOR,
-                "operator",
-                match op {
-                    roup::host::LegacyFortranUnaryOp::Dereference => {
-                        crate::ROUP_HOST_LEGACY_FORTRAN_UNARY_DEREFERENCE
-                    }
-                    roup::host::LegacyFortranUnaryOp::AddressOf => {
-                        crate::ROUP_HOST_LEGACY_FORTRAN_UNARY_ADDRESS_OF
-                    }
-                },
-            ));
-            fields.push(ClauseField::node(
-                crate::ROUP_FIELD_OPERAND,
-                "operand",
-                child(operand),
-            ));
-            crate::ROUP_HOST_EXPR_LEGACY_FORTRAN_UNARY_DESIGNATOR
         }
         E::Parenthesized(operand) => {
             fields.push(ClauseField::node(
@@ -5132,10 +5001,6 @@ fn clause_item_node(item: &roup::ir::ClauseItem) -> NodeRecord {
             crate::ROUP_CLAUSE_ITEM_EXPRESSION,
             ClauseField::expression(crate::ROUP_FIELD_VALUE, "expression", expression),
         ),
-        roup::ir::ClauseItem::OmpparserTrailingSlash(identifier) => (
-            crate::ROUP_CLAUSE_ITEM_OMPPARSER_TRAILING_SLASH,
-            ClauseField::string(crate::ROUP_FIELD_NAME, "name", identifier),
-        ),
     };
     semantic_node(crate::ROUP_NODE_FAMILY_CLAUSE_ITEM, variant, vec![field])
 }
@@ -6123,9 +5988,6 @@ fn omp_directive_node(directive: &OmpDirective) -> UnrecordedResult<NodeRecord> 
                 OmpDirectiveSourceAlias::FortranCompact => {
                     crate::ROUP_OMP_DIRECTIVE_ALIAS_FORTRAN_COMPACT
                 }
-                OmpDirectiveSourceAlias::FortranRedundantOmp => {
-                    crate::ROUP_OMP_DIRECTIVE_ALIAS_FORTRAN_REDUNDANT_OMP
-                }
             },
         ));
     }
@@ -6233,7 +6095,6 @@ fn omp_parameter_variant(parameter: &roup::ast::OmpDirectiveParameter) -> u32 {
             crate::ROUP_OMP_PARAMETER_DECLARE_INDUCTION
         }
         roup::ast::OmpDirectiveParameter::DeclareSimd(_) => crate::ROUP_OMP_PARAMETER_DECLARE_SIMD,
-        roup::ast::OmpDirectiveParameter::Ompx(_) => crate::ROUP_OMP_PARAMETER_OMPX,
     }
 }
 
@@ -6546,7 +6407,7 @@ fn selector_name_list_trait_node(value: &roup::ast::OmpSelectorNameListTrait) ->
         roup::ast::OmpSelectorNameListKind::Vendor => crate::ROUP_SELECTOR_NAME_LIST_VENDOR,
         roup::ast::OmpSelectorNameListKind::Extension => crate::ROUP_SELECTOR_NAME_LIST_EXTENSION,
     };
-    let mut fields = vec![ClauseField::nodes(
+    let fields = vec![ClauseField::nodes(
         crate::ROUP_FIELD_PROPERTIES,
         "properties",
         value
@@ -6555,7 +6416,6 @@ fn selector_name_list_trait_node(value: &roup::ast::OmpSelectorNameListTrait) ->
             .map(|property| selector_name_list_property_node(list_kind, property))
             .collect(),
     )];
-    push_optional_string(&mut fields, crate::ROUP_FIELD_SCORE, "score", value.score());
     semantic_node(
         crate::ROUP_NODE_FAMILY_OMP_SELECTOR_NAME_LIST_TRAIT,
         variant,
@@ -6766,8 +6626,7 @@ mod tests {
             host_language: ROUP_HOST_C,
             host_standard: 23,
             source_form: ROUP_SOURCE_PRAGMA,
-            flags: 0,
-            reserved: [0; 3],
+            reserved: [0; 4],
         }
     }
 
@@ -7216,7 +7075,6 @@ mod tests {
         let mut options = openmp_options();
         options.host_language = crate::ROUP_HOST_CPP;
         options.host_standard = 23;
-        options.flags = crate::ROUP_PARSER_OMPPARSER_EXTENSIONS;
         let clauses = projected_clause_fields(options, "#pragma omp parallel private(ns::x)");
         let private = clauses
             .iter()

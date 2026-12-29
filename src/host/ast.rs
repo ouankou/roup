@@ -145,28 +145,6 @@ pub enum ExprKind {
         template: Box<Expr>,
         arguments: Vec<CppTemplateArgument>,
     },
-    /// A token shape accepted by the historical directive parsers even though
-    /// it is not a host-language qualified name.
-    LegacyQualifiedInteger {
-        qualifier: Identifier,
-        value: IntegerLiteral,
-    },
-    /// A qualified value accepted only by a named directive-parser extension.
-    /// It is distinct from a C++ qualified name and therefore cannot be
-    /// mistaken for standard syntax under a C or Fortran profile.
-    LegacyQualifiedName {
-        segments: Vec<Identifier>,
-    },
-    /// A bracket subscript in the ompparser Fortran extension dialect.
-    LegacyFortranSubscript {
-        base: Box<Expr>,
-        subscript: Subscript,
-    },
-    /// A C-style pointer designator in the ompparser Fortran extension dialect.
-    LegacyFortranUnaryDesignator {
-        op: LegacyFortranUnaryOp,
-        operand: Box<Expr>,
-    },
     Parenthesized(Box<Expr>),
     Unary {
         op: UnaryOp,
@@ -234,12 +212,6 @@ pub enum SizeofOperand {
         type_name: TypeName,
         expression: Box<Expr>,
     },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LegacyFortranUnaryOp {
-    Dereference,
-    AddressOf,
 }
 
 #[derive(Debug, Clone, PartialEq)]
