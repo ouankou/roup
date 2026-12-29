@@ -5,6 +5,7 @@
 //! columns count Unicode scalar values rather than bytes. Newlines are delimited
 //! by `\n`, so CRLF input has the same line numbering as LF input.
 
+use std::cell::Cell;
 use std::error::Error;
 use std::fmt;
 use std::ops::Range;
@@ -23,6 +24,14 @@ struct SourceLocation {
     byte_offset: usize,
     line: usize,
     column: usize,
+}
+
+impl SourceLocation {
+    const START: Self = Self {
+        byte_offset: 0,
+        line: 1,
+        column: 1,
+    };
 }
 
 /// Content identity carried by every position and span.
@@ -364,6 +373,55 @@ impl fmt::Display for Span {
     }
 }
 
+/// Finds the spans of tokens.
+///
+/// A lexer asks for them mostly from the front to the back, so that one pass
+/// over the source is enough for all of them.
+#[derive(Clone, Debug)]
+pub(crate) struct Locator<'s> {
+    source: &'s str,
+    source_id: SourceId,
+    last: Cell<SourceLocation>,
+}
+
+impl<'s> Locator<'s> {
+    pub(crate) fn new(source: &'s str) -> Self {
+        Self {
+            source,
+            source_id: source_id(source),
+            last: Cell::new(SourceLocation::START),
+        }
+    }
+
+    /// The span of a range between two characters of the source
+    pub(crate) fn span(&self, range: Range<usize>) -> Span {
+        let start = self.location(range.start);
+        Span {
+            source_id: self.source_id,
+            start,
+            end: self.location(range.end),
+        }
+    }
+
+    fn location(&self, byte_offset: usize) -> SourceLocation {
+        let mut location = self.last.get();
+        if byte_offset < location.byte_offset {
+            location = SourceLocation::START;
+        }
+        for character in self.source[location.byte_offset..byte_offset].chars() {
+            if character == '\n' {
+                location.line += 1;
+                location.column = 1;
+            } else {
+                location.column += 1;
+            }
+        }
+        location.byte_offset = byte_offset;
+        self.last.set(location);
+        location
+    }
+}
+
 /// Failure to construct or use a checked source location.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SourceError {
@@ -583,6 +641,18 @@ mod tests {
         let covered = first.cover(source, third).expect("compatible spans");
 
         assert_eq!(covered.slice(source), Ok(source));
+    }
+
+    #[test]
+    fn a_locator_finds_the_same_spans() {
+        let source = "α + b\n  γ";
+        let locator = Locator::new(source);
+        for range in [0..2, 3..4, 5..6, 9..11, 3..4, 11..11, 0..11] {
+            assert_eq!(
+                Ok(locator.span(range.clone())),
+                Span::new(source, range.start, range.end)
+            );
+        }
     }
 
     #[test]
