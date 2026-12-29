@@ -1157,19 +1157,19 @@ impl fmt::Display for DependIterator {
 /// ## Examples
 ///
 /// ```
-/// # use roup::ir::{ClauseItem, Identifier, Variable, Expression, ParserConfig};
+/// # use roup::host::HostLanguage;
+/// # use roup::ir::{ClauseItem, Identifier, Variable, Expression};
 /// // Simple identifier
 /// let item = ClauseItem::Identifier(Identifier::new("x").expect("valid identifier"));
 /// assert_eq!(item.to_string(), "x");
 ///
 /// // Variable with array section
-/// let config = ParserConfig::c();
-/// let var = Variable::parse("arr", &config).expect("valid variable");
+/// let var = Variable::parse("arr", HostLanguage::C).expect("valid variable");
 /// let item = ClauseItem::Variable(var);
 /// assert_eq!(item.to_string(), "arr");
 ///
 /// // Expression
-/// let expr = Expression::new("n > 100", &config).unwrap();
+/// let expr = Expression::parse("n > 100", HostLanguage::C).unwrap();
 /// let item = ClauseItem::Expression(expr);
 /// assert_eq!(item.to_string(), "n > 100");
 /// ```
@@ -2195,9 +2195,10 @@ impl ClauseData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::HostLanguage;
 
     fn test_variable(source: &str) -> Variable {
-        Variable::parse(source, &crate::ir::ParserConfig::c()).expect("valid test variable")
+        Variable::parse(source, HostLanguage::C).expect("valid test variable")
     }
 
     // Test MapType
@@ -2403,9 +2404,7 @@ mod tests {
 
     #[test]
     fn test_clause_item_from_expression() {
-        use crate::ir::ParserConfig;
-        let config = ParserConfig::c();
-        let expr = Expression::new("n > 100", &config).unwrap();
+        let expr = Expression::parse("n > 100", HostLanguage::C).unwrap();
         let item = ClauseItem::from(expr);
         assert_eq!(item.to_string(), "n > 100");
     }

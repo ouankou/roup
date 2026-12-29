@@ -9,7 +9,7 @@ use std::fmt;
 
 use crate::host::{BinaryOp, Expr, ExprKind, FortranArgument, HostLanguage, UnaryOp};
 
-use super::{ClauseItem, Expression, ExpressionError, ParserConfig};
+use super::{ClauseItem, Expression, ExpressionError};
 
 pub use crate::host::{Identifier, IdentifierError};
 
@@ -39,8 +39,8 @@ pub struct LValue {
 
 impl LValue {
     /// Parse and validate one lvalue expression.
-    pub fn parse(source: impl AsRef<str>, config: &ParserConfig) -> Result<Self, LValueError> {
-        Self::from_expression(Expression::new(source, config)?)
+    pub fn parse(source: impl AsRef<str>, language: HostLanguage) -> Result<Self, LValueError> {
+        Self::from_expression(Expression::parse(source, language)?)
     }
 
     /// Validate an expression that has already been parsed.
@@ -190,8 +190,8 @@ fn is_c_or_cpp_lvalue(expression: &Expr, language: HostLanguage) -> bool {
 
 impl Variable {
     /// Parse and validate one variable designator.
-    pub fn parse(source: impl AsRef<str>, config: &ParserConfig) -> Result<Self, VariableError> {
-        Self::from_expression(Expression::new(source, config)?)
+    pub fn parse(source: impl AsRef<str>, language: HostLanguage) -> Result<Self, VariableError> {
+        Self::from_expression(Expression::parse(source, language)?)
     }
 
     /// Validate an expression that has already been parsed.
@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn c_designator_reuses_host_subscript_tree() {
-        let variable = Variable::parse("object.values[lower:length]", &ParserConfig::c()).unwrap();
+        let variable = Variable::parse("object.values[lower:length]", HostLanguage::C).unwrap();
         assert_eq!(
             variable.root_identifier().map(Identifier::as_str),
             Some("object")
@@ -440,8 +440,7 @@ mod tests {
 
     #[test]
     fn fortran_designator_preserves_upper_bound_semantics() {
-        let variable =
-            Variable::parse("array(1:upper:2, :)%field", &ParserConfig::fortran()).unwrap();
+        let variable = Variable::parse("array(1:upper:2, :)%field", HostLanguage::Fortran).unwrap();
         assert_eq!(variable.dimensions(), 2);
         let ExprKind::Member { base, .. } = &variable.ast().kind else {
             panic!("expected component designator")
@@ -460,7 +459,7 @@ mod tests {
     fn non_designators_are_hard_errors() {
         for source in ["1", "a + b", "flag ? a : b", "call(a)"] {
             assert!(
-                Variable::parse(source, &ParserConfig::c()).is_err(),
+                Variable::parse(source, HostLanguage::C).is_err(),
                 "`{source}` must not become a variable"
             );
         }

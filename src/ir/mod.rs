@@ -26,7 +26,7 @@ pub use clause::{
 pub use error::{ClauseError, IntegerRange};
 pub use expression::{
     BinaryOperator, Expression, ExpressionAst, ExpressionError, ExpressionKind,
-    MAX_STRUCTURAL_NESTING_DEPTH, ParserConfig, UnaryOperator,
+    MAX_STRUCTURAL_NESTING_DEPTH, UnaryOperator,
 };
 pub use variable::{Identifier, IdentifierError, LValue, LValueError, Variable, VariableError};
 
