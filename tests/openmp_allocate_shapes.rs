@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::ir::{AllocateSourceSyntax, OmpClausePayload};
+use roup::ir::{AllocateSourceSyntax, OmpAllocator, OmpClausePayload, PredefinedAllocator};
 use roup::version::{CStandard, CppStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn parse(
@@ -157,5 +157,42 @@ fn allocate_alignment_and_scalar_expression_errors_are_immediate() {
             parse_c(OpenMpVersion::V6_0, source).is_err(),
             "invalid allocation expression unexpectedly parsed: {source}"
         );
+    }
+}
+
+#[test]
+fn predefined_allocators_are_no_expressions() {
+    for (argument, expected) in [
+        ("omp_high_bw_mem_alloc", Some(PredefinedAllocator::HighBw)),
+        ("omp_null_allocator", Some(PredefinedAllocator::Null)),
+        ("(omp_high_bw_mem_alloc)", None),
+        ("omp_high_bw_mem_alloc + 1", None),
+        ("omp_vendor_mem_alloc", None),
+    ] {
+        for source in [
+            format!("#pragma omp allocate(x) allocator({argument})"),
+            format!("#pragma omp task allocate({argument} : x) private(x)"),
+            format!("#pragma omp task allocate(allocator({argument}) : x) private(x)"),
+        ] {
+            let parsed = parse_c(OpenMpVersion::V6_0, &source)
+                .unwrap_or_else(|error| panic!("{source}: {error}"));
+            let allocator = match parsed.directive().clauses()[0].payload() {
+                OmpClausePayload::Allocator { allocator }
+                | OmpClausePayload::Allocate {
+                    allocator: Some(allocator),
+                    ..
+                } => allocator,
+                payload => panic!("{source}: {payload:?}"),
+            };
+            match (allocator, expected) {
+                (OmpAllocator::Predefined(allocator), Some(expected)) => {
+                    assert_eq!(*allocator, expected, "{source}");
+                }
+                (OmpAllocator::Expression(expression), None) => {
+                    assert_eq!(expression.to_string(), argument, "{source}");
+                }
+                _ => panic!("{source}: {allocator:?}"),
+            }
+        }
     }
 }

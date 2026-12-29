@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::diagnostic::Diagnostic;
-use roup::ir::{OmpClausePayload, UsesAllocatorBuiltin, UsesAllocatorKind};
+use roup::ir::{OmpClausePayload, PredefinedAllocator, UsesAllocatorKind};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
 fn parse(source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
@@ -27,7 +27,7 @@ fn historical_and_modifier_forms_share_one_semantic_shape() {
     assert_eq!(historical.len(), 2);
     assert_eq!(
         historical[0].allocator(),
-        &UsesAllocatorKind::Builtin(UsesAllocatorBuiltin::Default)
+        &UsesAllocatorKind::Predefined(PredefinedAllocator::Default)
     );
     assert!(historical[0].traits().is_none());
     assert!(historical[1].traits().is_some());
@@ -99,6 +99,6 @@ fn allocator_builtins_are_host_language_aware() {
     };
     assert_eq!(
         allocators[0].allocator(),
-        &UsesAllocatorKind::Builtin(UsesAllocatorBuiltin::Default)
+        &UsesAllocatorKind::Predefined(PredefinedAllocator::Default)
     );
 }

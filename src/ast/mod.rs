@@ -1063,11 +1063,10 @@ impl fmt::Display for OmpCppReductionOperator {
     }
 }
 
-/// An intrinsic Fortran procedure name permitted as a reduction identifier.
+/// The intrinsic procedures of Fortran that are reduction identifiers only
+/// there. `max` and `min` are predefined in every language.
 #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum OmpFortranReductionIntrinsic {
-    Max,
-    Min,
     Iand,
     Ior,
     Ieor,
@@ -1076,8 +1075,6 @@ pub enum OmpFortranReductionIntrinsic {
 impl fmt::Display for OmpFortranReductionIntrinsic {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Max => "max",
-            Self::Min => "min",
             Self::Iand => "iand",
             Self::Ior => "ior",
             Self::Ieor => "ieor",
@@ -1097,6 +1094,8 @@ pub enum OmpReductionIdentifier {
     BitwiseXor,
     LogicalAnd,
     LogicalOr,
+    Max,
+    Min,
     FortranLogicalAnd,
     FortranLogicalOr,
     FortranLogicalEqv,
@@ -1117,6 +1116,8 @@ impl fmt::Display for OmpReductionIdentifier {
             Self::BitwiseXor => formatter.write_str("^"),
             Self::LogicalAnd => formatter.write_str("&&"),
             Self::LogicalOr => formatter.write_str("||"),
+            Self::Max => formatter.write_str("max"),
+            Self::Min => formatter.write_str("min"),
             Self::FortranLogicalAnd => formatter.write_str(".and."),
             Self::FortranLogicalOr => formatter.write_str(".or."),
             Self::FortranLogicalEqv => formatter.write_str(".eqv."),

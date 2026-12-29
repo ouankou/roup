@@ -1,10 +1,10 @@
-//! `uses_allocators`
+//! Allocators
 
 use super::{ClauseError, ParseError, Parser};
 use crate::host::TokenKind;
 use crate::ir::{
-    Expression, OmpClausePayload, OmpMemorySpace, UsesAllocatorBuiltin, UsesAllocatorKind,
-    UsesAllocatorSourceSyntax, UsesAllocatorSpec, Variable,
+    Expression, OmpAllocator, OmpClausePayload, OmpMemorySpace, PredefinedAllocator,
+    UsesAllocatorKind, UsesAllocatorSourceSyntax, UsesAllocatorSpec, Variable,
 };
 use crate::keyword::Keyword;
 
@@ -34,7 +34,7 @@ impl Parser<'_> {
         } else {
             None
         };
-        if traits.is_some() && matches!(allocator, UsesAllocatorKind::Builtin(_)) {
+        if traits.is_some() && matches!(allocator, UsesAllocatorKind::Predefined(_)) {
             return Err(needless);
         }
         Ok(UsesAllocatorSpec::new(
@@ -69,7 +69,7 @@ impl Parser<'_> {
         }
         let allocator = self.used_allocator()?;
         if (traits.is_some() || memspace.is_some())
-            && matches!(allocator, UsesAllocatorKind::Builtin(_))
+            && matches!(allocator, UsesAllocatorKind::Predefined(_))
         {
             return Err(needless);
         }
@@ -82,24 +82,25 @@ impl Parser<'_> {
     }
 
     fn used_allocator(&mut self) -> Result<UsesAllocatorKind, ParseError> {
-        let builtin = match self.kind().keyword() {
-            Some(Keyword::OmpNullAllocator) => UsesAllocatorBuiltin::Null,
-            Some(Keyword::OmpDefaultMemAlloc) => UsesAllocatorBuiltin::Default,
-            Some(Keyword::OmpLargeCapMemAlloc) => UsesAllocatorBuiltin::LargeCap,
-            Some(Keyword::OmpConstMemAlloc) => UsesAllocatorBuiltin::Const,
-            Some(Keyword::OmpHighBwMemAlloc) => UsesAllocatorBuiltin::HighBw,
-            Some(Keyword::OmpLowLatMemAlloc) => UsesAllocatorBuiltin::LowLat,
-            Some(Keyword::OmpCgroupMemAlloc) => UsesAllocatorBuiltin::Cgroup,
-            Some(Keyword::OmpPteamMemAlloc) => UsesAllocatorBuiltin::Pteam,
-            Some(Keyword::OmpThreadMemAlloc) => UsesAllocatorBuiltin::Thread,
-            _ => {
-                return Ok(UsesAllocatorKind::Custom(
-                    self.identifier("name of an allocator")?,
-                ));
+        if let Some(allocator) = self.kind().keyword().and_then(predefined) {
+            self.advance();
+            return Ok(UsesAllocatorKind::Predefined(allocator));
+        }
+        Ok(UsesAllocatorKind::Custom(
+            self.identifier("name of an allocator")?,
+        ))
+    }
+
+    /// The allocator in `allocate` and `allocator`
+    pub(super) fn allocator(&mut self) -> Result<OmpAllocator, ParseError> {
+        let predefined = self.kind().keyword().and_then(predefined);
+        let value = self.value()?;
+        Ok(match predefined {
+            Some(allocator) if value.ast().simple_identifier().is_some() => {
+                OmpAllocator::Predefined(allocator)
             }
-        };
-        self.advance();
-        Ok(UsesAllocatorKind::Builtin(builtin))
+            _ => OmpAllocator::Expression(value),
+        })
     }
 
     fn allocator_traits(&mut self) -> Result<Expression, ParseError> {
@@ -123,4 +124,19 @@ impl Parser<'_> {
             ],
         )
     }
+}
+
+fn predefined(keyword: Keyword) -> Option<PredefinedAllocator> {
+    Some(match keyword {
+        Keyword::OmpNullAllocator => PredefinedAllocator::Null,
+        Keyword::OmpDefaultMemAlloc => PredefinedAllocator::Default,
+        Keyword::OmpLargeCapMemAlloc => PredefinedAllocator::LargeCap,
+        Keyword::OmpConstMemAlloc => PredefinedAllocator::Const,
+        Keyword::OmpHighBwMemAlloc => PredefinedAllocator::HighBw,
+        Keyword::OmpLowLatMemAlloc => PredefinedAllocator::LowLat,
+        Keyword::OmpCgroupMemAlloc => PredefinedAllocator::Cgroup,
+        Keyword::OmpPteamMemAlloc => PredefinedAllocator::Pteam,
+        Keyword::OmpThreadMemAlloc => PredefinedAllocator::Thread,
+        _ => return None,
+    })
 }

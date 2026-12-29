@@ -318,6 +318,7 @@ impl Parser<'_> {
     }
 
     pub(super) fn reduction_identifier(&mut self) -> Result<OmpReductionIdentifier, ParseError> {
+        use OmpFortranReductionIntrinsic as Intrinsic;
         use OmpReductionIdentifier as Identifier;
 
         let is_fortran = self.language() == HostLanguage::Fortran;
@@ -337,10 +338,26 @@ impl Parser<'_> {
             TokenKind::FortranDefinedOperator(name) => {
                 Identifier::FortranDefinedOperator(name.clone())
             }
-            kind => match kind.keyword().and_then(fortran_intrinsic) {
-                Some(intrinsic) if is_fortran => Identifier::FortranIntrinsic(intrinsic),
-                _ => return Ok(Identifier::Name(self.id_expression()?)),
-            },
+            kind => {
+                let keyword = kind.keyword();
+                let name = self.id_expression()?;
+                let is_simple = matches!(&name, OmpIdExpression::Name(name)
+                    if name.simple_identifier().is_some());
+                return Ok(match keyword {
+                    Some(Keyword::Max) if is_simple => Identifier::Max,
+                    Some(Keyword::Min) if is_simple => Identifier::Min,
+                    Some(Keyword::Iand) if is_fortran => {
+                        Identifier::FortranIntrinsic(Intrinsic::Iand)
+                    }
+                    Some(Keyword::Ior) if is_fortran => {
+                        Identifier::FortranIntrinsic(Intrinsic::Ior)
+                    }
+                    Some(Keyword::Ieor) if is_fortran => {
+                        Identifier::FortranIntrinsic(Intrinsic::Ieor)
+                    }
+                    _ => Identifier::Name(name),
+                });
+            }
         };
         self.advance();
         Ok(identifier)
@@ -522,17 +539,6 @@ impl Parser<'_> {
     pub(super) fn finish(&self, expression: Expr) -> Expression {
         Expression::from_ast(expression, self.profile())
     }
-}
-
-fn fortran_intrinsic(keyword: Keyword) -> Option<OmpFortranReductionIntrinsic> {
-    Some(match keyword {
-        Keyword::Max => OmpFortranReductionIntrinsic::Max,
-        Keyword::Min => OmpFortranReductionIntrinsic::Min,
-        Keyword::Iand => OmpFortranReductionIntrinsic::Iand,
-        Keyword::Ior => OmpFortranReductionIntrinsic::Ior,
-        Keyword::Ieor => OmpFortranReductionIntrinsic::Ieor,
-        _ => return None,
-    })
 }
 
 /// Whether the expression is the name, perhaps in parentheses.

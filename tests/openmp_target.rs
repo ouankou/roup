@@ -1,7 +1,7 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind, OmpReductionIdentifier};
 use roup::ir::{
-    ClauseItem, MapType, OmpClausePayload, ScheduleKind, UsesAllocatorBuiltin, UsesAllocatorKind,
+    ClauseItem, MapType, OmpClausePayload, PredefinedAllocator, ScheduleKind, UsesAllocatorKind,
 };
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
@@ -102,7 +102,7 @@ fn deeply_combined_target_keeps_allocator_and_reduction_data() {
     assert_eq!(allocators.len(), 1);
     assert_eq!(
         allocators[0].allocator(),
-        &UsesAllocatorKind::Builtin(UsesAllocatorBuiltin::Default)
+        &UsesAllocatorKind::Predefined(PredefinedAllocator::Default)
     );
 }
 

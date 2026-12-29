@@ -251,7 +251,7 @@ impl Parser<'_> {
                 value: self.value()?,
             },
             Kind::Allocator => OmpClausePayload::Allocator {
-                allocator: self.value()?,
+                allocator: self.allocator()?,
             },
             Kind::Collector => OmpClausePayload::Collector {
                 expression: self.value()?,
@@ -711,7 +711,7 @@ impl Parser<'_> {
                     if parser.at_call_of(Keyword::Allocator) {
                         parser.set(&mut allocator, |parser| {
                             parser.advance();
-                            parser.parenthesized(Self::value)
+                            parser.parenthesized(Self::allocator)
                         })
                     } else if parser.at_call_of(Keyword::Align) {
                         parser.set(&mut alignment, |parser| {
@@ -724,7 +724,7 @@ impl Parser<'_> {
                 })?;
             } else {
                 source_syntax = AllocateSourceSyntax::SimpleAllocator;
-                allocator = Some(self.value()?);
+                allocator = Some(self.allocator()?);
             }
             self.expect(&TokenKind::Colon)?;
         }

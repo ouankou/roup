@@ -1165,10 +1165,11 @@ typedef enum RoupDefaultmapBehavior {
     ROUP_DEFAULTMAP_BEHAVIOR_STORAGE,
 } RoupDefaultmapBehavior;
 
-/* An intrinsic Fortran procedure name permitted as a reduction identifier. */
+/*
+ * The intrinsic procedures of Fortran that are reduction identifiers only
+ * there. `max` and `min` are predefined in every language.
+ */
 typedef enum RoupOmpFortranReductionIntrinsic {
-    ROUP_OMP_FORTRAN_REDUCTION_INTRINSIC_MAX,
-    ROUP_OMP_FORTRAN_REDUCTION_INTRINSIC_MIN,
     ROUP_OMP_FORTRAN_REDUCTION_INTRINSIC_IAND,
     ROUP_OMP_FORTRAN_REDUCTION_INTRINSIC_IOR,
     ROUP_OMP_FORTRAN_REDUCTION_INTRINSIC_IEOR,
@@ -1184,6 +1185,8 @@ typedef enum RoupOmpReductionIdentifierTag {
     ROUP_OMP_REDUCTION_IDENTIFIER_BITWISE_XOR,
     ROUP_OMP_REDUCTION_IDENTIFIER_LOGICAL_AND,
     ROUP_OMP_REDUCTION_IDENTIFIER_LOGICAL_OR,
+    ROUP_OMP_REDUCTION_IDENTIFIER_MAX,
+    ROUP_OMP_REDUCTION_IDENTIFIER_MIN,
     ROUP_OMP_REDUCTION_IDENTIFIER_FORTRAN_LOGICAL_AND,
     ROUP_OMP_REDUCTION_IDENTIFIER_FORTRAN_LOGICAL_OR,
     ROUP_OMP_REDUCTION_IDENTIFIER_FORTRAN_LOGICAL_EQV,
@@ -1396,6 +1399,24 @@ typedef enum RoupAllocateSourceSyntax {
     /* OpenMP 5.1 `allocate(allocator(expr), align(expr): list)` grammar. */
     ROUP_ALLOCATE_SOURCE_SYNTAX_MODIFIERS,
 } RoupAllocateSourceSyntax;
+
+/* An allocator that OpenMP defines. */
+typedef enum RoupPredefinedAllocator {
+    ROUP_PREDEFINED_ALLOCATOR_NULL,
+    ROUP_PREDEFINED_ALLOCATOR_DEFAULT,
+    ROUP_PREDEFINED_ALLOCATOR_LARGE_CAP,
+    ROUP_PREDEFINED_ALLOCATOR_CONST,
+    ROUP_PREDEFINED_ALLOCATOR_HIGH_BW,
+    ROUP_PREDEFINED_ALLOCATOR_LOW_LAT,
+    ROUP_PREDEFINED_ALLOCATOR_CGROUP,
+    ROUP_PREDEFINED_ALLOCATOR_PTEAM,
+    ROUP_PREDEFINED_ALLOCATOR_THREAD,
+} RoupPredefinedAllocator;
+
+typedef enum RoupOmpAllocatorTag {
+    ROUP_OMP_ALLOCATOR_PREDEFINED,
+    ROUP_OMP_ALLOCATOR_EXPRESSION,
+} RoupOmpAllocatorTag;
 
 typedef enum RoupRequireModifierTag {
     ROUP_REQUIRE_MODIFIER_REVERSE_OFFLOAD,
@@ -1742,21 +1763,8 @@ typedef enum RoupOmpSelectorDeviceTraitTag {
     ROUP_OMP_SELECTOR_DEVICE_TRAIT_EXTENSION,
 } RoupOmpSelectorDeviceTraitTag;
 
-/* Built-in allocator identifiers recognized by the specification. */
-typedef enum RoupUsesAllocatorBuiltin {
-    ROUP_USES_ALLOCATOR_BUILTIN_NULL,
-    ROUP_USES_ALLOCATOR_BUILTIN_DEFAULT,
-    ROUP_USES_ALLOCATOR_BUILTIN_LARGE_CAP,
-    ROUP_USES_ALLOCATOR_BUILTIN_CONST,
-    ROUP_USES_ALLOCATOR_BUILTIN_HIGH_BW,
-    ROUP_USES_ALLOCATOR_BUILTIN_LOW_LAT,
-    ROUP_USES_ALLOCATOR_BUILTIN_CGROUP,
-    ROUP_USES_ALLOCATOR_BUILTIN_PTEAM,
-    ROUP_USES_ALLOCATOR_BUILTIN_THREAD,
-} RoupUsesAllocatorBuiltin;
-
 typedef enum RoupUsesAllocatorKindTag {
-    ROUP_USES_ALLOCATOR_KIND_BUILTIN,
+    ROUP_USES_ALLOCATOR_KIND_PREDEFINED,
     ROUP_USES_ALLOCATOR_KIND_CUSTOM,
 } RoupUsesAllocatorKindTag;
 
@@ -2164,6 +2172,7 @@ typedef struct RoupOmpReductionIdentifier RoupOmpReductionIdentifier;
 typedef struct RoupOmpDependence RoupOmpDependence;
 typedef struct RoupOmpDoacrossIteration RoupOmpDoacrossIteration;
 typedef struct RoupOmpLocator RoupOmpLocator;
+typedef struct RoupOmpAllocator RoupOmpAllocator;
 typedef struct RoupRequireModifier RoupRequireModifier;
 typedef struct RoupOmpClausePayload RoupOmpClausePayload;
 typedef struct RoupOmpClauseSyntax RoupOmpClauseSyntax;
@@ -3338,6 +3347,15 @@ struct RoupOmpLocator {
     };
 };
 
+/* The allocator in an `allocate` or `allocator` clause. */
+struct RoupOmpAllocator {
+    RoupOmpAllocatorTag tag;
+    union {
+        RoupPredefinedAllocator predefined;
+        RoupExpr expression;
+    };
+};
+
 /* Requires clause modifiers (OpenMP 5.x) */
 struct RoupRequireModifier {
     RoupRequireModifierTag tag;
@@ -3560,7 +3578,7 @@ struct RoupOmpClausePayloadNumTeams {
 
 typedef struct RoupOmpClausePayloadAllocate RoupOmpClausePayloadAllocate;
 struct RoupOmpClausePayloadAllocate {
-    const RoupExpr *allocator;
+    const RoupOmpAllocator *allocator;
     const RoupExpr *alignment;
     RoupClauseItemList items;
     RoupAllocateSourceSyntax source_syntax;
@@ -3694,7 +3712,7 @@ struct RoupOmpClausePayload {
         RoupOmpClausePayloadNumTeams num_teams;
         RoupExpr thread_limit; /* limit */
         RoupOmpClausePayloadAllocate allocate;
-        RoupExpr allocator; /* allocator */
+        RoupOmpAllocator allocator; /* allocator */
         RoupClauseItemList copyin; /* items */
         RoupClauseItemList copyprivate; /* items */
         RoupOmpClausePayloadDistSchedule dist_schedule;
@@ -3849,7 +3867,7 @@ struct RoupOmpSelectorDeviceTrait {
 struct RoupUsesAllocatorKind {
     RoupUsesAllocatorKindTag tag;
     union {
-        RoupUsesAllocatorBuiltin builtin;
+        RoupPredefinedAllocator predefined;
         RoupString custom;
     };
 };
