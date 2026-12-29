@@ -75,6 +75,18 @@ fn wait_modifiers_and_expressions_are_parsed_without_raw_duplicates() {
     assert!(wait.devnum().is_some());
     assert_eq!(wait.queues().len(), 2);
 
+    let device = parse("#pragma acc wait(devnum: first ? 1 : 2) async(3)")
+        .expect("a device number alone waits for all of its queues");
+    let Some(AccDirectiveParameter::Wait(wait)) = device.directive().parameter() else {
+        panic!("expected typed wait parameter");
+    };
+    assert_eq!(wait.devnum().unwrap().to_string(), "first ? 1 : 2");
+    assert!(wait.queues().is_empty() && !wait.has_queues_keyword());
+    assert_eq!(
+        device.directive().to_string(),
+        "wait(devnum: first ? 1 : 2) async(3)"
+    );
+
     let bare = parse("#pragma acc wait").expect("bare wait is valid");
     assert!(bare.directive().parameter().is_none());
 }
@@ -90,7 +102,8 @@ fn malformed_cache_and_wait_parameters_are_hard_errors() {
         "#pragma acc cache(values[0:n:2])",
         "#pragma acc cache(call(values))",
         "#pragma acc wait()",
-        "#pragma acc wait(devnum: 1)",
+        "#pragma acc wait(devnum:)",
+        "#pragma acc wait(devnum: 1: queues:)",
         "#pragma acc wait(devnum:: queue)",
         "#pragma acc wait(devnum: 1:)",
         "#pragma acc wait(queues:)",

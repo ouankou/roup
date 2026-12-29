@@ -174,12 +174,17 @@ impl Parser<'_> {
         found
     }
 
-    /// `[devnum : number :] [queues :] queues`, and whether `queues` is there
+    /// `[devnum : number :] [queues :] queues` or `devnum : number`, and whether
+    /// `queues` is there.  The specification describes the second form with the
+    /// routine `acc_wait_all_device`.
     pub(super) fn queues(
         &mut self,
     ) -> Result<(Option<Expression>, Vec<Expression>, bool), ParseError> {
         let devnum = if self.eat_label(Keyword::Devnum) {
             let devnum = self.value()?;
+            if self.at(&TokenKind::RightParen) {
+                return Ok((Some(devnum), Vec::new(), false));
+            }
             self.expect(&TokenKind::Colon)?;
             Some(devnum)
         } else {
