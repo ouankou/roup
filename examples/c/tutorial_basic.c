@@ -19,7 +19,6 @@ static void require_ok(RoupCallResult result) {
 
 int main(void) {
     RoupParserOptions options = {0};
-    options.abi_version = ROUP_ABI_VERSION;
     options.struct_size = (uint32_t)sizeof(options);
     options.dialect = ROUP_DIALECT_OPENMP;
     options.version_policy = ROUP_VERSION_EXACT;

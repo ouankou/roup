@@ -8,8 +8,6 @@
 extern "C" {
 #endif
 
-#define ROUP_ABI_VERSION UINT32_C(5)
-
 #define ROUP_STATUS_OK UINT32_C(0)
 #define ROUP_STATUS_INVALID_ARGUMENT UINT32_C(1)
 #define ROUP_STATUS_INVALID_UTF8 UINT32_C(2)
@@ -1413,7 +1411,6 @@ typedef struct RoupNodeHandle {
 } RoupNodeHandle;
 
 typedef struct RoupParserOptions {
-    uint32_t abi_version;
     uint32_t struct_size;
     uint32_t dialect;
     uint32_t version_policy;
@@ -1495,12 +1492,9 @@ ROUP_DECLARE_RESULT(RoupNodeResult, RoupNodeHandle);
 
 #undef ROUP_DECLARE_RESULT
 
-RoupU32Result roup_abi_version(void);
 /*
- * All RoupParserOptions fields are mandatory. Set abi_version to
- * ROUP_ABI_VERSION, struct_size to sizeof(RoupParserOptions), and every
- * reserved field to zero. Flags may contain only the named extension bit for
- * the selected dialect; cross-dialect and unknown bits are hard errors.
+ * All RoupParserOptions fields are mandatory. Set struct_size to
+ * sizeof(RoupParserOptions) and every reserved field to zero.
  */
 RoupParserResult roup_parser_create(RoupParserOptions options);
 RoupCallResult roup_parser_release(RoupParserHandle parser);
@@ -1625,7 +1619,7 @@ static_assert(offsetof(RoupParserHandle, generation) == 0,
               "ROUP handle generation offset drift");
 static_assert(offsetof(RoupParserHandle, index) == 8,
               "ROUP handle index offset drift");
-static_assert(sizeof(RoupParserOptions) == 48, "ROUP parser option ABI drift");
+static_assert(sizeof(RoupParserOptions) == 44, "ROUP parser option ABI drift");
 static_assert(sizeof(RoupCallResult) == 24, "ROUP result ABI drift");
 static_assert(sizeof(RoupU32Result) == 32, "ROUP u32 result ABI drift");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -1637,7 +1631,7 @@ _Static_assert(offsetof(RoupParserHandle, generation) == 0,
                "ROUP handle generation offset drift");
 _Static_assert(offsetof(RoupParserHandle, index) == 8,
                "ROUP handle index offset drift");
-_Static_assert(sizeof(RoupParserOptions) == 48, "ROUP parser option ABI drift");
+_Static_assert(sizeof(RoupParserOptions) == 44, "ROUP parser option ABI drift");
 _Static_assert(sizeof(RoupCallResult) == 24, "ROUP result ABI drift");
 _Static_assert(sizeof(RoupU32Result) == 32, "ROUP u32 result ABI drift");
 #endif

@@ -10,7 +10,6 @@ program basic_parse
     type(RoupCallResult) :: released
     character(kind=c_char), allocatable :: source(:)
 
-    options%abi_version = ROUP_ABI_VERSION
     options%struct_size = int(c_sizeof(options), c_int32_t)
     options%dialect = ROUP_DIALECT_OPENMP
     options%version_policy = ROUP_VERSION_ANY
