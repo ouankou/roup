@@ -179,7 +179,7 @@ fn message_type_is_a_required_typed_fact_for_nonliteral_expressions() {
 
 #[test]
 fn potential_lvalue_facts_are_keyed_by_locator_entry() {
-    let source = "#pragma omp target update to(make_first(), make_second())";
+    let source = "#pragma omp target update to(make_first(), make_second() dist_data(block))";
     let clause = OmpClauseSite::new(OmpClauseKind::To, 0);
     let first = roup::validation::OmpLocatorSite::new(clause, 0);
     let second = roup::validation::OmpLocatorSite::new(clause, 1);

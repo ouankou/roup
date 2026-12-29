@@ -6,8 +6,8 @@ use roup::ast::{
 use roup::diagnostic::DiagnosticCode;
 use roup::host::{BinaryOp, ExprKind, MemberAccess, TypeOrExpression, UnaryOp};
 use roup::ir::{
-    ClauseData, Expression, OmpArrayShapingSubscript, OmpDependence, OmpDistDataPolicy, OmpLocator,
-    OriginalSharing, ReductionModifier,
+    ClauseData, Expression, OmpArrayShapingSubscript, OmpDependence, OmpDistDataPolicyKind,
+    OmpLocator, OriginalSharing, ReductionModifier,
 };
 use roup::validation::{
     AccClauseSite, AccExpressionSite, IntegerEvaluation, OmpClauseSite, OmpExpressionSite,
@@ -303,9 +303,17 @@ fn fortran_dist_data_suffix_is_case_insensitive_and_typed() {
     c().parse("#pragma omp target update from(a DIST_DATA(DUPLICATE))")
         .expect_err("C keywords are case-sensitive");
 
-    for source in [
-        "!$omp target update from(a dist_data(duplicate))",
-        "!$OMP TARGET UPDATE FROM(a DIST_DATA(DUPLICATE))",
+    for (source, name) in [
+        ("!$omp target update from(a dist_data(duplicate))", "a"),
+        ("!$OMP TARGET UPDATE FROM(a DIST_DATA(DUPLICATE))", "a"),
+        (
+            "!$omp target update from(a(1:n, 2) dist_data(duplicate))",
+            "a(1:n, 2)",
+        ),
+        (
+            "!$omp target update from(t%a(2:) dist_data(duplicate))",
+            "t%a(2:)",
+        ),
     ] {
         let parsed = fortran()
             .parse(source)
@@ -315,9 +323,57 @@ fn fortran_dist_data_suffix_is_case_insensitive_and_typed() {
         };
         assert!(matches!(
             locators.as_slice(),
-            [OmpLocator::Distributed { base, policy }]
-                if base.to_string() == "a" && *policy == OmpDistDataPolicy::Duplicate
+            [OmpLocator::Distributed { base, policies }]
+                if base.to_string() == name
+                    && policies[0].kind == OmpDistDataPolicyKind::Duplicate
         ));
+    }
+}
+
+#[test]
+fn each_dimension_of_distributed_data_has_a_policy() {
+    let parsed = c()
+        .parse(
+            "#pragma omp target map(to: a[0:n][0:m][0:k] dist_data(block(n / 2), CYCLIC(3), duplicate), b)",
+        )
+        .expect("policies with sizes");
+    let ClauseData::Map { locators, .. } = parsed.directive().clauses()[0].payload() else {
+        panic!("expected a typed map clause");
+    };
+    let [
+        OmpLocator::Distributed { policies, .. },
+        OmpLocator::LValue(_),
+    ] = locators.as_slice()
+    else {
+        panic!("expected distributed data and a variable: {locators:?}");
+    };
+    let policies = policies
+        .iter()
+        .map(|policy| (policy.kind, policy.size.as_ref().map(ToString::to_string)))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        policies,
+        [
+            (OmpDistDataPolicyKind::Block, Some("n / 2".to_string())),
+            (OmpDistDataPolicyKind::Cyclic, Some("3".to_string())),
+            (OmpDistDataPolicyKind::Duplicate, None),
+        ]
+    );
+    assert_eq!(
+        locators[0].to_string(),
+        "a[0:n][0:m][0:k] dist_data(block(n / 2), cyclic(3), duplicate)"
+    );
+
+    for source in [
+        "#pragma omp target map(to: a dist_data())",
+        "#pragma omp target map(to: a dist_data(block()))",
+        "#pragma omp target map(to: a dist_data(cyclic(0)))",
+        "#pragma omp target map(to: a dist_data(duplicate(2)))",
+        "#pragma omp target map(to: a dist_data(Block))",
+        "#pragma omp target map(to: a + b dist_data(block))",
+        "#pragma omp target map(to: a dist_data(block) dist_data(block))",
+    ] {
+        assert!(c().parse(source).is_err(), "unexpectedly accepted {source}");
     }
 }
 

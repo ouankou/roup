@@ -2350,7 +2350,7 @@ fn require_potential_locator_fact(
     span: Span,
     facts: &impl SemanticFactProvider,
 ) -> Result<(), Diagnostic> {
-    if !matches!(locator, OmpLocator::PotentialLValue(_)) {
+    if !locator.is_potential() {
         return Ok(());
     }
     let locator_site = OmpLocatorSite::new(clause_site, locator_index);
@@ -3895,7 +3895,7 @@ fn require_openmp_clause_semantic_facts(
         | ClauseData::To { locators, .. }
         | ClauseData::From { locators, .. } => {
             for (index, locator) in locators.iter().enumerate() {
-                if !matches!(locator, OmpLocator::PotentialLValue(_)) {
+                if !locator.is_potential() {
                     continue;
                 }
                 let locator_site = OmpLocatorSite::new(clause_site, index);
