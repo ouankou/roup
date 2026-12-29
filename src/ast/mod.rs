@@ -2518,10 +2518,8 @@ fn acc_payload_has_required_contents(payload: &AccClausePayload) -> bool {
         AccClausePayload::Create(create) => !create.variables().is_empty(),
         AccClausePayload::Data(data) => !data.variables().is_empty(),
         AccClausePayload::Reduction(reduction) => !reduction.variables().is_empty(),
-        // Without an argument, `wait` waits for all queues.
-        AccClausePayload::Wait(wait) => {
-            !wait.queues().is_empty() || (wait.devnum().is_none() && !wait.has_queues_keyword())
-        }
+        // Without queues, `wait` waits for all of them.
+        AccClausePayload::Wait(wait) => !wait.queues().is_empty() || !wait.has_queues_keyword(),
         AccClausePayload::Bare { .. }
         | AccClausePayload::Expression { .. }
         | AccClausePayload::Bind(_)
@@ -3321,7 +3319,7 @@ mod tests {
         let devnum = Expression::parse("device", HostLanguage::C).unwrap();
         for wait in [
             AccWaitClause::new(None, Vec::new(), true),
-            AccWaitClause::new(Some(devnum), Vec::new(), false),
+            AccWaitClause::new(Some(devnum), Vec::new(), true),
         ] {
             let payload = AccClausePayload::Wait(wait);
             let span = Span::entire("wait");

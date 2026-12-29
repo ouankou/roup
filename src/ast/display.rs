@@ -1158,13 +1158,16 @@ fn write_wait(
     queues: &[Expression],
 ) -> fmt::Result {
     if let Some(devnum) = devnum {
-        out.value(format_args!("devnum: {devnum}: "))?;
-    }
-    if queues_keyword {
-        out.value("queues: ")?;
+        out.value(format_args!("devnum: {devnum}"))?;
     }
     if queues.is_empty() {
         return Ok(());
+    }
+    if devnum.is_some() {
+        out.value(": ")?;
+    }
+    if queues_keyword {
+        out.value("queues: ")?;
     }
     out.value(list(queues))
 }

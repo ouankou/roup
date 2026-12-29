@@ -219,7 +219,7 @@ fn openacc_directive_parameters_cannot_be_empty() {
         "#pragma acc cache()",
         "#pragma acc cache(readonly:)",
         "#pragma acc wait()",
-        "#pragma acc wait(devnum: 1)",
+        "#pragma acc wait(devnum: 1:)",
         "#pragma acc routine()",
         "#pragma acc end",
     ] {
@@ -228,6 +228,7 @@ fn openacc_directive_parameters_cannot_be_empty() {
 
     assert!(acc("#pragma acc cache(readonly: a[0])").is_ok());
     assert!(acc("#pragma acc wait(1)").is_ok());
+    assert!(acc("#pragma acc wait(devnum: 1)").is_ok());
     assert!(acc("#pragma acc routine(worker_fn)").is_ok());
     assert!(acc("#pragma acc end parallel").is_err());
 }
