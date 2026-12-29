@@ -659,6 +659,7 @@ impl OmpClause {
                 }
                 out.value(device_num)
             }
+            P::AllDevices => out.value("*"),
             P::DeviceType(kind) => out.value(kind),
             P::At(kind) => out.value(kind),
             P::Severity(kind) => out.value(kind),

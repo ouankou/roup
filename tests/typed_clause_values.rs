@@ -740,3 +740,33 @@ fn casts_to_references_are_lvalues() {
     c().parse("#pragma omp task depend(in: (T)a)")
         .expect_err("casts aren't lvalues in C");
 }
+
+#[test]
+fn a_star_means_all_devices() {
+    for (source, expected) in [
+        ("#pragma omp target device(*)", "target device(*)"),
+        (
+            "#pragma omp target device(target: *)",
+            "target device(target: *)",
+        ),
+    ] {
+        let parsed = c().parse(source).unwrap();
+        assert_eq!(
+            parsed.directive().clauses()[0].payload(),
+            &ClauseData::AllDevices
+        );
+        assert_eq!(parsed.directive().to_string(), expected);
+    }
+    let parsed = c().parse("#pragma omp target device(*p)").unwrap();
+    assert!(matches!(
+        parsed.directive().clauses()[0].payload(),
+        ClauseData::Device { .. }
+    ));
+    for source in [
+        "#pragma omp target device(ancestor: *)",
+        "#pragma omp target device(*, 1)",
+        "#pragma omp target device()",
+    ] {
+        assert!(c().parse(source).is_err(), "{source}");
+    }
+}

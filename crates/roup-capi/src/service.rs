@@ -3021,6 +3021,11 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 device_num,
             ));
         }
+        ClauseData::AllDevices => fields.push(ClauseField::u32(
+            crate::ROUP_FIELD_MODIFIER,
+            "modifier",
+            crate::ROUP_OMP_DEVICE_ALL,
+        )),
         ClauseData::DeviceType(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "kind",
