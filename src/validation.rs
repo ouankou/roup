@@ -16,8 +16,8 @@ use crate::ast::{
 };
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::ir::{
-    ClauseData, DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpCount, OmpLocator,
-    OmpParameterListItem, RequireModifier, ScheduleModifier,
+    DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpClausePayload, OmpCount,
+    OmpLocator, OmpParameterListItem, RequireModifier, ScheduleModifier,
 };
 use crate::openmp_rules::{
     ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
@@ -1115,7 +1115,10 @@ pub fn validate_openmp(
         validate_openmp_directive_specific_clause(directive, clause, _policy, span)?;
 
         if clause.kind() == OmpClauseKind::Destroy
-            && matches!(clause.payload(), ClauseData::Destroy { variable: None })
+            && matches!(
+                clause.payload(),
+                OmpClausePayload::Destroy { variable: None }
+            )
             && directive.kind() != OmpDirectiveKind::Depobj
         {
             return Err(Diagnostic::new(
@@ -1143,11 +1146,11 @@ pub fn validate_openmp(
             ));
         }
 
-        if matches!(clause.payload(), ClauseData::If { .. }) {
+        if matches!(clause.payload(), OmpClausePayload::If { .. }) {
             let modifier = clause.directive_name_modifier();
             let overlapping_modifier = directive.clauses()[..index]
                 .iter()
-                .filter(|previous| matches!(previous.payload(), ClauseData::If { .. }))
+                .filter(|previous| matches!(previous.payload(), OmpClausePayload::If { .. }))
                 .map(|previous| previous.directive_name_modifier())
                 .any(|previous| omp_if_targets_overlap(directive.kind(), previous, modifier));
             if overlapping_modifier {
@@ -1169,7 +1172,7 @@ pub fn validate_openmp(
             }
         }
 
-        if let ClauseData::MetadirectiveSelector { selector, .. } = clause.payload() {
+        if let OmpClausePayload::MetadirectiveSelector { selector, .. } = clause.payload() {
             if let Some(nested) = selector.nested_directive() {
                 validate_openmp(nested, _policy, nested.span())?;
             }
@@ -1201,7 +1204,7 @@ fn validate_openmp_directive_specific_clause(
 ) -> Result<(), Diagnostic> {
     if matches!(
         clause.payload(),
-        ClauseData::Default {
+        OmpClausePayload::Default {
             category: Some(_),
             ..
         }
@@ -1216,7 +1219,7 @@ fn validate_openmp_directive_specific_clause(
         ));
     }
     match clause.payload() {
-        ClauseData::Map {
+        OmpClausePayload::Map {
             map_type,
             map_type_spelling,
             modifiers,
@@ -1251,7 +1254,7 @@ fn validate_openmp_directive_specific_clause(
                 Ok(())
             }
         }
-        ClauseData::Apply {
+        OmpClausePayload::Apply {
             loop_modifier,
             applied_directives,
         } => validate_openmp_apply_clause(
@@ -1261,10 +1264,10 @@ fn validate_openmp_directive_specific_clause(
             policy,
             span,
         ),
-        ClauseData::AdjustArgs { parameters, .. } => {
+        OmpClausePayload::AdjustArgs { parameters, .. } => {
             validate_adjust_args_obvious_overlaps(parameters, span)
         }
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             modifier, items, ..
         } => {
             if matches!(
@@ -1290,7 +1293,7 @@ fn validate_openmp_directive_specific_clause(
             }
             Ok(())
         }
-        ClauseData::UsesAllocators { allocators } => {
+        OmpClausePayload::UsesAllocators { allocators } => {
             if allocators.iter().any(|allocator| {
                 matches!(
                     allocator.allocator(),
@@ -1319,7 +1322,7 @@ fn validate_openmp_directive_specific_clause(
                 Ok(())
             }
         }
-        ClauseData::Depend { dependence, .. } => {
+        OmpClausePayload::Depend { dependence, .. } => {
             if let crate::ir::OmpDependence::Locators { kind, locators } = dependence
                 && locators.contains(&OmpLocator::AllMemory)
                 && !matches!(
@@ -1335,7 +1338,7 @@ fn validate_openmp_directive_specific_clause(
             }
             Ok(())
         }
-        ClauseData::Doacross { kind, iteration } => {
+        OmpClausePayload::Doacross { kind, iteration } => {
             let valid = matches!(
                 (kind, iteration),
                 (
@@ -1614,7 +1617,7 @@ fn validate_nested_apply_is_transform_only(directive: &OmpDirective) -> Result<(
         return Ok(());
     }
     for clause in directive.clauses() {
-        let ClauseData::Apply {
+        let OmpClausePayload::Apply {
             applied_directives, ..
         } = clause.payload()
         else {
@@ -1644,7 +1647,7 @@ fn openmp_apply_generated_loop_count(directive: &OmpDirective) -> Option<usize> 
             .clauses()
             .iter()
             .find_map(|clause| match clause.payload() {
-                ClauseData::Permutation { positions } => Some(positions.len()),
+                OmpClausePayload::Permutation { positions } => Some(positions.len()),
                 _ => None,
             })
             .or(Some(2)),
@@ -1653,7 +1656,7 @@ fn openmp_apply_generated_loop_count(directive: &OmpDirective) -> Option<usize> 
                 .clauses()
                 .iter()
                 .find_map(|clause| match clause.payload() {
-                    ClauseData::Counts { counts } => Some(counts.len()),
+                    OmpClausePayload::Counts { counts } => Some(counts.len()),
                     _ => None,
                 })
         }
@@ -1662,7 +1665,7 @@ fn openmp_apply_generated_loop_count(directive: &OmpDirective) -> Option<usize> 
                 .clauses()
                 .iter()
                 .find_map(|clause| match clause.payload() {
-                    ClauseData::Sizes { sizes } => Some(sizes.len()),
+                    OmpClausePayload::Sizes { sizes } => Some(sizes.len()),
                     _ => None,
                 })
         }
@@ -1694,7 +1697,7 @@ fn validate_openmp_obvious_apply_index_sets(
     };
     let mut selected_by_kind: HashMap<OmpApplyLoopKind, HashSet<u128>> = HashMap::new();
     for clause in directive.clauses() {
-        let ClauseData::Apply { loop_modifier, .. } = clause.payload() else {
+        let OmpClausePayload::Apply { loop_modifier, .. } = clause.payload() else {
             continue;
         };
         let Some(kind) = effective_apply_loop_kind(directive.kind(), loop_modifier.as_ref()) else {
@@ -1924,11 +1927,11 @@ fn validate_interop_depend_semantic_context(
         let site = OmpClauseSite::at(path, clause.kind(), *occurrence);
         *occurrence += 1;
         match clause.payload() {
-            ClauseData::InitInterop { interop_types, .. } => {
+            OmpClausePayload::InitInterop { interop_types, .. } => {
                 includes_targetsync |=
                     interop_types.contains(&crate::ir::OmpInteropType::Targetsync);
             }
-            ClauseData::Use { .. } | ClauseData::Destroy { .. } => {
+            OmpClausePayload::Use { .. } | OmpClausePayload::Destroy { .. } => {
                 includes_targetsync |= facts.interop_targetsync(site).ok_or_else(|| {
                     Diagnostic::new(
                         DiagnosticCode::MissingSemanticFact,
@@ -1968,7 +1971,7 @@ fn require_nested_openmp_semantic_facts(
             )
         })?;
         match clause.payload() {
-            ClauseData::MetadirectiveSelector { selector, .. } => {
+            OmpClausePayload::MetadirectiveSelector { selector, .. } => {
                 if let Some(nested) = selector.nested_directive() {
                     let child = path
                         .child(OmpNestedDirectiveRole::MetadirectiveVariant, index)
@@ -2018,7 +2021,7 @@ fn require_nested_openmp_semantic_facts(
                     }
                 }
             }
-            ClauseData::Apply {
+            OmpClausePayload::Apply {
                 applied_directives, ..
             } => {
                 for (applied_index, nested) in applied_directives.iter().enumerate() {
@@ -2065,7 +2068,7 @@ fn validate_allocate_semantic_context(
     let has_unqualified_allocate = directive.clauses().iter().any(|clause| {
         matches!(
             clause.payload(),
-            ClauseData::Allocate {
+            OmpClausePayload::Allocate {
                 allocator: None,
                 ..
             }
@@ -2111,7 +2114,7 @@ fn validate_adjust_args_semantic_overlaps(
 ) -> Result<(), Diagnostic> {
     let mut occurrence = 0usize;
     for clause in directive.clauses() {
-        let ClauseData::AdjustArgs { parameters, .. } = clause.payload() else {
+        let OmpClausePayload::AdjustArgs { parameters, .. } = clause.payload() else {
             continue;
         };
         let clause_site = OmpClauseSite::at(path, OmpClauseKind::AdjustArgs, occurrence);
@@ -2374,7 +2377,7 @@ fn validate_openmp_apply_semantic_facts(
     let mut occurrences = 0usize;
     let mut selected_by_kind: HashMap<OmpApplyLoopKind, HashSet<u128>> = HashMap::new();
     for clause in directive.clauses() {
-        let ClauseData::Apply { loop_modifier, .. } = clause.payload() else {
+        let OmpClausePayload::Apply { loop_modifier, .. } = clause.payload() else {
             continue;
         };
         let kind = effective_apply_loop_kind(directive.kind(), loop_modifier.as_ref()).ok_or_else(
@@ -2468,7 +2471,7 @@ fn validate_openmp_atomic_semantic_facts(
         else {
             return Ok(None);
         };
-        let ClauseData::ExtendedAtomic {
+        let OmpClausePayload::ExtendedAtomic {
             kind: actual_kind,
             use_semantics,
         } = clause.payload()
@@ -2594,8 +2597,8 @@ fn validate_openmp_integer_relations(
     };
 
     if let (
-        Some(ClauseData::Safelen { length: safe }),
-        Some(ClauseData::Simdlen { length: simd }),
+        Some(OmpClausePayload::Safelen { length: safe }),
+        Some(OmpClausePayload::Simdlen { length: simd }),
     ) = (
         payload(OmpClauseKind::Safelen),
         payload(OmpClauseKind::Simdlen),
@@ -2622,8 +2625,8 @@ fn validate_openmp_integer_relations(
     }
 
     if let (
-        Some(ClauseData::Collapse { n: collapsed }),
-        Some(ClauseData::Ordered { n: Some(ordered) }),
+        Some(OmpClausePayload::Collapse { n: collapsed }),
+        Some(OmpClausePayload::Ordered { n: Some(ordered) }),
     ) = (
         payload(OmpClauseKind::Collapse),
         payload(OmpClauseKind::Ordered),
@@ -2694,47 +2697,47 @@ fn validate_openmp_obvious_scalar_constraints(
     span: Span,
 ) -> Result<(), Diagnostic> {
     match clause.payload() {
-        ClauseData::Collapse { n } => {
+        OmpClausePayload::Collapse { n } => {
             reject_obvious_nonpositive(n, span, "collapse")?;
         }
-        ClauseData::Ordered { n: Some(n) } => {
+        OmpClausePayload::Ordered { n: Some(n) } => {
             reject_obvious_nonpositive(n, span, "ordered")?;
         }
-        ClauseData::Safelen { length } => {
+        OmpClausePayload::Safelen { length } => {
             reject_obvious_nonpositive(length, span, "safelen")?;
         }
-        ClauseData::Simdlen { length } => {
+        OmpClausePayload::Simdlen { length } => {
             reject_obvious_nonpositive(length, span, "simdlen")?;
         }
-        ClauseData::Aligned {
+        OmpClausePayload::Aligned {
             alignment: Some(alignment),
             ..
         } => {
             reject_obvious_nonpositive(alignment, span, "aligned")?;
         }
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             step: Some(step), ..
         } => {
             reject_obvious_noninteger(step, span, "linear step")?;
         }
-        ClauseData::Sizes { sizes } => {
+        OmpClausePayload::Sizes { sizes } => {
             for size in sizes {
                 reject_obvious_nonpositive(size, span, "sizes")?;
             }
         }
-        ClauseData::Permutation { positions } => {
+        OmpClausePayload::Permutation { positions } => {
             for position in positions {
                 reject_obvious_nonpositive(position, span, "permutation")?;
             }
         }
-        ClauseData::Counts { counts } => {
+        OmpClausePayload::Counts { counts } => {
             for count in counts {
                 if let OmpCount::Expression(expression) = count {
                     reject_obvious_negative(expression, span, "counts")?;
                 }
             }
         }
-        ClauseData::Align { alignment } => {
+        OmpClausePayload::Align { alignment } => {
             if let Some(value) = reject_obvious_nonpositive(alignment, span, "align")?
                 && !value.is_power_of_two()
             {
@@ -2745,7 +2748,7 @@ fn validate_openmp_obvious_scalar_constraints(
                 ));
             }
         }
-        ClauseData::Allocate {
+        OmpClausePayload::Allocate {
             alignment: Some(alignment),
             ..
         } => {
@@ -2759,103 +2762,103 @@ fn validate_openmp_obvious_scalar_constraints(
                 ));
             }
         }
-        ClauseData::Looprange { first, count } => {
+        OmpClausePayload::Looprange { first, count } => {
             reject_obvious_nonpositive(first, span, "looprange first")?;
             reject_obvious_nonpositive(count, span, "looprange count")?;
         }
-        ClauseData::Partial {
+        OmpClausePayload::Partial {
             unroll_factor: Some(factor),
         } => {
             reject_obvious_nonpositive(factor, span, "partial")?;
         }
-        ClauseData::Nowait {
+        OmpClausePayload::Nowait {
             do_not_synchronize: Some(condition),
         }
-        | ClauseData::Nogroup {
+        | OmpClausePayload::Nogroup {
             do_not_synchronize: Some(condition),
         }
-        | ClauseData::If { condition }
-        | ClauseData::Final { condition }
-        | ClauseData::Holds { condition }
-        | ClauseData::Nocontext { condition }
-        | ClauseData::Novariants { condition }
-        | ClauseData::GraphReset {
+        | OmpClausePayload::If { condition }
+        | OmpClausePayload::Final { condition }
+        | OmpClausePayload::Holds { condition }
+        | OmpClausePayload::Nocontext { condition }
+        | OmpClausePayload::Novariants { condition }
+        | OmpClausePayload::GraphReset {
             condition: Some(condition),
         }
-        | ClauseData::InitComplete {
+        | OmpClausePayload::InitComplete {
             create_init_phase: Some(condition),
         }
-        | ClauseData::Branch {
+        | OmpClausePayload::Branch {
             condition: Some(condition),
             ..
         }
-        | ClauseData::Full {
+        | OmpClausePayload::Full {
             fully_unroll: Some(condition),
         }
-        | ClauseData::Mergeable {
+        | OmpClausePayload::Mergeable {
             can_merge: Some(condition),
         }
-        | ClauseData::Untied {
+        | OmpClausePayload::Untied {
             can_change_threads: Some(condition),
         }
-        | ClauseData::Simd {
+        | OmpClausePayload::Simd {
             apply_to_simd: Some(condition),
         }
-        | ClauseData::Threads {
+        | OmpClausePayload::Threads {
             apply_to_threads: Some(condition),
         }
-        | ClauseData::Assumption {
+        | OmpClausePayload::Assumption {
             can_assume: Some(condition),
             ..
         }
-        | ClauseData::Indirect {
+        | OmpClausePayload::Indirect {
             invoked_by_fptr: Some(condition),
         }
-        | ClauseData::Replayable {
+        | OmpClausePayload::Replayable {
             replayable_expression: Some(condition),
         }
-        | ClauseData::Requirement {
+        | OmpClausePayload::Requirement {
             required: Some(condition),
             ..
         }
-        | ClauseData::MemoryOrder {
+        | OmpClausePayload::MemoryOrder {
             use_semantics: Some(condition),
             ..
         }
-        | ClauseData::AtomicOperation {
+        | OmpClausePayload::AtomicOperation {
             use_semantics: Some(condition),
             ..
         }
-        | ClauseData::ExtendedAtomic {
+        | OmpClausePayload::ExtendedAtomic {
             use_semantics: Some(condition),
             ..
         } => {
             reject_obvious_nonlogical(condition, span, "OpenMP condition")?;
         }
-        ClauseData::Schedule {
+        OmpClausePayload::Schedule {
             chunk_size: Some(chunk),
             ..
         } => {
             reject_obvious_nonpositive(chunk, span, "schedule chunk size")?;
         }
-        ClauseData::DistSchedule {
+        OmpClausePayload::DistSchedule {
             chunk_size: Some(chunk),
             ..
         } => {
             reject_obvious_nonpositive(chunk, span, "dist_schedule chunk size")?;
         }
-        ClauseData::Grainsize { grain, .. } => {
+        OmpClausePayload::Grainsize { grain, .. } => {
             reject_obvious_nonpositive(grain, span, "grainsize")?;
         }
-        ClauseData::NumTasks { num, .. } => {
+        OmpClausePayload::NumTasks { num, .. } => {
             reject_obvious_nonpositive(num, span, "num_tasks")?;
         }
-        ClauseData::NumThreads { nthreads, .. } => {
+        OmpClausePayload::NumThreads { nthreads, .. } => {
             for nthreads in nthreads {
                 reject_obvious_nonpositive(nthreads, span, "num_threads")?;
             }
         }
-        ClauseData::NumTeams {
+        OmpClausePayload::NumTeams {
             lower_bound,
             upper_bound,
         } => {
@@ -2875,25 +2878,25 @@ fn validate_openmp_obvious_scalar_constraints(
                 ));
             }
         }
-        ClauseData::ThreadLimit { limit } => {
+        OmpClausePayload::ThreadLimit { limit } => {
             reject_obvious_nonpositive(limit, span, "thread_limit")?;
         }
-        ClauseData::Priority { priority } => {
+        OmpClausePayload::Priority { priority } => {
             reject_obvious_negative(priority, span, "priority")?;
         }
-        ClauseData::Safesync { width: Some(width) } => {
+        OmpClausePayload::Safesync { width: Some(width) } => {
             reject_obvious_nonpositive(width, span, "safesync")?;
         }
-        ClauseData::Filter { thread_num } => {
+        OmpClausePayload::Filter { thread_num } => {
             reject_obvious_noninteger(thread_num, span, "filter")?;
         }
-        ClauseData::GraphId { value } => {
+        OmpClausePayload::GraphId { value } => {
             reject_obvious_noninteger(value, span, "graph_id")?;
         }
-        ClauseData::Hint { value } => {
+        OmpClausePayload::Hint { value } => {
             reject_obvious_noninteger(value, span, "hint")?;
         }
-        ClauseData::Device {
+        OmpClausePayload::Device {
             modifier: Some(crate::ir::DeviceModifier::Ancestor),
             device_num,
         } => {
@@ -2914,10 +2917,10 @@ fn validate_openmp_obvious_scalar_constraints(
                 }
             }
         }
-        ClauseData::Device { device_num, .. } => {
+        OmpClausePayload::Device { device_num, .. } => {
             reject_obvious_noninteger(device_num, span, "device")?;
         }
-        ClauseData::Doacross {
+        OmpClausePayload::Doacross {
             iteration: crate::ir::OmpDoacrossIteration::Vector(vector),
             ..
         } => {
@@ -2931,7 +2934,7 @@ fn validate_openmp_obvious_scalar_constraints(
                 }
             }
         }
-        ClauseData::MetadirectiveSelector { selector, .. } => {
+        OmpClausePayload::MetadirectiveSelector { selector, .. } => {
             validate_selector_obvious_constraints(selector, span)?;
         }
         _ => {}
@@ -3126,7 +3129,10 @@ fn validate_openmp_obvious_relations(
             .find(|clause| clause.kind() == kind)
             .map(crate::ast::OmpClause::payload)
     };
-    if let (Some(ClauseData::Safelen { length: safe }), Some(ClauseData::Simdlen { length: simd })) = (
+    if let (
+        Some(OmpClausePayload::Safelen { length: safe }),
+        Some(OmpClausePayload::Simdlen { length: simd }),
+    ) = (
         payload(OmpClauseKind::Safelen),
         payload(OmpClauseKind::Simdlen),
     ) && let (
@@ -3144,8 +3150,8 @@ fn validate_openmp_obvious_relations(
         ));
     }
     if let (
-        Some(ClauseData::Collapse { n: collapsed }),
-        Some(ClauseData::Ordered { n: Some(ordered) }),
+        Some(OmpClausePayload::Collapse { n: collapsed }),
+        Some(OmpClausePayload::Ordered { n: Some(ordered) }),
     ) = (
         payload(OmpClauseKind::Collapse),
         payload(OmpClauseKind::Ordered),
@@ -3177,16 +3183,16 @@ fn require_openmp_clause_semantic_facts(
     let directive_kind = directive.kind();
     let expression_site = |index| OmpExpressionSite::new(clause_site, index);
     match clause.payload() {
-        ClauseData::Collapse { n } => {
+        OmpClausePayload::Collapse { n } => {
             require_positive_constant_integer(n, expression_site(0), span, facts)?;
         }
-        ClauseData::Ordered { n: Some(n) } => {
+        OmpClausePayload::Ordered { n: Some(n) } => {
             require_positive_constant_integer(n, expression_site(0), span, facts)?;
         }
-        ClauseData::Safelen { length } | ClauseData::Simdlen { length } => {
+        OmpClausePayload::Safelen { length } | OmpClausePayload::Simdlen { length } => {
             require_positive_constant_integer(length, expression_site(0), span, facts)?;
         }
-        ClauseData::Aligned { items, alignment } => {
+        OmpClausePayload::Aligned { items, alignment } => {
             if let Some(alignment) = alignment {
                 let site = expression_site(0);
                 if matches!(policy, VersionPolicy::Exact(version) if version <= OpenMpVersion::V5_1)
@@ -3216,7 +3222,7 @@ fn require_openmp_clause_semantic_facts(
                 require_procedure_parameter_items(clause_site, items.len(), span, facts)?;
             }
         }
-        ClauseData::Linear { items, step, .. } => {
+        OmpClausePayload::Linear { items, step, .. } => {
             for index in 0..items.len() {
                 let item_site = OmpClauseItemSite::new(clause_site, index);
                 require_item_fact(
@@ -3242,7 +3248,7 @@ fn require_openmp_clause_semantic_facts(
                 )?;
             }
         }
-        ClauseData::Induction { items, .. } => {
+        OmpClausePayload::Induction { items, .. } => {
             let step_site = expression_site(0);
             require_expression_fact(
                 facts.induction_step(step_site),
@@ -3260,7 +3266,7 @@ fn require_openmp_clause_semantic_facts(
                 )?;
             }
         }
-        ClauseData::Collector { .. } => {
+        OmpClausePayload::Collector { .. } => {
             let site = expression_site(0);
             require_expression_type_fact(
                 facts.collector_expression(site),
@@ -3269,7 +3275,7 @@ fn require_openmp_clause_semantic_facts(
                 "OpenMP collector expression",
             )?;
         }
-        ClauseData::Inductor { .. } => {
+        OmpClausePayload::Inductor { .. } => {
             let site = expression_site(0);
             require_expression_type_fact(
                 facts.inductor_expression(site),
@@ -3278,7 +3284,7 @@ fn require_openmp_clause_semantic_facts(
                 "OpenMP inductor expression",
             )?;
         }
-        ClauseData::UsesAllocators { allocators } => {
+        OmpClausePayload::UsesAllocators { allocators } => {
             for (index, allocator) in allocators.iter().enumerate() {
                 if allocator.traits().is_none() {
                     continue;
@@ -3292,10 +3298,10 @@ fn require_openmp_clause_semantic_facts(
                 )?;
             }
         }
-        ClauseData::Uniform { parameters } => {
+        OmpClausePayload::Uniform { parameters } => {
             require_procedure_parameter_items(clause_site, parameters.len(), span, facts)?;
         }
-        ClauseData::AdjustArgs { parameters, .. } => {
+        OmpClausePayload::AdjustArgs { parameters, .. } => {
             let mut expression_index = 0usize;
             for (item_index, parameter) in parameters.iter().enumerate() {
                 match parameter {
@@ -3337,13 +3343,13 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         }
-        ClauseData::InitInterop { preferences, .. } => {
+        OmpClausePayload::InitInterop { preferences, .. } => {
             require_foreign_runtime_preference_facts(preferences, clause_site, span, facts)?;
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_interop_object(item_site, false, span, facts)?;
             require_modifiable_item(item_site, span, facts, "interop init variable")?;
         }
-        ClauseData::AppendArgs { operations } => {
+        OmpClausePayload::AppendArgs { operations } => {
             let mut expression_index = 0usize;
             for operation in operations {
                 let crate::ir::OmpAppendOperation::Interop(modifiers) = operation;
@@ -3356,16 +3362,16 @@ fn require_openmp_clause_semantic_facts(
                 )?;
             }
         }
-        ClauseData::MetadirectiveSelector { selector, .. } => {
+        OmpClausePayload::MetadirectiveSelector { selector, .. } => {
             require_selector_semantic_facts(selector, clause_site, policy, span, facts)?;
         }
-        ClauseData::InitDepobj { locator, .. } => {
+        OmpClausePayload::InitDepobj { locator, .. } => {
             require_potential_locator_fact(locator, clause_site, 0, span, facts)?;
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_depend_object(item_site, DependObjectState::Uninitialized, span, facts)?;
             require_modifiable_item(item_site, span, facts, "depobj init variable")?;
         }
-        ClauseData::Depend { dependence, .. } => match dependence {
+        OmpClausePayload::Depend { dependence, .. } => match dependence {
             crate::ir::OmpDependence::Locators { locators, .. } => {
                 for (index, locator) in locators.iter().enumerate() {
                     require_potential_locator_fact(locator, clause_site, index, span, facts)?;
@@ -3388,25 +3394,25 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         },
-        ClauseData::DepobjUpdate { .. } if directive_kind == OmpDirectiveKind::Depobj => {
+        OmpClausePayload::DepobjUpdate { .. } if directive_kind == OmpDirectiveKind::Depobj => {
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_depend_object(item_site, DependObjectState::Initialized, span, facts)?;
         }
-        ClauseData::Destroy { .. } if directive_kind == OmpDirectiveKind::Depobj => {
+        OmpClausePayload::Destroy { .. } if directive_kind == OmpDirectiveKind::Depobj => {
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_depend_object(item_site, DependObjectState::Initialized, span, facts)?;
             require_modifiable_item(item_site, span, facts, "depobj destroy variable")?;
         }
-        ClauseData::Use { .. } if directive_kind == OmpDirectiveKind::Interop => {
+        OmpClausePayload::Use { .. } if directive_kind == OmpDirectiveKind::Interop => {
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_interop_object(item_site, true, span, facts)?;
         }
-        ClauseData::Destroy { .. } if directive_kind == OmpDirectiveKind::Interop => {
+        OmpClausePayload::Destroy { .. } if directive_kind == OmpDirectiveKind::Interop => {
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_interop_object(item_site, true, span, facts)?;
             require_modifiable_item(item_site, span, facts, "interop destroy variable")?;
         }
-        ClauseData::Detach { .. } => {
+        OmpClausePayload::Detach { .. } => {
             let item_site = OmpClauseItemSite::new(clause_site, 0);
             require_detach_event(item_site, span, facts)?;
             match facts.encountering_final_task() {
@@ -3427,12 +3433,12 @@ fn require_openmp_clause_semantic_facts(
                 Some(false) => {}
             }
         }
-        ClauseData::Affinity { locators, .. } => {
+        OmpClausePayload::Affinity { locators, .. } => {
             for (index, locator) in locators.iter().enumerate() {
                 require_potential_locator_fact(locator, clause_site, index, span, facts)?;
             }
         }
-        ClauseData::Doacross {
+        OmpClausePayload::Doacross {
             iteration: crate::ir::OmpDoacrossIteration::Vector(vector),
             ..
         } => {
@@ -3474,7 +3480,7 @@ fn require_openmp_clause_semantic_facts(
                 expression_index += 1;
             }
         }
-        ClauseData::Sizes { sizes } => {
+        OmpClausePayload::Sizes { sizes } => {
             for (index, size) in sizes.iter().enumerate() {
                 if matches!(policy, VersionPolicy::Exact(version) if version < OpenMpVersion::V6_0)
                 {
@@ -3484,7 +3490,7 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         }
-        ClauseData::Permutation { positions } => {
+        OmpClausePayload::Permutation { positions } => {
             let mut seen = HashSet::new();
             for (index, position) in positions.iter().enumerate() {
                 let value = require_positive_constant_integer(
@@ -3509,7 +3515,7 @@ fn require_openmp_clause_semantic_facts(
                 ));
             }
         }
-        ClauseData::Counts { counts } => {
+        OmpClausePayload::Counts { counts } => {
             for (index, count) in counts.iter().enumerate() {
                 if let OmpCount::Expression(expression) = count {
                     require_nonnegative_constant_integer(
@@ -3521,7 +3527,7 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         }
-        ClauseData::Align { alignment } => {
+        OmpClausePayload::Align { alignment } => {
             let value =
                 require_positive_constant_integer(alignment, expression_site(0), span, facts)?;
             if !value.is_power_of_two() {
@@ -3532,7 +3538,7 @@ fn require_openmp_clause_semantic_facts(
                 ));
             }
         }
-        ClauseData::Allocate {
+        OmpClausePayload::Allocate {
             allocator,
             alignment,
             ..
@@ -3560,7 +3566,7 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         }
-        ClauseData::Allocator { .. } => {
+        OmpClausePayload::Allocator { .. } => {
             let site = expression_site(0);
             require_expression_type_fact(
                 facts.allocator_handle_expression(site),
@@ -3569,16 +3575,16 @@ fn require_openmp_clause_semantic_facts(
                 "OpenMP allocator-handle expression",
             )?;
         }
-        ClauseData::Looprange { first, count } => {
+        OmpClausePayload::Looprange { first, count } => {
             require_positive_constant_integer(first, expression_site(0), span, facts)?;
             require_positive_constant_integer(count, expression_site(1), span, facts)?;
         }
-        ClauseData::Partial {
+        OmpClausePayload::Partial {
             unroll_factor: Some(factor),
         } => {
             require_positive_constant_integer(factor, expression_site(0), span, facts)?;
         }
-        ClauseData::Nowait {
+        OmpClausePayload::Nowait {
             do_not_synchronize: Some(condition),
         } => {
             let site = expression_site(0);
@@ -3592,67 +3598,67 @@ fn require_openmp_clause_semantic_facts(
                 "nowait argument must be invariant across its binding thread/task set",
             )?;
         }
-        ClauseData::Nogroup {
+        OmpClausePayload::Nogroup {
             do_not_synchronize: Some(condition),
         }
-        | ClauseData::If { condition }
-        | ClauseData::Final { condition }
-        | ClauseData::Holds { condition }
-        | ClauseData::Nocontext { condition }
-        | ClauseData::Novariants { condition }
-        | ClauseData::GraphReset {
+        | OmpClausePayload::If { condition }
+        | OmpClausePayload::Final { condition }
+        | OmpClausePayload::Holds { condition }
+        | OmpClausePayload::Nocontext { condition }
+        | OmpClausePayload::Novariants { condition }
+        | OmpClausePayload::GraphReset {
             condition: Some(condition),
         } => {
             require_logical_expression(condition, expression_site(0), span, facts)?;
         }
-        ClauseData::InitComplete {
+        OmpClausePayload::InitComplete {
             create_init_phase: Some(condition),
         }
-        | ClauseData::Branch {
+        | OmpClausePayload::Branch {
             condition: Some(condition),
             ..
         }
-        | ClauseData::Full {
+        | OmpClausePayload::Full {
             fully_unroll: Some(condition),
         }
-        | ClauseData::Mergeable {
+        | OmpClausePayload::Mergeable {
             can_merge: Some(condition),
         }
-        | ClauseData::Untied {
+        | OmpClausePayload::Untied {
             can_change_threads: Some(condition),
         }
-        | ClauseData::Simd {
+        | OmpClausePayload::Simd {
             apply_to_simd: Some(condition),
         }
-        | ClauseData::Threads {
+        | OmpClausePayload::Threads {
             apply_to_threads: Some(condition),
         }
-        | ClauseData::Assumption {
+        | OmpClausePayload::Assumption {
             can_assume: Some(condition),
             ..
         }
-        | ClauseData::Replayable {
+        | OmpClausePayload::Replayable {
             replayable_expression: Some(condition),
         }
-        | ClauseData::Requirement {
+        | OmpClausePayload::Requirement {
             required: Some(condition),
             ..
         }
-        | ClauseData::MemoryOrder {
+        | OmpClausePayload::MemoryOrder {
             use_semantics: Some(condition),
             ..
         }
-        | ClauseData::AtomicOperation {
+        | OmpClausePayload::AtomicOperation {
             use_semantics: Some(condition),
             ..
         }
-        | ClauseData::ExtendedAtomic {
+        | OmpClausePayload::ExtendedAtomic {
             use_semantics: Some(condition),
             ..
         } => {
             require_constant_logical(condition, expression_site(0), span, facts)?;
         }
-        ClauseData::Indirect {
+        OmpClausePayload::Indirect {
             invoked_by_fptr: Some(condition),
         } => {
             let enabled = require_constant_logical(condition, expression_site(0), span, facts)?;
@@ -3660,7 +3666,7 @@ fn require_openmp_clause_semantic_facts(
                 && directive.clauses().iter().any(|clause| {
                     matches!(
                         clause.payload(),
-                        ClauseData::DeviceType(device_type)
+                        OmpClausePayload::DeviceType(device_type)
                             if *device_type != crate::ir::DeviceType::Any
                     )
                 })
@@ -3672,28 +3678,28 @@ fn require_openmp_clause_semantic_facts(
                 ));
             }
         }
-        ClauseData::Schedule {
+        OmpClausePayload::Schedule {
             chunk_size: Some(chunk),
             ..
         }
-        | ClauseData::DistSchedule {
+        | OmpClausePayload::DistSchedule {
             chunk_size: Some(chunk),
             ..
         } => {
             require_positive_integer_expression(chunk, expression_site(0), span, facts)?;
         }
-        ClauseData::Grainsize { grain, .. } => {
+        OmpClausePayload::Grainsize { grain, .. } => {
             require_positive_integer_expression(grain, expression_site(0), span, facts)?;
         }
-        ClauseData::NumTasks { num, .. } | ClauseData::ThreadLimit { limit: num } => {
+        OmpClausePayload::NumTasks { num, .. } | OmpClausePayload::ThreadLimit { limit: num } => {
             require_positive_integer_expression(num, expression_site(0), span, facts)?;
         }
-        ClauseData::NumThreads { nthreads, .. } => {
+        OmpClausePayload::NumThreads { nthreads, .. } => {
             for (index, nthreads) in nthreads.iter().enumerate() {
                 require_positive_integer_expression(nthreads, expression_site(index), span, facts)?;
             }
         }
-        ClauseData::NumTeams {
+        OmpClausePayload::NumTeams {
             lower_bound,
             upper_bound,
         } => {
@@ -3762,13 +3768,14 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         }
-        ClauseData::Priority { priority } => {
+        OmpClausePayload::Priority { priority } => {
             require_nonnegative_constant_integer(priority, expression_site(0), span, facts)?;
         }
-        ClauseData::Filter { thread_num } | ClauseData::GraphId { value: thread_num } => {
+        OmpClausePayload::Filter { thread_num }
+        | OmpClausePayload::GraphId { value: thread_num } => {
             require_integer_expression(thread_num, expression_site(0), span, facts)?;
         }
-        ClauseData::Device {
+        OmpClausePayload::Device {
             modifier: Some(crate::ir::DeviceModifier::Ancestor),
             device_num,
         } => {
@@ -3781,10 +3788,10 @@ fn require_openmp_clause_semantic_facts(
                 ));
             }
         }
-        ClauseData::Device { device_num, .. } => {
+        OmpClausePayload::Device { device_num, .. } => {
             require_integer_expression(device_num, expression_site(0), span, facts)?;
         }
-        ClauseData::Safesync { width: Some(width) } => {
+        OmpClausePayload::Safesync { width: Some(width) } => {
             let site = expression_site(0);
             require_positive_integer_expression(width, site, span, facts)?;
             require_expression_fact(
@@ -3794,7 +3801,7 @@ fn require_openmp_clause_semantic_facts(
                 "safesync-compatible expression",
             )?;
         }
-        ClauseData::Hint { .. } => {
+        OmpClausePayload::Hint { .. } => {
             let site = expression_site(0);
             require_expression_fact(
                 facts.synchronization_hint(site),
@@ -3803,7 +3810,7 @@ fn require_openmp_clause_semantic_facts(
                 "valid synchronization-hint expression",
             )?;
         }
-        ClauseData::Transparent {
+        OmpClausePayload::Transparent {
             impex_type: Some(_),
         } => {
             let site = expression_site(0);
@@ -3814,7 +3821,7 @@ fn require_openmp_clause_semantic_facts(
                 "OpenMP impex-type expression",
             )?;
         }
-        ClauseData::Apply {
+        OmpClausePayload::Apply {
             loop_modifier: Some(modifier),
             ..
         } => {
@@ -3822,7 +3829,7 @@ fn require_openmp_clause_semantic_facts(
                 require_positive_constant_integer(expression, expression_site(index), span, facts)?;
             }
         }
-        ClauseData::Message { value } => {
+        OmpClausePayload::Message { value } => {
             let site = expression_site(0);
             if !expression_is_string_literal(value) {
                 match facts.string_expression(site) {
@@ -3847,14 +3854,14 @@ fn require_openmp_clause_semantic_facts(
                 && !directive.clauses().iter().any(|clause| {
                     matches!(
                         clause.payload(),
-                        ClauseData::At(crate::ir::AtKind::Execution)
+                        OmpClausePayload::At(crate::ir::AtKind::Execution)
                     )
                 });
             if compilation_time {
                 require_constant_expression(value, site, span, facts)?;
             }
         }
-        ClauseData::Enter {
+        OmpClausePayload::Enter {
             automap: true,
             items,
         } => {
@@ -3883,9 +3890,9 @@ fn require_openmp_clause_semantic_facts(
                 }
             }
         }
-        ClauseData::Map { locators, .. }
-        | ClauseData::To { locators, .. }
-        | ClauseData::From { locators, .. } => {
+        OmpClausePayload::Map { locators, .. }
+        | OmpClausePayload::To { locators, .. }
+        | OmpClausePayload::From { locators, .. } => {
             for (index, locator) in locators.iter().enumerate() {
                 if !locator.is_potential() {
                     continue;
@@ -4530,7 +4537,7 @@ fn is_same_unique_clause(first: &OmpClause, second: &OmpClause) -> bool {
 
 fn implementation_defined_requirement(clause: &OmpClause) -> Option<&Identifier> {
     match clause.payload() {
-        ClauseData::Requirement {
+        OmpClausePayload::Requirement {
             requirement: RequireModifier::ImplementationDefined(name),
             ..
         } => Some(name),
@@ -4801,7 +4808,7 @@ fn validate_openmp_conflicts(directive: &OmpDirective, span: Span) -> Result<(),
     let nonmonotonic = directive.clauses().iter().any(|clause| {
         matches!(
             clause.payload(),
-            ClauseData::Schedule { modifiers, .. }
+            OmpClausePayload::Schedule { modifiers, .. }
                 if modifiers.contains(&ScheduleModifier::Nonmonotonic)
         )
     });
@@ -4820,7 +4827,7 @@ fn validate_detach_item_relationships(
     span: Span,
 ) -> Result<(), Diagnostic> {
     let Some(event) = directive.clauses().iter().find_map(|clause| {
-        let ClauseData::Detach { event } = clause.payload() else {
+        let OmpClausePayload::Detach { event } = clause.payload() else {
             return None;
         };
         Some(event)
@@ -4829,13 +4836,13 @@ fn validate_detach_item_relationships(
     };
     let conflicts = directive.clauses().iter().any(|clause| {
         let items = match clause.payload() {
-            ClauseData::Private { items }
-            | ClauseData::Firstprivate { items, .. }
-            | ClauseData::Lastprivate { items, .. }
-            | ClauseData::Shared { items }
-            | ClauseData::Linear { items, .. }
-            | ClauseData::Induction { items, .. }
-            | ClauseData::Reduction { items, .. } => items.as_slice(),
+            OmpClausePayload::Private { items }
+            | OmpClausePayload::Firstprivate { items, .. }
+            | OmpClausePayload::Lastprivate { items, .. }
+            | OmpClausePayload::Shared { items }
+            | OmpClausePayload::Linear { items, .. }
+            | OmpClausePayload::Induction { items, .. }
+            | OmpClausePayload::Reduction { items, .. } => items.as_slice(),
             _ => &[],
         };
         items
@@ -4877,9 +4884,9 @@ fn validate_interop_action_variables(
     let mut variables = Vec::new();
     for clause in directive.clauses() {
         let variable = match clause.payload() {
-            ClauseData::InitInterop { variable, .. } => Some(variable),
-            ClauseData::Use { interop_var } => Some(interop_var),
-            ClauseData::Destroy {
+            OmpClausePayload::InitInterop { variable, .. } => Some(variable),
+            OmpClausePayload::Use { interop_var } => Some(interop_var),
+            OmpClausePayload::Destroy {
                 variable: Some(variable),
             } => Some(variable),
             _ => None,
@@ -4931,16 +4938,16 @@ fn validate_allocate_item_relationships(
         .clauses()
         .iter()
         .flat_map(|clause| match clause.payload() {
-            ClauseData::Private { items }
-            | ClauseData::Firstprivate { items, .. }
-            | ClauseData::Lastprivate { items, .. }
-            | ClauseData::Linear { items, .. }
-            | ClauseData::Reduction { items, .. } => items.as_slice(),
+            OmpClausePayload::Private { items }
+            | OmpClausePayload::Firstprivate { items, .. }
+            | OmpClausePayload::Lastprivate { items, .. }
+            | OmpClausePayload::Linear { items, .. }
+            | OmpClausePayload::Reduction { items, .. } => items.as_slice(),
             _ => &[],
         })
         .collect::<Vec<_>>();
     for clause in directive.clauses() {
-        let ClauseData::Allocate { items, .. } = clause.payload() else {
+        let OmpClausePayload::Allocate { items, .. } = clause.payload() else {
             continue;
         };
         if let Some(item) = items.iter().find(|item| !privatized.contains(item)) {
@@ -4959,7 +4966,7 @@ fn validate_allocate_item_relationships(
 fn validate_default_categories(directive: &OmpDirective, span: Span) -> Result<(), Diagnostic> {
     let mut seen = Vec::new();
     for clause in directive.clauses() {
-        let ClauseData::Default { category, .. } = clause.payload() else {
+        let OmpClausePayload::Default { category, .. } = clause.payload() else {
             continue;
         };
         let category = category.unwrap_or(DefaultmapCategory::All);
@@ -4987,7 +4994,7 @@ fn validate_default_categories(directive: &OmpDirective, span: Span) -> Result<(
 fn validate_defaultmap_categories(directive: &OmpDirective, span: Span) -> Result<(), Diagnostic> {
     let mut seen = Vec::new();
     for clause in directive.clauses() {
-        let ClauseData::Defaultmap { category, .. } = clause.payload() else {
+        let OmpClausePayload::Defaultmap { category, .. } = clause.payload() else {
             continue;
         };
         let category = category.unwrap_or(DefaultmapCategory::All);
@@ -5021,7 +5028,7 @@ fn validate_openmp_required_clauses(
             .clauses()
             .iter()
             .filter_map(|clause| match clause.payload() {
-                ClauseData::Map { locators, .. } => Some(locators.as_slice()),
+                OmpClausePayload::Map { locators, .. } => Some(locators.as_slice()),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -5270,8 +5277,8 @@ fn validate_depobj_action_form(directive: &OmpDirective, span: Span) -> Result<(
         for clause in directive.clauses() {
             let missing_variable = matches!(
                 clause.payload(),
-                ClauseData::DepobjUpdate { variable: None, .. }
-                    | ClauseData::Destroy { variable: None }
+                OmpClausePayload::DepobjUpdate { variable: None, .. }
+                    | OmpClausePayload::Destroy { variable: None }
             );
             if missing_variable {
                 return Err(Diagnostic::new(
@@ -5311,11 +5318,11 @@ fn validate_depobj_action_form(directive: &OmpDirective, span: Span) -> Result<(
     }
     for clause in directive.clauses() {
         let explicit_variable = match clause.payload() {
-            ClauseData::DepobjUpdate {
+            OmpClausePayload::DepobjUpdate {
                 variable: Some(variable),
                 ..
             }
-            | ClauseData::Destroy {
+            | OmpClausePayload::Destroy {
                 variable: Some(variable),
             } => Some(variable),
             _ => None,

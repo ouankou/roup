@@ -18,9 +18,9 @@ use crate::ast::{
 use crate::availability::openmp_directive_availability;
 use crate::host::QualifiedName;
 use crate::ir::{
-    AdjustArgsModifier, AllocateSourceSyntax, ClauseData, ClauseItem, DefaultKind,
-    DefaultmapBehavior, DefaultmapCategory, DependType, DeviceModifier, LastprivateModifier,
-    LinearSourceSyntax, MapModifier, MapType, MapTypeSpelling, MemoryOrder, OmpAppendOperation,
+    AdjustArgsModifier, AllocateSourceSyntax, ClauseItem, DefaultKind, DefaultmapBehavior,
+    DefaultmapCategory, DependType, DeviceModifier, LastprivateModifier, LinearSourceSyntax,
+    MapModifier, MapType, MapTypeSpelling, MemoryOrder, OmpAppendOperation, OmpClausePayload,
     OmpDependence, OmpLocator, OmpParameterListItem, ProcBind, ReductionModifier, RequireModifier,
     ScheduleKind, UsesAllocatorSourceSyntax,
 };
@@ -354,7 +354,7 @@ pub fn openmp_clause_syntax_availability(
             });
         }
         match &clause.payload() {
-            ClauseData::Default { category, kind } => {
+            OmpClausePayload::Default { category, kind } => {
                 if category.is_some() {
                     require(V::V6_0);
                 }
@@ -368,7 +368,7 @@ pub fn openmp_clause_syntax_availability(
                     ) => require(V::V5_1),
                 }
             }
-            ClauseData::Defaultmap { behavior, category } => {
+            OmpClausePayload::Defaultmap { behavior, category } => {
                 let original_form = *behavior == DefaultmapBehavior::Tofrom
                     && *category == Some(DefaultmapCategory::Scalar);
                 if !original_form {
@@ -389,7 +389,7 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V5_2);
                 }
             }
-            ClauseData::Reduction {
+            OmpClausePayload::Reduction {
                 modifiers,
                 operator,
                 ..
@@ -419,7 +419,7 @@ pub fn openmp_clause_syntax_availability(
                     }
                 }
             }
-            ClauseData::Map {
+            OmpClausePayload::Map {
                 map_type,
                 map_type_spelling,
                 modifiers,
@@ -457,13 +457,13 @@ pub fn openmp_clause_syntax_availability(
                     }
                 }
             }
-            ClauseData::To {
+            OmpClausePayload::To {
                 present,
                 mapper,
                 iterators,
                 ..
             }
-            | ClauseData::From {
+            | OmpClausePayload::From {
                 present,
                 mapper,
                 iterators,
@@ -476,13 +476,13 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V5_1);
                 }
             }
-            ClauseData::Enter { automap: true, .. } => require(V::V6_0),
-            ClauseData::Destroy { variable: Some(_) }
+            OmpClausePayload::Enter { automap: true, .. } => require(V::V6_0),
+            OmpClausePayload::Destroy { variable: Some(_) }
                 if directive_kind == OmpDirectiveKind::Depobj =>
             {
                 require(V::V5_2)
             }
-            ClauseData::Depend {
+            OmpClausePayload::Depend {
                 dependence,
                 iterators,
             } => {
@@ -506,7 +506,7 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V5_0);
                 }
             }
-            ClauseData::Schedule {
+            OmpClausePayload::Schedule {
                 kind, modifiers, ..
             } => {
                 if *kind == ScheduleKind::Auto {
@@ -516,34 +516,34 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V4_5);
                 }
             }
-            ClauseData::DistSchedule { kind, .. } if *kind == ScheduleKind::Auto => {
+            OmpClausePayload::DistSchedule { kind, .. } if *kind == ScheduleKind::Auto => {
                 require(V::V3_0)
             }
-            ClauseData::Ordered { n: Some(_) } => require(V::V4_5),
-            ClauseData::Linear { source_syntax, .. } => match source_syntax {
+            OmpClausePayload::Ordered { n: Some(_) } => require(V::V4_5),
+            OmpClausePayload::Linear { source_syntax, .. } => match source_syntax {
                 LinearSourceSyntax::Historical => {}
                 LinearSourceSyntax::ModifierPrefix => require(V::V4_5),
                 LinearSourceSyntax::CanonicalModifiers => require(V::V5_2),
             },
-            ClauseData::Allocate {
+            OmpClausePayload::Allocate {
                 source_syntax: AllocateSourceSyntax::Modifiers,
                 ..
             } => require(V::V5_1),
-            ClauseData::NumThreads {
+            OmpClausePayload::NumThreads {
                 strict, nthreads, ..
             } if *strict || nthreads.len() > 1 => require(V::V6_0),
-            ClauseData::NumTeams {
+            OmpClausePayload::NumTeams {
                 lower_bound: Some(_),
                 ..
             } => require(V::V5_1),
-            ClauseData::Lastprivate {
+            OmpClausePayload::Lastprivate {
                 modifier: Some(LastprivateModifier::Conditional),
                 ..
             } => require(V::V5_0),
-            ClauseData::Firstprivate {
+            OmpClausePayload::Firstprivate {
                 modifier: Some(_), ..
             } => require(V::V6_0),
-            ClauseData::UsesAllocators { allocators } => {
+            OmpClausePayload::UsesAllocators { allocators } => {
                 if allocators
                     .iter()
                     .any(|entry| entry.source_syntax() == UsesAllocatorSourceSyntax::Modifier)
@@ -558,21 +558,21 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V6_0);
                 }
             }
-            ClauseData::ProcBind(ProcBind::Primary)
+            OmpClausePayload::ProcBind(ProcBind::Primary)
                 if clause.source_alias() != Some(OmpClauseSourceAlias::ProcBindMaster) =>
             {
                 require(V::V5_1)
             }
-            ClauseData::Device {
+            OmpClausePayload::Device {
                 modifier: Some(DeviceModifier::Ancestor),
                 ..
             } => require(V::V5_0),
-            ClauseData::Device {
+            OmpClausePayload::Device {
                 modifier: Some(DeviceModifier::DeviceNum),
                 ..
             } => require(V::V6_0),
-            ClauseData::Fail { order } => require(memory_order_introduction(*order)),
-            ClauseData::MemoryOrder {
+            OmpClausePayload::Fail { order } => require(memory_order_introduction(*order)),
+            OmpClausePayload::MemoryOrder {
                 order,
                 use_semantics,
             } => {
@@ -581,50 +581,50 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V6_0);
                 }
             }
-            ClauseData::AtomicOperation {
+            OmpClausePayload::AtomicOperation {
                 use_semantics: Some(_),
                 ..
             }
-            | ClauseData::ExtendedAtomic {
+            | OmpClausePayload::ExtendedAtomic {
                 use_semantics: Some(_),
                 ..
             }
-            | ClauseData::Nowait {
+            | OmpClausePayload::Nowait {
                 do_not_synchronize: Some(_),
             }
-            | ClauseData::Nogroup {
+            | OmpClausePayload::Nogroup {
                 do_not_synchronize: Some(_),
             }
-            | ClauseData::Branch {
+            | OmpClausePayload::Branch {
                 condition: Some(_), ..
             }
-            | ClauseData::Full {
+            | OmpClausePayload::Full {
                 fully_unroll: Some(_),
             }
-            | ClauseData::Mergeable { can_merge: Some(_) }
-            | ClauseData::Untied {
+            | OmpClausePayload::Mergeable { can_merge: Some(_) }
+            | OmpClausePayload::Untied {
                 can_change_threads: Some(_),
             }
-            | ClauseData::Simd {
+            | OmpClausePayload::Simd {
                 apply_to_simd: Some(_),
             }
-            | ClauseData::Threads {
+            | OmpClausePayload::Threads {
                 apply_to_threads: Some(_),
             }
-            | ClauseData::Assumption {
+            | OmpClausePayload::Assumption {
                 can_assume: Some(_),
                 ..
             } => require(V::V6_0),
-            ClauseData::Order {
+            OmpClausePayload::Order {
                 modifier: Some(_), ..
             } => require(V::V5_1),
-            ClauseData::Grainsize {
+            OmpClausePayload::Grainsize {
                 modifier: Some(_), ..
             }
-            | ClauseData::NumTasks {
+            | OmpClausePayload::NumTasks {
                 modifier: Some(_), ..
             } => require(V::V5_1),
-            ClauseData::AdjustArgs {
+            OmpClausePayload::AdjustArgs {
                 operation,
                 parameters,
             } if *operation == AdjustArgsModifier::NeedDeviceAddr
@@ -634,7 +634,7 @@ pub fn openmp_clause_syntax_availability(
             {
                 require(V::V6_0);
             }
-            ClauseData::AppendArgs { operations }
+            OmpClausePayload::AppendArgs { operations }
                 if operations.iter().any(|operation| {
                     matches!(
                         operation,
@@ -645,7 +645,7 @@ pub fn openmp_clause_syntax_availability(
             {
                 require(V::V6_0);
             }
-            ClauseData::Apply {
+            OmpClausePayload::Apply {
                 applied_directives, ..
             } => {
                 for directive in applied_directives {
@@ -655,11 +655,11 @@ pub fn openmp_clause_syntax_availability(
                     ));
                 }
             }
-            ClauseData::InitDepobj { .. } => require(V::V6_0),
-            ClauseData::DepobjUpdate {
+            OmpClausePayload::InitDepobj { .. } => require(V::V6_0),
+            OmpClausePayload::DepobjUpdate {
                 variable: Some(_), ..
             } => require(V::V6_0),
-            ClauseData::InitInterop { preferences, .. }
+            OmpClausePayload::InitInterop { preferences, .. }
                 if preferences.iter().any(|preference| {
                     matches!(
                         preference,
@@ -669,7 +669,7 @@ pub fn openmp_clause_syntax_availability(
             {
                 require(V::V6_0);
             }
-            ClauseData::Requirement {
+            OmpClausePayload::Requirement {
                 requirement,
                 required,
             } => {
@@ -684,7 +684,7 @@ pub fn openmp_clause_syntax_availability(
                     require(V::V6_0);
                 }
             }
-            ClauseData::MetadirectiveSelector { selector, .. } => {
+            OmpClausePayload::MetadirectiveSelector { selector, .. } => {
                 if let Some(nested) = selector.nested_directive() {
                     nested_requirements
                         .push(openmp_nested_directive_availability(nested, host_language));

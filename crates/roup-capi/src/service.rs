@@ -2371,91 +2371,90 @@ fn parameter_fields(body: &RoupDirective) -> UnrecordedResult<Vec<ClauseField>> 
     Ok(fields)
 }
 
-fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseField>> {
-    use roup::ir::ClauseData;
+fn omp_fields(payload: &roup::ir::OmpClausePayload) -> UnrecordedResult<Vec<ClauseField>> {
+    use roup::ir::OmpClausePayload;
 
     let mut fields = Vec::new();
     match payload {
-        ClauseData::Bare { .. } => {}
-        ClauseData::Nowait { do_not_synchronize } | ClauseData::Nogroup { do_not_synchronize } => {
-            push_optional_string(
-                &mut fields,
-                crate::ROUP_FIELD_DO_NOT_SYNCHRONIZE,
-                "do_not_synchronize",
-                do_not_synchronize.as_ref(),
-            )
-        }
-        ClauseData::Align { alignment } => fields.push(ClauseField::expression(
+        OmpClausePayload::Bare { .. } => {}
+        OmpClausePayload::Nowait { do_not_synchronize }
+        | OmpClausePayload::Nogroup { do_not_synchronize } => push_optional_string(
+            &mut fields,
+            crate::ROUP_FIELD_DO_NOT_SYNCHRONIZE,
+            "do_not_synchronize",
+            do_not_synchronize.as_ref(),
+        ),
+        OmpClausePayload::Align { alignment } => fields.push(ClauseField::expression(
             crate::ROUP_FIELD_ALIGNMENT,
             "alignment",
             alignment,
         )),
-        ClauseData::Destroy { variable } => push_optional_string(
+        OmpClausePayload::Destroy { variable } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_VARIABLE,
             "variable",
             variable.as_ref(),
         ),
-        ClauseData::Final { condition }
-        | ClauseData::Holds { condition }
-        | ClauseData::Nocontext { condition }
-        | ClauseData::Novariants { condition } => fields.push(ClauseField::string(
+        OmpClausePayload::Final { condition }
+        | OmpClausePayload::Holds { condition }
+        | OmpClausePayload::Nocontext { condition }
+        | OmpClausePayload::Novariants { condition } => fields.push(ClauseField::string(
             crate::ROUP_FIELD_CONDITION,
             "condition",
             condition,
         )),
-        ClauseData::GraphId { value }
-        | ClauseData::Hint { value }
-        | ClauseData::Message { value } => {
+        OmpClausePayload::GraphId { value }
+        | OmpClausePayload::Hint { value }
+        | OmpClausePayload::Message { value } => {
             fields.push(ClauseField::string(crate::ROUP_FIELD_VALUE, "value", value))
         }
-        ClauseData::Threadset(kind) => fields.push(ClauseField::u32(
+        OmpClausePayload::Threadset(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "threadset_kind",
             omp_threadset_kind(*kind),
         )),
-        ClauseData::Memscope(kind) => fields.push(ClauseField::u32(
+        OmpClausePayload::Memscope(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "memscope_kind",
             omp_memscope_kind(*kind),
         )),
-        ClauseData::Looprange { first, count } => {
+        OmpClausePayload::Looprange { first, count } => {
             fields.push(ClauseField::string(crate::ROUP_FIELD_FIRST, "first", first));
             fields.push(ClauseField::string(crate::ROUP_FIELD_COUNT, "count", count));
         }
-        ClauseData::GraphReset { condition } => push_optional_string(
+        OmpClausePayload::GraphReset { condition } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_CONDITION,
             "condition",
             condition.as_ref(),
         ),
-        ClauseData::ItemList { items, .. } => fields.push(clause_items_field(items)),
-        ClauseData::Sizes { sizes } => fields.push(ClauseField::strings(
+        OmpClausePayload::ItemList { items, .. } => fields.push(clause_items_field(items)),
+        OmpClausePayload::Sizes { sizes } => fields.push(ClauseField::strings(
             crate::ROUP_FIELD_VALUES,
             "sizes",
             sizes,
         )),
-        ClauseData::Permutation { positions } => fields.push(ClauseField::strings(
+        OmpClausePayload::Permutation { positions } => fields.push(ClauseField::strings(
             crate::ROUP_FIELD_VALUES,
             "positions",
             positions,
         )),
-        ClauseData::Counts { counts } => fields.push(ClauseField::nodes(
+        OmpClausePayload::Counts { counts } => fields.push(ClauseField::nodes(
             crate::ROUP_FIELD_VALUES,
             "counts",
             counts.iter().map(omp_count_node).collect(),
         )),
-        ClauseData::Uniform { parameters } => fields.push(ClauseField::nodes(
+        OmpClausePayload::Uniform { parameters } => fields.push(ClauseField::nodes(
             crate::ROUP_FIELD_ARGUMENTS,
             "parameters",
             parameters.iter().map(clause_item_node).collect(),
         )),
-        ClauseData::Use { interop_var } => fields.push(ClauseField::string(
+        OmpClausePayload::Use { interop_var } => fields.push(ClauseField::string(
             crate::ROUP_FIELD_VARIABLE,
             "interop_var",
             interop_var,
         )),
-        ClauseData::Enter { automap, items } => {
+        OmpClausePayload::Enter { automap, items } => {
             fields.push(ClauseField::u32s(
                 crate::ROUP_FIELD_MODIFIERS,
                 "modifiers",
@@ -2467,13 +2466,13 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             ));
             fields.push(clause_items_field(items));
         }
-        ClauseData::To {
+        OmpClausePayload::To {
             present,
             mapper,
             iterators,
             locators,
         }
-        | ClauseData::From {
+        | OmpClausePayload::From {
             present,
             mapper,
             iterators,
@@ -2506,7 +2505,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 locators.iter().map(omp_locator_node).collect(),
             ));
         }
-        ClauseData::Scan { mode, items } => {
+        OmpClausePayload::Scan { mode, items } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_KIND,
                 "kind",
@@ -2514,67 +2513,67 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             ));
             fields.push(clause_items_field(items));
         }
-        ClauseData::InitComplete { create_init_phase } => push_optional_string(
+        OmpClausePayload::InitComplete { create_init_phase } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_CONDITION,
             "create_init_phase",
             create_init_phase.as_ref(),
         ),
-        ClauseData::Branch { condition, .. } => push_optional_string(
+        OmpClausePayload::Branch { condition, .. } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_CONDITION,
             "condition",
             condition.as_ref(),
         ),
-        ClauseData::Full { fully_unroll } => push_optional_string(
+        OmpClausePayload::Full { fully_unroll } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_FULLY_UNROLL,
             "fully_unroll",
             fully_unroll.as_ref(),
         ),
-        ClauseData::Partial { unroll_factor } => push_optional_string(
+        OmpClausePayload::Partial { unroll_factor } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_UNROLL_FACTOR,
             "unroll_factor",
             unroll_factor.as_ref(),
         ),
-        ClauseData::Mergeable { can_merge } => push_optional_string(
+        OmpClausePayload::Mergeable { can_merge } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_CAN_MERGE,
             "can_merge",
             can_merge.as_ref(),
         ),
-        ClauseData::Untied { can_change_threads } => push_optional_string(
+        OmpClausePayload::Untied { can_change_threads } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_CAN_CHANGE_THREADS,
             "can_change_threads",
             can_change_threads.as_ref(),
         ),
-        ClauseData::Simd { apply_to_simd } => push_optional_string(
+        OmpClausePayload::Simd { apply_to_simd } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_APPLY_TO_SIMD,
             "apply_to_simd",
             apply_to_simd.as_ref(),
         ),
-        ClauseData::Threads { apply_to_threads } => push_optional_string(
+        OmpClausePayload::Threads { apply_to_threads } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_APPLY_TO_THREADS,
             "apply_to_threads",
             apply_to_threads.as_ref(),
         ),
-        ClauseData::Assumption { can_assume, .. } => push_optional_string(
+        OmpClausePayload::Assumption { can_assume, .. } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_CAN_ASSUME,
             "can_assume",
             can_assume.as_ref(),
         ),
-        ClauseData::Indirect { invoked_by_fptr } => push_optional_string(
+        OmpClausePayload::Indirect { invoked_by_fptr } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_INVOKED_BY_FPTR,
             "invoked_by_fptr",
             invoked_by_fptr.as_ref(),
         ),
-        ClauseData::Replayable {
+        OmpClausePayload::Replayable {
             replayable_expression,
         } => push_optional_string(
             &mut fields,
@@ -2582,22 +2581,22 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             "replayable_expression",
             replayable_expression.as_ref(),
         ),
-        ClauseData::Safesync { width } => push_optional_string(
+        OmpClausePayload::Safesync { width } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_WIDTH,
             "width",
             width.as_ref(),
         ),
-        ClauseData::Transparent { impex_type } => push_optional_string(
+        OmpClausePayload::Transparent { impex_type } => push_optional_string(
             &mut fields,
             crate::ROUP_FIELD_IMPEX_TYPE,
             "impex_type",
             impex_type.as_ref(),
         ),
-        ClauseData::Detach { event } => {
+        OmpClausePayload::Detach { event } => {
             fields.push(ClauseField::string(crate::ROUP_FIELD_EVENT, "event", event))
         }
-        ClauseData::Absent { directives } | ClauseData::Contains { directives } => {
+        OmpClausePayload::Absent { directives } | OmpClausePayload::Contains { directives } => {
             fields.push(ClauseField::u32s(
                 crate::ROUP_FIELD_DIRECTIVES,
                 "directives",
@@ -2608,7 +2607,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                     .collect(),
             ));
         }
-        ClauseData::AdjustArgs {
+        OmpClausePayload::AdjustArgs {
             operation,
             parameters,
         } => {
@@ -2626,26 +2625,26 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                     .collect(),
             ));
         }
-        ClauseData::AppendArgs { operations } => fields.push(ClauseField::nodes(
+        OmpClausePayload::AppendArgs { operations } => fields.push(ClauseField::nodes(
             crate::ROUP_FIELD_OPERATIONS,
             "operations",
             operations.iter().map(omp_append_operation_node).collect(),
         )),
-        ClauseData::Collector { expression } => {
+        OmpClausePayload::Collector { expression } => {
             fields.push(ClauseField::string(
                 crate::ROUP_FIELD_VALUE,
                 "value",
                 expression,
             ));
         }
-        ClauseData::Inductor { expression } => {
+        OmpClausePayload::Inductor { expression } => {
             fields.push(ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "value",
                 omp_inductor_expression_node(expression),
             ));
         }
-        ClauseData::Apply {
+        OmpClausePayload::Apply {
             loop_modifier,
             applied_directives,
         } => {
@@ -2665,7 +2664,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                     .collect::<UnrecordedResult<Vec<_>>>()?,
             ));
         }
-        ClauseData::Induction {
+        OmpClausePayload::Induction {
             modifier,
             step,
             identifier,
@@ -2695,15 +2694,15 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             ));
             fields.push(clause_items_field(items));
         }
-        ClauseData::Private { items }
-        | ClauseData::Shared { items }
-        | ClauseData::UseDevicePtr { items }
-        | ClauseData::UseDeviceAddr { items }
-        | ClauseData::IsDevicePtr { items }
-        | ClauseData::HasDeviceAddr { items }
-        | ClauseData::Copyin { items }
-        | ClauseData::Copyprivate { items } => fields.push(clause_items_field(items)),
-        ClauseData::Firstprivate { modifier, items } => {
+        OmpClausePayload::Private { items }
+        | OmpClausePayload::Shared { items }
+        | OmpClausePayload::UseDevicePtr { items }
+        | OmpClausePayload::UseDeviceAddr { items }
+        | OmpClausePayload::IsDevicePtr { items }
+        | OmpClausePayload::HasDeviceAddr { items }
+        | OmpClausePayload::Copyin { items }
+        | OmpClausePayload::Copyprivate { items } => fields.push(clause_items_field(items)),
+        OmpClausePayload::Firstprivate { modifier, items } => {
             if let Some(modifier) = modifier {
                 fields.push(ClauseField::u32(
                     crate::ROUP_FIELD_MODIFIER,
@@ -2713,7 +2712,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             }
             fields.push(clause_items_field(items));
         }
-        ClauseData::Lastprivate { modifier, items } => {
+        OmpClausePayload::Lastprivate { modifier, items } => {
             if let Some(modifier) = modifier {
                 fields.push(ClauseField::u32(
                     crate::ROUP_FIELD_MODIFIER,
@@ -2723,7 +2722,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             }
             fields.push(clause_items_field(items));
         }
-        ClauseData::Default { category, kind } => {
+        OmpClausePayload::Default { category, kind } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_KIND,
                 "kind",
@@ -2737,7 +2736,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 ));
             }
         }
-        ClauseData::Defaultmap { behavior, category } => {
+        OmpClausePayload::Defaultmap { behavior, category } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_BEHAVIOR,
                 "behavior",
@@ -2751,7 +2750,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 ));
             }
         }
-        ClauseData::Reduction {
+        OmpClausePayload::Reduction {
             modifiers,
             operator,
             items,
@@ -2769,7 +2768,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             ));
             fields.push(clause_items_field(items));
         }
-        ClauseData::Map {
+        OmpClausePayload::Map {
             map_type,
             map_type_spelling,
             modifiers,
@@ -2812,7 +2811,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 locators.iter().map(omp_locator_node).collect(),
             ));
         }
-        ClauseData::Depend {
+        OmpClausePayload::Depend {
             dependence,
             iterators,
         } => {
@@ -2827,7 +2826,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 omp_dependence_node(dependence),
             ));
         }
-        ClauseData::Doacross { kind, iteration } => {
+        OmpClausePayload::Doacross { kind, iteration } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_KIND,
                 "kind",
@@ -2839,12 +2838,12 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 omp_doacross_iteration_node(iteration),
             ));
         }
-        ClauseData::Priority { priority } => fields.push(ClauseField::string(
+        OmpClausePayload::Priority { priority } => fields.push(ClauseField::string(
             crate::ROUP_FIELD_VALUE,
             "priority",
             priority,
         )),
-        ClauseData::Affinity {
+        OmpClausePayload::Affinity {
             iterators,
             locators,
         } => {
@@ -2866,7 +2865,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 locators.iter().map(omp_locator_node).collect(),
             ));
         }
-        ClauseData::Schedule {
+        OmpClausePayload::Schedule {
             kind,
             modifiers,
             chunk_size,
@@ -2892,13 +2891,13 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 chunk_size.as_ref(),
             );
         }
-        ClauseData::Collapse { n } => {
+        OmpClausePayload::Collapse { n } => {
             fields.push(ClauseField::string(crate::ROUP_FIELD_VALUE, "count", n))
         }
-        ClauseData::Ordered { n } => {
+        OmpClausePayload::Ordered { n } => {
             push_optional_string(&mut fields, crate::ROUP_FIELD_VALUE, "count", n.as_ref())
         }
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             modifier,
             items,
             step,
@@ -2929,7 +2928,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 },
             ));
         }
-        ClauseData::Aligned { items, alignment } => {
+        OmpClausePayload::Aligned { items, alignment } => {
             fields.push(clause_items_field(items));
             push_optional_string(
                 &mut fields,
@@ -2938,27 +2937,27 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 alignment.as_ref(),
             );
         }
-        ClauseData::Safelen { length } | ClauseData::Simdlen { length } => fields.push(
+        OmpClausePayload::Safelen { length } | OmpClausePayload::Simdlen { length } => fields.push(
             ClauseField::string(crate::ROUP_FIELD_VALUE, "length", length),
         ),
-        ClauseData::If { condition } => {
+        OmpClausePayload::If { condition } => {
             fields.push(ClauseField::string(
                 crate::ROUP_FIELD_CONDITION,
                 "condition",
                 condition,
             ));
         }
-        ClauseData::ProcBind(kind) => fields.push(ClauseField::u32(
+        OmpClausePayload::ProcBind(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "kind",
             omp_proc_bind(*kind),
         )),
-        ClauseData::Bind(modifier) => fields.push(ClauseField::u32(
+        OmpClausePayload::Bind(modifier) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_MODIFIER,
             "modifier",
             omp_bind_modifier(*modifier),
         )),
-        ClauseData::NumThreads { strict, nthreads } => {
+        OmpClausePayload::NumThreads { strict, nthreads } => {
             fields.push(ClauseField::u32s(
                 crate::ROUP_FIELD_MODIFIERS,
                 "modifiers",
@@ -2974,7 +2973,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 nthreads,
             ));
         }
-        ClauseData::NumTeams {
+        OmpClausePayload::NumTeams {
             lower_bound,
             upper_bound,
         } => {
@@ -2990,7 +2989,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 upper_bound,
             ));
         }
-        ClauseData::Device {
+        OmpClausePayload::Device {
             modifier,
             device_num,
         } => {
@@ -3007,27 +3006,27 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 device_num,
             ));
         }
-        ClauseData::AllDevices => fields.push(ClauseField::u32(
+        OmpClausePayload::AllDevices => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_MODIFIER,
             "modifier",
             crate::ROUP_OMP_DEVICE_ALL,
         )),
-        ClauseData::DeviceType(kind) => fields.push(ClauseField::u32(
+        OmpClausePayload::DeviceType(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "kind",
             omp_device_type(*kind),
         )),
-        ClauseData::At(kind) => fields.push(ClauseField::u32(
+        OmpClausePayload::At(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "kind",
             omp_at_kind(*kind),
         )),
-        ClauseData::Severity(kind) => fields.push(ClauseField::u32(
+        OmpClausePayload::Severity(kind) => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_KIND,
             "kind",
             omp_severity_kind(*kind),
         )),
-        ClauseData::InitInterop {
+        OmpClausePayload::InitInterop {
             interop_types,
             preferences,
             variable,
@@ -3055,7 +3054,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 variable,
             ));
         }
-        ClauseData::InitDepobj {
+        OmpClausePayload::InitDepobj {
             dependence,
             locator,
             variable,
@@ -3076,12 +3075,12 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 variable,
             ));
         }
-        ClauseData::Fail { order } => fields.push(ClauseField::u32(
+        OmpClausePayload::Fail { order } => fields.push(ClauseField::u32(
             crate::ROUP_FIELD_MEMORY_ORDER,
             "memory_order",
             omp_memory_order(*order),
         )),
-        ClauseData::MemoryOrder {
+        OmpClausePayload::MemoryOrder {
             order,
             use_semantics,
         } => {
@@ -3097,7 +3096,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 use_semantics.as_ref(),
             );
         }
-        ClauseData::AtomicOperation { op, use_semantics } => {
+        OmpClausePayload::AtomicOperation { op, use_semantics } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_KIND,
                 "operation",
@@ -3110,7 +3109,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 use_semantics.as_ref(),
             );
         }
-        ClauseData::ExtendedAtomic {
+        OmpClausePayload::ExtendedAtomic {
             kind,
             use_semantics,
         } => {
@@ -3134,7 +3133,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 use_semantics.as_ref(),
             );
         }
-        ClauseData::Order { modifier, kind } => {
+        OmpClausePayload::Order { modifier, kind } => {
             if let Some(modifier) = modifier {
                 fields.push(ClauseField::u32(
                     crate::ROUP_FIELD_MODIFIER,
@@ -3148,10 +3147,10 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 omp_order_kind(*kind),
             ));
         }
-        ClauseData::ThreadLimit { limit } => {
+        OmpClausePayload::ThreadLimit { limit } => {
             fields.push(ClauseField::string(crate::ROUP_FIELD_VALUE, "limit", limit))
         }
-        ClauseData::Allocate {
+        OmpClausePayload::Allocate {
             allocator,
             alignment,
             items,
@@ -3176,12 +3175,12 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 omp_allocate_source_syntax(*source_syntax),
             ));
         }
-        ClauseData::Allocator { allocator } => fields.push(ClauseField::string(
+        OmpClausePayload::Allocator { allocator } => fields.push(ClauseField::string(
             crate::ROUP_FIELD_ALLOCATOR_EXPRESSION,
             "allocator_expression",
             allocator,
         )),
-        ClauseData::DistSchedule { kind, chunk_size } => {
+        OmpClausePayload::DistSchedule { kind, chunk_size } => {
             fields.push(ClauseField::u32(
                 crate::ROUP_FIELD_KIND,
                 "kind",
@@ -3194,7 +3193,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 chunk_size.as_ref(),
             );
         }
-        ClauseData::Grainsize { modifier, grain } => {
+        OmpClausePayload::Grainsize { modifier, grain } => {
             if modifier.is_some() {
                 fields.push(ClauseField::u32(
                     crate::ROUP_FIELD_MODIFIER,
@@ -3204,7 +3203,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             }
             fields.push(ClauseField::string(crate::ROUP_FIELD_VALUE, "grain", grain));
         }
-        ClauseData::NumTasks { modifier, num } => {
+        OmpClausePayload::NumTasks { modifier, num } => {
             if modifier.is_some() {
                 fields.push(ClauseField::u32(
                     crate::ROUP_FIELD_MODIFIER,
@@ -3214,12 +3213,12 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
             }
             fields.push(ClauseField::string(crate::ROUP_FIELD_VALUE, "value", num));
         }
-        ClauseData::Filter { thread_num } => fields.push(ClauseField::string(
+        OmpClausePayload::Filter { thread_num } => fields.push(ClauseField::string(
             crate::ROUP_FIELD_VALUE,
             "thread_num",
             thread_num,
         )),
-        ClauseData::UsesAllocators { allocators } => fields.push(ClauseField::nodes(
+        OmpClausePayload::UsesAllocators { allocators } => fields.push(ClauseField::nodes(
             crate::ROUP_FIELD_ALLOCATORS,
             "allocators",
             allocators
@@ -3227,7 +3226,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 .map(uses_allocator_node)
                 .collect::<UnrecordedResult<Vec<_>>>()?,
         )),
-        ClauseData::Requirement {
+        OmpClausePayload::Requirement {
             requirement,
             required,
         } => {
@@ -3243,7 +3242,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 required.as_ref(),
             );
         }
-        ClauseData::DepobjUpdate {
+        OmpClausePayload::DepobjUpdate {
             dependence,
             variable,
         } => {
@@ -3259,7 +3258,7 @@ fn omp_fields(payload: &roup::ir::ClauseData) -> UnrecordedResult<Vec<ClauseFiel
                 variable.as_ref(),
             );
         }
-        ClauseData::MetadirectiveSelector { selector, .. } => {
+        OmpClausePayload::MetadirectiveSelector { selector, .. } => {
             fields.extend(selector_fields(selector)?);
         }
     }

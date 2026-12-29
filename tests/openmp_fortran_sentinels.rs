@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind};
-use roup::ir::ClauseData;
+use roup::ir::OmpClausePayload;
 use roup::version::{FortranStandard, HostLanguageProfile, SourceForm};
 
 fn parser(form: SourceForm) -> OpenMpParser {
@@ -66,7 +66,7 @@ fn free_form_supports_both_continuation_sentinel_forms() {
             .parse(source)
             .expect("valid free-form continuation");
         assert_eq!(parsed.directive().kind(), OmpDirectiveKind::ParallelDo);
-        let ClauseData::Private { items } = parsed.directive().clauses()[0].payload() else {
+        let OmpClausePayload::Private { items } = parsed.directive().clauses()[0].payload() else {
             panic!("private list must be typed");
         };
         assert_eq!(items.len(), 2);
@@ -84,7 +84,7 @@ fn free_form_comments_and_empty_continuation_lines_are_explicit() {
         .parse(source)
         .expect("valid commented continuation");
 
-    let ClauseData::Private { items } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Private { items } = parsed.directive().clauses()[0].payload() else {
         panic!("private list must be typed");
     };
     assert_eq!(items.len(), 2);

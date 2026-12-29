@@ -1,6 +1,8 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::diagnostic::Diagnostic;
-use roup::ir::{ClauseData, DefaultKind, DefaultmapCategory, LinearModifier, LinearSourceSyntax};
+use roup::ir::{
+    DefaultKind, DefaultmapCategory, LinearModifier, LinearSourceSyntax, OmpClausePayload,
+};
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
 };
@@ -52,14 +54,14 @@ fn num_threads_is_a_typed_positive_list_with_strict_prescriptiveness() {
     .unwrap();
     assert!(matches!(
         historical.directive().clauses()[0].payload(),
-        ClauseData::NumThreads { strict: false, nthreads }
+        OmpClausePayload::NumThreads { strict: false, nthreads }
             if nthreads.len() == 1 && nthreads[0].to_string() == "requested"
     ));
 
     let modern = c("#pragma omp parallel num_threads(strict: outer, inner)").unwrap();
     assert!(matches!(
         modern.directive().clauses()[0].payload(),
-        ClauseData::NumThreads { strict: true, nthreads }
+        OmpClausePayload::NumThreads { strict: true, nthreads }
             if nthreads.len() == 2
     ));
     assert!(
@@ -93,7 +95,7 @@ fn num_teams_preserves_distinct_lower_and_upper_bounds() {
     let bounded = c("#pragma omp teams num_teams(2: 8)").unwrap();
     assert!(matches!(
         bounded.directive().clauses()[0].payload(),
-        ClauseData::NumTeams {
+        OmpClausePayload::NumTeams {
             lower_bound: Some(lower),
             upper_bound,
         } if lower.to_string() == "2" && upper_bound.to_string() == "8"
@@ -118,7 +120,7 @@ fn default_variable_categories_are_typed_and_host_gated() {
     let parsed = c("#pragma omp target default(private: scalar)").unwrap();
     assert!(matches!(
         parsed.directive().clauses()[0].payload(),
-        ClauseData::Default {
+        OmpClausePayload::Default {
             category: Some(DefaultmapCategory::Scalar),
             kind: DefaultKind::Private,
         }
@@ -149,7 +151,7 @@ fn linear_cumulative_grammars_canonicalize_without_losing_provenance() {
     let historical = c("#pragma omp declare simd linear(x: 2)").unwrap();
     assert!(matches!(
         historical.directive().clauses()[0].payload(),
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             source_syntax: LinearSourceSyntax::Historical,
             modifier: None,
             step: Some(_),
@@ -160,7 +162,7 @@ fn linear_cumulative_grammars_canonicalize_without_losing_provenance() {
     let prefix = c("#pragma omp declare simd linear(val(x): 2)").unwrap();
     assert!(matches!(
         prefix.directive().clauses()[0].payload(),
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             source_syntax: LinearSourceSyntax::ModifierPrefix,
             modifier: Some(LinearModifier::Val),
             ..
@@ -170,7 +172,7 @@ fn linear_cumulative_grammars_canonicalize_without_losing_provenance() {
     let canonical = cpp("#pragma omp declare simd linear(x: step(2), ref)").unwrap();
     assert!(matches!(
         canonical.directive().clauses()[0].payload(),
-        ClauseData::Linear {
+        OmpClausePayload::Linear {
             source_syntax: LinearSourceSyntax::CanonicalModifiers,
             modifier: Some(LinearModifier::Ref),
             step: Some(_),
@@ -214,7 +216,7 @@ fn the_step_of_a_linear_clause_can_be_named_step() {
         assert!(
             matches!(
                 parsed.directive().clauses()[0].payload(),
-                ClauseData::Linear {
+                OmpClausePayload::Linear {
                     source_syntax: LinearSourceSyntax::Historical,
                     modifier: None,
                     step: Some(step),

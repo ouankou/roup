@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::OmpReductionIdentifier;
-use roup::ir::{ClauseData, ClauseItem, ReductionModifier};
+use roup::ir::{ClauseItem, OmpClausePayload, ReductionModifier};
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -40,7 +40,7 @@ fn reduction_modifiers_operators_and_items_are_typed() {
     for (clause, (expected_modifiers, expected_operator, expected_item)) in
         clauses.iter().zip(expected)
     {
-        let ClauseData::Reduction {
+        let OmpClausePayload::Reduction {
             modifiers,
             operator,
             items,
@@ -72,7 +72,7 @@ fn user_defined_reduction_identifiers_are_validated_identifiers() {
             .into_iter()
             .enumerate()
     {
-        let ClauseData::Reduction {
+        let OmpClausePayload::Reduction {
             operator, items, ..
         } = clauses[index].payload()
         else {

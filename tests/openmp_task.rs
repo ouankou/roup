@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind};
-use roup::ir::{ClauseData, DependType, OmpDependence};
+use roup::ir::{DependType, OmpClausePayload, OmpDependence};
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -34,12 +34,12 @@ fn task_dependencies_are_not_left_as_raw_text() {
         ]
     );
 
-    let ClauseData::If { condition } = directive.clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = directive.clauses()[0].payload() else {
         panic!("if must retain a typed expression");
     };
     assert_eq!(condition.to_string(), "inbranch");
 
-    let ClauseData::Depend {
+    let OmpClausePayload::Depend {
         dependence,
         iterators,
     } = directive.clauses()[3].payload()
@@ -62,13 +62,13 @@ fn taskloop_granularity_and_reduction_are_typed() {
     let directive = parsed.directive();
 
     assert_eq!(directive.kind(), OmpDirectiveKind::TaskloopSimd);
-    let ClauseData::Grainsize { modifier, grain } = directive.clauses()[0].payload() else {
+    let OmpClausePayload::Grainsize { modifier, grain } = directive.clauses()[0].payload() else {
         panic!("expected grainsize payload");
     };
     assert!(modifier.is_none());
     assert_eq!(grain.to_string(), "4");
 
-    let ClauseData::Reduction {
+    let OmpClausePayload::Reduction {
         operator, items, ..
     } = directive.clauses()[1].payload()
     else {
@@ -83,7 +83,7 @@ fn taskloop_granularity_and_reduction_are_typed() {
     let num_tasks = parser()
         .parse("#pragma omp taskloop simd num_tasks(16)")
         .expect("num_tasks is valid without grainsize");
-    let ClauseData::NumTasks { modifier, num } = num_tasks.directive().clauses()[0].payload()
+    let OmpClausePayload::NumTasks { modifier, num } = num_tasks.directive().clauses()[0].payload()
     else {
         panic!("expected num_tasks payload");
     };

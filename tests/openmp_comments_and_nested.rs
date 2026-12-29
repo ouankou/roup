@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind};
-use roup::ir::{ClauseData, ClauseItem};
+use roup::ir::{ClauseItem, OmpClausePayload};
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -19,7 +19,7 @@ fn comments_between_tokens_do_not_create_ast_nodes() {
     assert_eq!(directive.kind(), OmpDirectiveKind::Parallel);
     assert_eq!(directive.clauses().len(), 1);
     assert_eq!(directive.clauses()[0].kind(), OmpClauseKind::Private);
-    let ClauseData::Private { items } = directive.clauses()[0].payload() else {
+    let OmpClausePayload::Private { items } = directive.clauses()[0].payload() else {
         panic!("private must have a typed payload");
     };
     assert!(matches!(

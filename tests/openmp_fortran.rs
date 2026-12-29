@@ -3,7 +3,7 @@ use roup::ast::{
     OmpClauseKind, OmpConstructType, OmpDirectiveKind, OmpDirectiveParameter,
     OmpReductionIdentifier,
 };
-use roup::ir::{ClauseData, ClauseItem, DependType, MapType, OmpDependence, ScheduleKind};
+use roup::ir::{ClauseItem, DependType, MapType, OmpClausePayload, OmpDependence, ScheduleKind};
 use roup::version::{FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn parser(form: SourceForm) -> OpenMpParser {
@@ -45,11 +45,12 @@ fn free_and_fixed_forms_use_the_same_typed_ast() {
 
     assert_eq!(free.directive(), fixed.directive());
     assert_eq!(free.directive().kind(), OmpDirectiveKind::Parallel);
-    let ClauseData::Private { items } = free.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Private { items } = free.directive().clauses()[0].payload() else {
         panic!("private must have a typed payload");
     };
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["a", "b"]);
-    let ClauseData::NumThreads { nthreads, .. } = free.directive().clauses()[1].payload() else {
+    let OmpClausePayload::NumThreads { nthreads, .. } = free.directive().clauses()[1].payload()
+    else {
         panic!("num_threads must retain its expression");
     };
     assert_eq!(nthreads[0].to_string(), "4");
@@ -117,7 +118,7 @@ fn fortran_clause_payloads_are_structured() {
     let reduction = parser(SourceForm::FortranFree)
         .parse("!$OMP PARALLEL DO REDUCTION(.AND.: FLAGS) SCHEDULE(DYNAMIC, 4)")
         .expect("valid Fortran reduction and schedule");
-    let ClauseData::Reduction {
+    let OmpClausePayload::Reduction {
         operator, items, ..
     } = reduction.directive().clauses()[0].payload()
     else {
@@ -125,7 +126,7 @@ fn fortran_clause_payloads_are_structured() {
     };
     assert_eq!(operator, &OmpReductionIdentifier::FortranLogicalAnd);
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["flags"]);
-    let ClauseData::Schedule {
+    let OmpClausePayload::Schedule {
         kind, chunk_size, ..
     } = reduction.directive().clauses()[1].payload()
     else {
@@ -146,7 +147,7 @@ fn fortran_clause_payloads_are_structured() {
         .iter()
         .zip([MapType::To, MapType::From])
     {
-        let ClauseData::Map {
+        let OmpClausePayload::Map {
             map_type, locators, ..
         } = clause.payload()
         else {
@@ -164,7 +165,7 @@ fn fortran_clause_payloads_are_structured() {
         .expect("valid task dependence");
     assert!(matches!(
         task.directive().clauses()[0].payload(),
-        ClauseData::Depend {
+        OmpClausePayload::Depend {
             dependence: OmpDependence::Locators {
                 kind: DependType::In,
                 ..

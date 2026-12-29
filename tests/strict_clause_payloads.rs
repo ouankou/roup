@@ -1,6 +1,7 @@
 use roup::api::{OpenAccConfig, OpenMpConfig, ParsedOpenAccDirective, ParsedOpenMpDirective};
-use roup::ast::{OmpClausePayload, OmpSelectorEntry};
+use roup::ast::OmpSelectorEntry;
 use roup::diagnostic::Diagnostic;
+use roup::ir::OmpClausePayload;
 use roup::version::{CStandard, HostLanguageProfile, SourceForm};
 
 fn omp(input: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {

@@ -1,7 +1,7 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{OmpDirectiveKind, OmpMapperId};
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::ir::{ClauseData, FirstprivateModifier, MemscopeKind, ThreadsetKind};
+use roup::ir::{FirstprivateModifier, MemscopeKind, OmpClausePayload, ThreadsetKind};
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
 };
@@ -195,7 +195,7 @@ fn firstprivate_modifier_and_saved_semantics_are_canonicalized() {
         );
         assert!(matches!(
             clause.payload(),
-            ClauseData::Firstprivate {
+            OmpClausePayload::Firstprivate {
                 modifier: Some(FirstprivateModifier::Saved),
                 items,
             } if items.len() == 1
@@ -217,7 +217,7 @@ fn new_openmp_6_clause_payloads_have_exact_typed_shapes() {
     let threadset = c("#pragma omp task threadset(omp_team)").unwrap();
     assert_eq!(
         threadset.directive().clauses()[0].payload(),
-        &ClauseData::Threadset(ThreadsetKind::OmpTeam)
+        &OmpClausePayload::Threadset(ThreadsetKind::OmpTeam)
     );
 
     let memscope = c("#pragma omp atomic read memscope(cgroup)").unwrap();
@@ -226,28 +226,28 @@ fn new_openmp_6_clause_payloads_have_exact_typed_shapes() {
             .directive()
             .clauses()
             .iter()
-            .find(|clause| matches!(clause.payload(), ClauseData::Memscope(_)))
+            .find(|clause| matches!(clause.payload(), OmpClausePayload::Memscope(_)))
             .unwrap()
             .payload(),
-        &ClauseData::Memscope(MemscopeKind::Cgroup)
+        &OmpClausePayload::Memscope(MemscopeKind::Cgroup)
     );
 
     let looprange = c("#pragma omp fuse looprange(2, number_of_loops)").unwrap();
     assert!(matches!(
         looprange.directive().clauses()[0].payload(),
-        ClauseData::Looprange { first, count }
+        OmpClausePayload::Looprange { first, count }
             if first.to_string() == "2" && count.to_string() == "number_of_loops"
     ));
 
     let bare = c("#pragma omp taskgraph graph_reset").unwrap();
     assert_eq!(
         bare.directive().clauses()[0].payload(),
-        &ClauseData::GraphReset { condition: None }
+        &OmpClausePayload::GraphReset { condition: None }
     );
     let conditional = c("#pragma omp taskgraph graph_reset(should_reset)").unwrap();
     assert!(matches!(
         conditional.directive().clauses()[0].payload(),
-        ClauseData::GraphReset {
+        OmpClausePayload::GraphReset {
             condition: Some(condition)
         } if condition.to_string() == "should_reset"
     ));
@@ -275,7 +275,7 @@ fn map_mapper_identifier_preserves_default_and_user_variants() {
     let default = c("#pragma omp target map(mapper(default), to: x)").unwrap();
     assert!(matches!(
         default.directive().clauses()[0].payload(),
-        ClauseData::Map {
+        OmpClausePayload::Map {
             mapper: Some(OmpMapperId::Default),
             ..
         }
@@ -284,7 +284,7 @@ fn map_mapper_identifier_preserves_default_and_user_variants() {
     let custom = c("#pragma omp target map(mapper(custom), to: x)").unwrap();
     assert!(matches!(
         custom.directive().clauses()[0].payload(),
-        ClauseData::Map {
+        OmpClausePayload::Map {
             mapper: Some(OmpMapperId::User(name)),
             ..
         } if name.as_str() == "custom"
@@ -293,7 +293,7 @@ fn map_mapper_identifier_preserves_default_and_user_variants() {
     let fortran_default = fortran("!$omp target map(mapper(DEFAULT), to: x)").unwrap();
     assert!(matches!(
         fortran_default.directive().clauses()[0].payload(),
-        ClauseData::Map {
+        OmpClausePayload::Map {
             mapper: Some(OmpMapperId::Default),
             ..
         }

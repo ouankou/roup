@@ -11,15 +11,9 @@ use std::fmt;
 use crate::host::{
     HostLanguage, Initializer, InitializerList, NameRoot, NameSegment, QualifiedName, TypeName,
 };
-use crate::ir::{ClauseData, ClauseItem, Expression, Identifier, Variable};
+use crate::ir::{ClauseItem, Expression, Identifier, OmpClausePayload, Variable};
 use crate::keyword::{Keyword, Words};
 use crate::source::Span;
-
-/// Re-export the typed OpenMP clause payload primitives from the semantic IR.
-pub type OmpClausePayload = ClauseData;
-pub type OmpClauseItem = ClauseItem;
-pub type OmpIdentifier = Identifier;
-pub type OmpVariable = Variable;
 
 /// A parsed directive whose enum tag is the single source of dialect truth.
 #[derive(Debug, Clone)]
@@ -837,12 +831,12 @@ impl OmpSelectorConstruct {
 #[derive(Debug, Clone, PartialEq)]
 pub enum OmpFlushListItem {
     /// An unqualified variable name.
-    Identifier(OmpIdentifier),
+    Identifier(Identifier),
     /// A host-language variable designator, including array sections and
     /// structure or class members.
-    Variable(OmpVariable),
+    Variable(Variable),
     /// A Fortran named common block, spelled `/name/` in source.
-    FortranCommonBlock(OmpIdentifier),
+    FortranCommonBlock(Identifier),
 }
 
 impl fmt::Display for OmpFlushListItem {
@@ -864,7 +858,7 @@ impl fmt::Display for OmpFlushListItem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OmpStorageListItem {
     Name(QualifiedName),
-    FortranCommonBlock(OmpIdentifier),
+    FortranCommonBlock(Identifier),
 }
 
 impl fmt::Display for OmpStorageListItem {
@@ -885,7 +879,7 @@ pub enum OmpDeclareTargetListItem {
     /// A whole variable or procedure name.
     Name(QualifiedName),
     /// A Fortran named common block.
-    FortranCommonBlock(OmpIdentifier),
+    FortranCommonBlock(Identifier),
 }
 
 impl fmt::Display for OmpDeclareTargetListItem {
@@ -900,17 +894,17 @@ impl fmt::Display for OmpDeclareTargetListItem {
 /// Typed argument of a `declare variant` directive.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpDeclareVariantTarget {
-    base: Option<OmpIdentifier>,
+    base: Option<Identifier>,
     variant: QualifiedName,
 }
 
 impl OmpDeclareVariantTarget {
-    pub(crate) const fn new(base: Option<OmpIdentifier>, variant: QualifiedName) -> Self {
+    pub(crate) const fn new(base: Option<Identifier>, variant: QualifiedName) -> Self {
         Self { base, variant }
     }
 
     #[must_use]
-    pub const fn base(&self) -> Option<&OmpIdentifier> {
+    pub const fn base(&self) -> Option<&Identifier> {
         self.base.as_ref()
     }
 
@@ -932,7 +926,7 @@ pub enum OmpDirectiveParameter {
     DeclareVariant(OmpDeclareVariantTarget),
     Depobj(Expression),
     Construct(OmpConstructType),
-    CriticalSection(OmpIdentifier),
+    CriticalSection(Identifier),
     FlushList(Vec<OmpFlushListItem>),
     DeclareReduction(Box<OmpDeclareReduction>),
     DeclareInduction(OmpDeclareInduction),
@@ -1170,17 +1164,17 @@ impl fmt::Display for OmpReductionCombiner {
 /// A parsed Fortran assignment statement used by OpenMP stylized syntax.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpFortranAssignment {
-    target: OmpVariable,
+    target: Variable,
     value: Expression,
 }
 
 impl OmpFortranAssignment {
-    pub(crate) const fn new(target: OmpVariable, value: Expression) -> Self {
+    pub(crate) const fn new(target: Variable, value: Expression) -> Self {
         Self { target, value }
     }
 
     #[must_use]
-    pub const fn target(&self) -> &OmpVariable {
+    pub const fn target(&self) -> &Variable {
         &self.target
     }
 
@@ -1382,16 +1376,16 @@ impl OmpDeclareReduction {
 /// spelling of the same bare directive.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpSimdTarget {
-    function: OmpIdentifier,
+    function: Identifier,
 }
 
 impl OmpSimdTarget {
-    pub(crate) const fn new(function: OmpIdentifier) -> Self {
+    pub(crate) const fn new(function: Identifier) -> Self {
         Self { function }
     }
 
     #[must_use]
-    pub const fn function(&self) -> &OmpIdentifier {
+    pub const fn function(&self) -> &Identifier {
         &self.function
     }
 }
@@ -1399,7 +1393,7 @@ impl OmpSimdTarget {
 #[derive(Debug, Clone, PartialEq)]
 pub enum OmpMapperId {
     Default,
-    User(OmpIdentifier),
+    User(Identifier),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2363,21 +2357,20 @@ fn preference_specification_has_required_contents(
 }
 
 fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
-    use crate::ir::{ClauseData, DoacrossType, OmpDependence, OmpDoacrossIteration};
-
+    use crate::ir::{DoacrossType, OmpDependence, OmpDoacrossIteration};
     match payload {
-        ClauseData::ItemList { items, .. }
-        | ClauseData::Private { items }
-        | ClauseData::Shared { items }
-        | ClauseData::UseDevicePtr { items }
-        | ClauseData::UseDeviceAddr { items }
-        | ClauseData::IsDevicePtr { items }
-        | ClauseData::HasDeviceAddr { items }
-        | ClauseData::Copyin { items }
-        | ClauseData::Copyprivate { items } => !items.is_empty(),
-        ClauseData::Sizes { sizes } => !sizes.is_empty(),
-        ClauseData::Permutation { positions } => positions.len() >= 2,
-        ClauseData::Counts { counts } => {
+        OmpClausePayload::ItemList { items, .. }
+        | OmpClausePayload::Private { items }
+        | OmpClausePayload::Shared { items }
+        | OmpClausePayload::UseDevicePtr { items }
+        | OmpClausePayload::UseDeviceAddr { items }
+        | OmpClausePayload::IsDevicePtr { items }
+        | OmpClausePayload::HasDeviceAddr { items }
+        | OmpClausePayload::Copyin { items }
+        | OmpClausePayload::Copyprivate { items } => !items.is_empty(),
+        OmpClausePayload::Sizes { sizes } => !sizes.is_empty(),
+        OmpClausePayload::Permutation { positions } => positions.len() >= 2,
+        OmpClausePayload::Counts { counts } => {
             !counts.is_empty()
                 && counts
                     .iter()
@@ -2385,29 +2378,31 @@ fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
                     .count()
                     == 1
         }
-        ClauseData::Uniform { parameters } => !parameters.is_empty(),
-        ClauseData::Enter { items, .. } => !items.is_empty(),
-        ClauseData::To { locators, .. } | ClauseData::From { locators, .. } => !locators.is_empty(),
-        ClauseData::Map { locators, .. } | ClauseData::Affinity { locators, .. } => {
+        OmpClausePayload::Uniform { parameters } => !parameters.is_empty(),
+        OmpClausePayload::Enter { items, .. } => !items.is_empty(),
+        OmpClausePayload::To { locators, .. } | OmpClausePayload::From { locators, .. } => {
             !locators.is_empty()
         }
-        ClauseData::Scan { items, .. }
-        | ClauseData::Firstprivate { items, .. }
-        | ClauseData::Lastprivate { items, .. }
-        | ClauseData::Reduction { items, .. }
-        | ClauseData::Linear { items, .. }
-        | ClauseData::Aligned { items, .. }
-        | ClauseData::Allocate { items, .. } => !items.is_empty(),
-        ClauseData::Absent { directives } | ClauseData::Contains { directives } => {
+        OmpClausePayload::Map { locators, .. } | OmpClausePayload::Affinity { locators, .. } => {
+            !locators.is_empty()
+        }
+        OmpClausePayload::Scan { items, .. }
+        | OmpClausePayload::Firstprivate { items, .. }
+        | OmpClausePayload::Lastprivate { items, .. }
+        | OmpClausePayload::Reduction { items, .. }
+        | OmpClausePayload::Linear { items, .. }
+        | OmpClausePayload::Aligned { items, .. }
+        | OmpClausePayload::Allocate { items, .. } => !items.is_empty(),
+        OmpClausePayload::Absent { directives } | OmpClausePayload::Contains { directives } => {
             !directives.is_empty()
         }
-        ClauseData::AdjustArgs { parameters, .. } => !parameters.is_empty(),
-        ClauseData::AppendArgs { operations } => !operations.is_empty(),
-        ClauseData::Apply {
+        OmpClausePayload::AdjustArgs { parameters, .. } => !parameters.is_empty(),
+        OmpClausePayload::AppendArgs { operations } => !operations.is_empty(),
+        OmpClausePayload::Apply {
             applied_directives, ..
         } => !applied_directives.is_empty(),
-        ClauseData::Induction { items, .. } => !items.is_empty(),
-        ClauseData::InitInterop {
+        OmpClausePayload::Induction { items, .. } => !items.is_empty(),
+        OmpClausePayload::InitInterop {
             interop_types,
             preferences,
             ..
@@ -2422,89 +2417,89 @@ fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
                     .iter()
                     .all(preference_specification_has_required_contents)
         }
-        ClauseData::Depend { dependence, .. } => match dependence {
+        OmpClausePayload::Depend { dependence, .. } => match dependence {
             OmpDependence::Locators { locators, .. } => !locators.is_empty(),
             OmpDependence::Depobjs { objects } => !objects.is_empty(),
         },
-        ClauseData::Doacross { kind, iteration } => match (kind, iteration) {
+        OmpClausePayload::Doacross { kind, iteration } => match (kind, iteration) {
             (DoacrossType::Source, OmpDoacrossIteration::Current)
             | (DoacrossType::Sink, OmpDoacrossIteration::PreviousCurrent) => true,
             (DoacrossType::Sink, OmpDoacrossIteration::Vector(vector)) => !vector.is_empty(),
             _ => false,
         },
-        ClauseData::UsesAllocators { allocators } => !allocators.is_empty(),
-        ClauseData::NumThreads { nthreads, .. } => !nthreads.is_empty(),
-        ClauseData::Bare { .. }
-        | ClauseData::Nowait { .. }
-        | ClauseData::Nogroup { .. }
-        | ClauseData::Align { .. }
-        | ClauseData::Destroy { .. }
-        | ClauseData::Final { .. }
-        | ClauseData::GraphId { .. }
-        | ClauseData::Hint { .. }
-        | ClauseData::Holds { .. }
-        | ClauseData::Message { .. }
-        | ClauseData::Nocontext { .. }
-        | ClauseData::Novariants { .. }
-        | ClauseData::Use { .. }
-        | ClauseData::InitComplete { .. }
-        | ClauseData::Branch { .. }
-        | ClauseData::Full { .. }
-        | ClauseData::Partial { .. }
-        | ClauseData::Mergeable { .. }
-        | ClauseData::Untied { .. }
-        | ClauseData::Simd { .. }
-        | ClauseData::Threads { .. }
-        | ClauseData::Assumption { .. }
-        | ClauseData::Indirect { .. }
-        | ClauseData::Replayable { .. }
-        | ClauseData::Safesync { .. }
-        | ClauseData::Transparent { .. }
-        | ClauseData::Threadset(_)
-        | ClauseData::Memscope(_)
-        | ClauseData::Looprange { .. }
-        | ClauseData::GraphReset { .. }
-        | ClauseData::Collector { .. }
-        | ClauseData::Inductor { .. }
-        | ClauseData::Default { .. }
-        | ClauseData::Defaultmap { .. }
-        | ClauseData::Priority { .. }
-        | ClauseData::Detach { .. }
-        | ClauseData::Schedule { .. }
-        | ClauseData::Collapse { .. }
-        | ClauseData::Ordered { .. }
-        | ClauseData::Safelen { .. }
-        | ClauseData::Simdlen { .. }
-        | ClauseData::If { .. }
-        | ClauseData::ProcBind(_)
-        | ClauseData::Bind(_)
-        | ClauseData::Device { .. }
-        | ClauseData::AllDevices
-        | ClauseData::DeviceType(_)
-        | ClauseData::At(_)
-        | ClauseData::Severity(_)
-        | ClauseData::InitDepobj { .. }
-        | ClauseData::Fail { .. }
-        | ClauseData::MemoryOrder { .. }
-        | ClauseData::AtomicOperation { .. }
-        | ClauseData::ExtendedAtomic { .. }
-        | ClauseData::Order { .. }
-        | ClauseData::NumTeams { .. }
-        | ClauseData::ThreadLimit { .. }
-        | ClauseData::Allocator { .. }
-        | ClauseData::DistSchedule { .. }
-        | ClauseData::Grainsize { .. }
-        | ClauseData::NumTasks { .. }
-        | ClauseData::Filter { .. }
-        | ClauseData::DepobjUpdate { .. }
-        | ClauseData::MetadirectiveSelector { .. } => true,
-        ClauseData::Requirement {
+        OmpClausePayload::UsesAllocators { allocators } => !allocators.is_empty(),
+        OmpClausePayload::NumThreads { nthreads, .. } => !nthreads.is_empty(),
+        OmpClausePayload::Bare { .. }
+        | OmpClausePayload::Nowait { .. }
+        | OmpClausePayload::Nogroup { .. }
+        | OmpClausePayload::Align { .. }
+        | OmpClausePayload::Destroy { .. }
+        | OmpClausePayload::Final { .. }
+        | OmpClausePayload::GraphId { .. }
+        | OmpClausePayload::Hint { .. }
+        | OmpClausePayload::Holds { .. }
+        | OmpClausePayload::Message { .. }
+        | OmpClausePayload::Nocontext { .. }
+        | OmpClausePayload::Novariants { .. }
+        | OmpClausePayload::Use { .. }
+        | OmpClausePayload::InitComplete { .. }
+        | OmpClausePayload::Branch { .. }
+        | OmpClausePayload::Full { .. }
+        | OmpClausePayload::Partial { .. }
+        | OmpClausePayload::Mergeable { .. }
+        | OmpClausePayload::Untied { .. }
+        | OmpClausePayload::Simd { .. }
+        | OmpClausePayload::Threads { .. }
+        | OmpClausePayload::Assumption { .. }
+        | OmpClausePayload::Indirect { .. }
+        | OmpClausePayload::Replayable { .. }
+        | OmpClausePayload::Safesync { .. }
+        | OmpClausePayload::Transparent { .. }
+        | OmpClausePayload::Threadset(_)
+        | OmpClausePayload::Memscope(_)
+        | OmpClausePayload::Looprange { .. }
+        | OmpClausePayload::GraphReset { .. }
+        | OmpClausePayload::Collector { .. }
+        | OmpClausePayload::Inductor { .. }
+        | OmpClausePayload::Default { .. }
+        | OmpClausePayload::Defaultmap { .. }
+        | OmpClausePayload::Priority { .. }
+        | OmpClausePayload::Detach { .. }
+        | OmpClausePayload::Schedule { .. }
+        | OmpClausePayload::Collapse { .. }
+        | OmpClausePayload::Ordered { .. }
+        | OmpClausePayload::Safelen { .. }
+        | OmpClausePayload::Simdlen { .. }
+        | OmpClausePayload::If { .. }
+        | OmpClausePayload::ProcBind(_)
+        | OmpClausePayload::Bind(_)
+        | OmpClausePayload::Device { .. }
+        | OmpClausePayload::AllDevices
+        | OmpClausePayload::DeviceType(_)
+        | OmpClausePayload::At(_)
+        | OmpClausePayload::Severity(_)
+        | OmpClausePayload::InitDepobj { .. }
+        | OmpClausePayload::Fail { .. }
+        | OmpClausePayload::MemoryOrder { .. }
+        | OmpClausePayload::AtomicOperation { .. }
+        | OmpClausePayload::ExtendedAtomic { .. }
+        | OmpClausePayload::Order { .. }
+        | OmpClausePayload::NumTeams { .. }
+        | OmpClausePayload::ThreadLimit { .. }
+        | OmpClausePayload::Allocator { .. }
+        | OmpClausePayload::DistSchedule { .. }
+        | OmpClausePayload::Grainsize { .. }
+        | OmpClausePayload::NumTasks { .. }
+        | OmpClausePayload::Filter { .. }
+        | OmpClausePayload::DepobjUpdate { .. }
+        | OmpClausePayload::MetadirectiveSelector { .. } => true,
+        OmpClausePayload::Requirement {
             requirement:
                 crate::ir::RequireModifier::AtomicDefaultMemOrder(_)
                 | crate::ir::RequireModifier::ImplementationDefined(_),
             required,
         } => required.is_none(),
-        ClauseData::Requirement { .. } => true,
+        OmpClausePayload::Requirement { .. } => true,
     }
 }
 
@@ -2532,125 +2527,125 @@ fn acc_payload_has_required_contents(payload: &AccClausePayload) -> bool {
 }
 
 const fn omp_payload_kind(payload: &OmpClausePayload) -> OmpClauseKind {
-    use crate::ir::{AtomicOp, ClauseData, ExtendedAtomicKind, MemoryOrder, ScanClauseMode};
+    use crate::ir::{AtomicOp, ExtendedAtomicKind, MemoryOrder, ScanClauseMode};
     use OmpClauseKind as K;
 
     match payload {
-        ClauseData::Bare { kind }
-        | ClauseData::ItemList { kind, .. }
-        | ClauseData::Branch { kind, .. }
-        | ClauseData::Assumption { kind, .. }
-        | ClauseData::Reduction { kind, .. }
-        | ClauseData::MetadirectiveSelector { kind, .. } => *kind,
-        ClauseData::Nowait { .. } => K::Nowait,
-        ClauseData::Nogroup { .. } => K::Nogroup,
-        ClauseData::Full { .. } => K::Full,
-        ClauseData::Partial { .. } => K::Partial,
-        ClauseData::Mergeable { .. } => K::Mergeable,
-        ClauseData::Untied { .. } => K::Untied,
-        ClauseData::Simd { .. } => K::Simd,
-        ClauseData::Threads { .. } => K::Threads,
-        ClauseData::Indirect { .. } => K::Indirect,
-        ClauseData::Replayable { .. } => K::Replayable,
-        ClauseData::Safesync { .. } => K::Safesync,
-        ClauseData::Transparent { .. } => K::Transparent,
-        ClauseData::Align { .. } => K::Align,
-        ClauseData::Destroy { .. } => K::Destroy,
-        ClauseData::Final { .. } => K::Final,
-        ClauseData::GraphId { .. } => K::GraphId,
-        ClauseData::Hint { .. } => K::Hint,
-        ClauseData::Holds { .. } => K::Holds,
-        ClauseData::Message { .. } => K::Message,
-        ClauseData::Nocontext { .. } => K::Nocontext,
-        ClauseData::Novariants { .. } => K::Novariants,
-        ClauseData::Threadset(_) => K::Threadset,
-        ClauseData::Memscope(_) => K::Memscope,
-        ClauseData::Looprange { .. } => K::Looprange,
-        ClauseData::GraphReset { .. } => K::GraphReset,
-        ClauseData::Sizes { .. } => K::Sizes,
-        ClauseData::Permutation { .. } => K::Permutation,
-        ClauseData::Counts { .. } => K::Counts,
-        ClauseData::Uniform { .. } => K::Uniform,
-        ClauseData::Use { .. } => K::Use,
-        ClauseData::Enter { .. } => K::Enter,
-        ClauseData::To { .. } => K::To,
-        ClauseData::From { .. } => K::From,
-        ClauseData::Scan { mode, .. } => match mode {
+        OmpClausePayload::Bare { kind }
+        | OmpClausePayload::ItemList { kind, .. }
+        | OmpClausePayload::Branch { kind, .. }
+        | OmpClausePayload::Assumption { kind, .. }
+        | OmpClausePayload::Reduction { kind, .. }
+        | OmpClausePayload::MetadirectiveSelector { kind, .. } => *kind,
+        OmpClausePayload::Nowait { .. } => K::Nowait,
+        OmpClausePayload::Nogroup { .. } => K::Nogroup,
+        OmpClausePayload::Full { .. } => K::Full,
+        OmpClausePayload::Partial { .. } => K::Partial,
+        OmpClausePayload::Mergeable { .. } => K::Mergeable,
+        OmpClausePayload::Untied { .. } => K::Untied,
+        OmpClausePayload::Simd { .. } => K::Simd,
+        OmpClausePayload::Threads { .. } => K::Threads,
+        OmpClausePayload::Indirect { .. } => K::Indirect,
+        OmpClausePayload::Replayable { .. } => K::Replayable,
+        OmpClausePayload::Safesync { .. } => K::Safesync,
+        OmpClausePayload::Transparent { .. } => K::Transparent,
+        OmpClausePayload::Align { .. } => K::Align,
+        OmpClausePayload::Destroy { .. } => K::Destroy,
+        OmpClausePayload::Final { .. } => K::Final,
+        OmpClausePayload::GraphId { .. } => K::GraphId,
+        OmpClausePayload::Hint { .. } => K::Hint,
+        OmpClausePayload::Holds { .. } => K::Holds,
+        OmpClausePayload::Message { .. } => K::Message,
+        OmpClausePayload::Nocontext { .. } => K::Nocontext,
+        OmpClausePayload::Novariants { .. } => K::Novariants,
+        OmpClausePayload::Threadset(_) => K::Threadset,
+        OmpClausePayload::Memscope(_) => K::Memscope,
+        OmpClausePayload::Looprange { .. } => K::Looprange,
+        OmpClausePayload::GraphReset { .. } => K::GraphReset,
+        OmpClausePayload::Sizes { .. } => K::Sizes,
+        OmpClausePayload::Permutation { .. } => K::Permutation,
+        OmpClausePayload::Counts { .. } => K::Counts,
+        OmpClausePayload::Uniform { .. } => K::Uniform,
+        OmpClausePayload::Use { .. } => K::Use,
+        OmpClausePayload::Enter { .. } => K::Enter,
+        OmpClausePayload::To { .. } => K::To,
+        OmpClausePayload::From { .. } => K::From,
+        OmpClausePayload::Scan { mode, .. } => match mode {
             ScanClauseMode::Inclusive => K::Inclusive,
             ScanClauseMode::Exclusive => K::Exclusive,
         },
-        ClauseData::InitComplete { .. } => K::InitComplete,
-        ClauseData::Absent { .. } => K::Absent,
-        ClauseData::Contains { .. } => K::Contains,
-        ClauseData::AdjustArgs { .. } => K::AdjustArgs,
-        ClauseData::AppendArgs { .. } => K::AppendArgs,
-        ClauseData::Collector { .. } => K::Collector,
-        ClauseData::Inductor { .. } => K::Inductor,
-        ClauseData::Apply { .. } => K::Apply,
-        ClauseData::Induction { .. } => K::Induction,
-        ClauseData::Private { .. } => K::Private,
-        ClauseData::Firstprivate { .. } => K::Firstprivate,
-        ClauseData::Lastprivate { .. } => K::Lastprivate,
-        ClauseData::Shared { .. } => K::Shared,
-        ClauseData::Default { .. } => K::Default,
-        ClauseData::Defaultmap { .. } => K::Defaultmap,
-        ClauseData::Map { .. } => K::Map,
-        ClauseData::UseDevicePtr { .. } => K::UseDevicePtr,
-        ClauseData::UseDeviceAddr { .. } => K::UseDeviceAddr,
-        ClauseData::IsDevicePtr { .. } => K::IsDevicePtr,
-        ClauseData::HasDeviceAddr { .. } => K::HasDeviceAddr,
-        ClauseData::Depend { .. } => K::Depend,
-        ClauseData::Doacross { .. } => K::Doacross,
-        ClauseData::Priority { .. } => K::Priority,
-        ClauseData::Detach { .. } => K::Detach,
-        ClauseData::Affinity { .. } => K::Affinity,
-        ClauseData::Schedule { .. } => K::Schedule,
-        ClauseData::Collapse { .. } => K::Collapse,
-        ClauseData::Ordered { .. } => K::Ordered,
-        ClauseData::Linear { .. } => K::Linear,
-        ClauseData::Aligned { .. } => K::Aligned,
-        ClauseData::Safelen { .. } => K::Safelen,
-        ClauseData::Simdlen { .. } => K::Simdlen,
-        ClauseData::If { .. } => K::If,
-        ClauseData::ProcBind(_) => K::ProcBind,
-        ClauseData::Bind(_) => K::Bind,
-        ClauseData::NumThreads { .. } => K::NumThreads,
-        ClauseData::Device { .. } | ClauseData::AllDevices => K::Device,
-        ClauseData::DeviceType(_) => K::DeviceType,
-        ClauseData::At(_) => K::At,
-        ClauseData::Severity(_) => K::Severity,
-        ClauseData::InitInterop { .. } | ClauseData::InitDepobj { .. } => K::Init,
-        ClauseData::Fail { .. } => K::Fail,
-        ClauseData::MemoryOrder { order, .. } => match order {
+        OmpClausePayload::InitComplete { .. } => K::InitComplete,
+        OmpClausePayload::Absent { .. } => K::Absent,
+        OmpClausePayload::Contains { .. } => K::Contains,
+        OmpClausePayload::AdjustArgs { .. } => K::AdjustArgs,
+        OmpClausePayload::AppendArgs { .. } => K::AppendArgs,
+        OmpClausePayload::Collector { .. } => K::Collector,
+        OmpClausePayload::Inductor { .. } => K::Inductor,
+        OmpClausePayload::Apply { .. } => K::Apply,
+        OmpClausePayload::Induction { .. } => K::Induction,
+        OmpClausePayload::Private { .. } => K::Private,
+        OmpClausePayload::Firstprivate { .. } => K::Firstprivate,
+        OmpClausePayload::Lastprivate { .. } => K::Lastprivate,
+        OmpClausePayload::Shared { .. } => K::Shared,
+        OmpClausePayload::Default { .. } => K::Default,
+        OmpClausePayload::Defaultmap { .. } => K::Defaultmap,
+        OmpClausePayload::Map { .. } => K::Map,
+        OmpClausePayload::UseDevicePtr { .. } => K::UseDevicePtr,
+        OmpClausePayload::UseDeviceAddr { .. } => K::UseDeviceAddr,
+        OmpClausePayload::IsDevicePtr { .. } => K::IsDevicePtr,
+        OmpClausePayload::HasDeviceAddr { .. } => K::HasDeviceAddr,
+        OmpClausePayload::Depend { .. } => K::Depend,
+        OmpClausePayload::Doacross { .. } => K::Doacross,
+        OmpClausePayload::Priority { .. } => K::Priority,
+        OmpClausePayload::Detach { .. } => K::Detach,
+        OmpClausePayload::Affinity { .. } => K::Affinity,
+        OmpClausePayload::Schedule { .. } => K::Schedule,
+        OmpClausePayload::Collapse { .. } => K::Collapse,
+        OmpClausePayload::Ordered { .. } => K::Ordered,
+        OmpClausePayload::Linear { .. } => K::Linear,
+        OmpClausePayload::Aligned { .. } => K::Aligned,
+        OmpClausePayload::Safelen { .. } => K::Safelen,
+        OmpClausePayload::Simdlen { .. } => K::Simdlen,
+        OmpClausePayload::If { .. } => K::If,
+        OmpClausePayload::ProcBind(_) => K::ProcBind,
+        OmpClausePayload::Bind(_) => K::Bind,
+        OmpClausePayload::NumThreads { .. } => K::NumThreads,
+        OmpClausePayload::Device { .. } | OmpClausePayload::AllDevices => K::Device,
+        OmpClausePayload::DeviceType(_) => K::DeviceType,
+        OmpClausePayload::At(_) => K::At,
+        OmpClausePayload::Severity(_) => K::Severity,
+        OmpClausePayload::InitInterop { .. } | OmpClausePayload::InitDepobj { .. } => K::Init,
+        OmpClausePayload::Fail { .. } => K::Fail,
+        OmpClausePayload::MemoryOrder { order, .. } => match order {
             MemoryOrder::SeqCst => K::SeqCst,
             MemoryOrder::AcqRel => K::AcqRel,
             MemoryOrder::Acquire => K::Acquire,
             MemoryOrder::Release => K::Release,
             MemoryOrder::Relaxed => K::Relaxed,
         },
-        ClauseData::AtomicOperation { op, .. } => match op {
+        OmpClausePayload::AtomicOperation { op, .. } => match op {
             AtomicOp::Read => K::Read,
             AtomicOp::Write => K::Write,
             AtomicOp::Update => K::Update,
         },
-        ClauseData::ExtendedAtomic { kind, .. } => match kind {
+        OmpClausePayload::ExtendedAtomic { kind, .. } => match kind {
             ExtendedAtomicKind::Capture => K::Capture,
             ExtendedAtomicKind::Compare => K::Compare,
             ExtendedAtomicKind::Weak => K::Weak,
         },
-        ClauseData::Order { .. } => K::Order,
-        ClauseData::NumTeams { .. } => K::NumTeams,
-        ClauseData::ThreadLimit { .. } => K::ThreadLimit,
-        ClauseData::Allocate { .. } => K::Allocate,
-        ClauseData::Allocator { .. } => K::Allocator,
-        ClauseData::Copyin { .. } => K::CopyIn,
-        ClauseData::Copyprivate { .. } => K::Copyprivate,
-        ClauseData::DistSchedule { .. } => K::DistSchedule,
-        ClauseData::Grainsize { .. } => K::Grainsize,
-        ClauseData::NumTasks { .. } => K::NumTasks,
-        ClauseData::Filter { .. } => K::Filter,
-        ClauseData::UsesAllocators { .. } => K::UsesAllocators,
-        ClauseData::Requirement { requirement, .. } => match requirement {
+        OmpClausePayload::Order { .. } => K::Order,
+        OmpClausePayload::NumTeams { .. } => K::NumTeams,
+        OmpClausePayload::ThreadLimit { .. } => K::ThreadLimit,
+        OmpClausePayload::Allocate { .. } => K::Allocate,
+        OmpClausePayload::Allocator { .. } => K::Allocator,
+        OmpClausePayload::Copyin { .. } => K::CopyIn,
+        OmpClausePayload::Copyprivate { .. } => K::Copyprivate,
+        OmpClausePayload::DistSchedule { .. } => K::DistSchedule,
+        OmpClausePayload::Grainsize { .. } => K::Grainsize,
+        OmpClausePayload::NumTasks { .. } => K::NumTasks,
+        OmpClausePayload::Filter { .. } => K::Filter,
+        OmpClausePayload::UsesAllocators { .. } => K::UsesAllocators,
+        OmpClausePayload::Requirement { requirement, .. } => match requirement {
             crate::ir::RequireModifier::AtomicDefaultMemOrder(_) => K::AtomicDefaultMemOrder,
             crate::ir::RequireModifier::ReverseOffload => K::ReverseOffload,
             crate::ir::RequireModifier::UnifiedAddress => K::UnifiedAddress,
@@ -2662,7 +2657,7 @@ const fn omp_payload_kind(payload: &OmpClausePayload) -> OmpClauseKind {
                 K::ExtImplementationDefinedRequirement
             }
         },
-        ClauseData::DepobjUpdate { .. } => K::DepobjUpdate,
+        OmpClausePayload::DepobjUpdate { .. } => K::DepobjUpdate,
     }
 }
 
@@ -3248,7 +3243,7 @@ mod tests {
     fn clause_constructors_reject_empty_required_payloads() {
         assert!(
             OmpClause::new(
-                ClauseData::ItemList {
+                OmpClausePayload::ItemList {
                     kind: OmpClauseKind::Nontemporal,
                     items: Vec::new(),
                 },
@@ -3261,7 +3256,7 @@ mod tests {
         );
         assert!(
             OmpClause::new(
-                ClauseData::Apply {
+                OmpClausePayload::Apply {
                     loop_modifier: None,
                     applied_directives: Vec::new(),
                 },
@@ -3289,7 +3284,7 @@ mod tests {
     #[test]
     fn clause_identity_is_derived_from_the_payload() {
         let omp = OmpClause::new(
-            ClauseData::Branch {
+            OmpClausePayload::Branch {
                 kind: OmpClauseKind::Notinbranch,
                 condition: None,
             },

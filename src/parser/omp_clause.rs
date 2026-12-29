@@ -8,12 +8,12 @@ use crate::host::{
     Expr, ExprKind, HostLanguage, Literal, ParseError, ParseErrorKind, TokenKind, UnaryOp,
 };
 use crate::ir::{
-    AllocateSourceSyntax, AtKind, AtomicOp, BindModifier, ClauseData, ClauseError, ClauseItem,
-    DefaultKind, DefaultmapBehavior, DefaultmapCategory, DepobjUpdateDependence, DeviceModifier,
-    DeviceType, Expression, ExtendedAtomicKind, FirstprivateModifier, GrainsizeModifier,
-    Identifier, IntegerRange, LastprivateModifier, LinearModifier, LinearSourceSyntax, MemoryOrder,
-    MemscopeKind, NumTasksModifier, OmpCount, OrderKind, OrderModifier, ProcBind, RequireModifier,
-    ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
+    AllocateSourceSyntax, AtKind, AtomicOp, BindModifier, ClauseError, ClauseItem, DefaultKind,
+    DefaultmapBehavior, DefaultmapCategory, DepobjUpdateDependence, DeviceModifier, DeviceType,
+    Expression, ExtendedAtomicKind, FirstprivateModifier, GrainsizeModifier, Identifier,
+    IntegerRange, LastprivateModifier, LinearModifier, LinearSourceSyntax, MemoryOrder,
+    MemscopeKind, NumTasksModifier, OmpClausePayload, OmpCount, OrderKind, OrderModifier, ProcBind,
+    RequireModifier, ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
 };
 use crate::keyword::Keyword;
 use crate::openmp_rules;
@@ -29,7 +29,7 @@ mod selector;
 mod storage;
 
 /// What the argument of a clause says, and how it is written
-type Argument = (ClauseData, Option<OmpClauseSourceAlias>);
+type Argument = (OmpClausePayload, Option<OmpClauseSourceAlias>);
 
 type ArgumentRule = fn(&mut Parser<'_>) -> Result<Argument, ParseError>;
 
@@ -79,7 +79,7 @@ impl Parser<'_> {
         let argument = |parser: &mut Self| {
             if let Some(name) = requirement {
                 // OpenMP 5.1 defines them without an argument.
-                let data = ClauseData::Requirement {
+                let data = OmpClausePayload::Requirement {
                     requirement: RequireModifier::ImplementationDefined(name),
                     required: None,
                 };
@@ -140,59 +140,59 @@ impl Parser<'_> {
 
         let mut alias = None;
         let data = match kind {
-            Kind::Nowait => ClauseData::Nowait {
+            Kind::Nowait => OmpClausePayload::Nowait {
                 do_not_synchronize: self.optional(has_argument, Self::value)?,
             },
-            Kind::Nogroup => ClauseData::Nogroup {
+            Kind::Nogroup => OmpClausePayload::Nogroup {
                 do_not_synchronize: self.optional(has_argument, Self::value)?,
             },
-            Kind::Untied => ClauseData::Untied {
+            Kind::Untied => OmpClausePayload::Untied {
                 can_change_threads: self.optional(has_argument, Self::value)?,
             },
-            Kind::Mergeable => ClauseData::Mergeable {
+            Kind::Mergeable => OmpClausePayload::Mergeable {
                 can_merge: self.optional(has_argument, Self::value)?,
             },
-            Kind::Full => ClauseData::Full {
+            Kind::Full => OmpClausePayload::Full {
                 fully_unroll: self.optional(has_argument, Self::value)?,
             },
-            Kind::Partial => ClauseData::Partial {
+            Kind::Partial => OmpClausePayload::Partial {
                 unroll_factor: self.optional(has_argument, Self::value)?,
             },
-            Kind::Threads => ClauseData::Threads {
+            Kind::Threads => OmpClausePayload::Threads {
                 apply_to_threads: self.optional(has_argument, Self::value)?,
             },
-            Kind::Simd => ClauseData::Simd {
+            Kind::Simd => OmpClausePayload::Simd {
                 apply_to_simd: self.optional(has_argument, Self::value)?,
             },
-            Kind::InitComplete => ClauseData::InitComplete {
+            Kind::InitComplete => OmpClausePayload::InitComplete {
                 create_init_phase: self.optional(has_argument, Self::value)?,
             },
-            Kind::Replayable => ClauseData::Replayable {
+            Kind::Replayable => OmpClausePayload::Replayable {
                 replayable_expression: self.optional(has_argument, Self::value)?,
             },
-            Kind::Indirect => ClauseData::Indirect {
+            Kind::Indirect => OmpClausePayload::Indirect {
                 invoked_by_fptr: self.optional(has_argument, Self::value)?,
             },
-            Kind::Safesync => ClauseData::Safesync {
+            Kind::Safesync => OmpClausePayload::Safesync {
                 width: self.optional(has_argument, Self::value)?,
             },
-            Kind::Transparent => ClauseData::Transparent {
+            Kind::Transparent => OmpClausePayload::Transparent {
                 impex_type: self.optional(has_argument, Self::value)?,
             },
-            Kind::GraphReset => ClauseData::GraphReset {
+            Kind::GraphReset => OmpClausePayload::GraphReset {
                 condition: self.optional(has_argument, Self::value)?,
             },
-            Kind::Ordered => ClauseData::Ordered {
+            Kind::Ordered => OmpClausePayload::Ordered {
                 n: self.optional(has_argument, Self::value)?,
             },
-            Kind::Inbranch | Kind::Notinbranch => ClauseData::Branch {
+            Kind::Inbranch | Kind::Notinbranch => OmpClausePayload::Branch {
                 kind,
                 condition: self.optional(has_argument, Self::value)?,
             },
             Kind::NoOpenmp
             | Kind::NoOpenmpConstructs
             | Kind::NoOpenmpRoutines
-            | Kind::NoParallelism => ClauseData::Assumption {
+            | Kind::NoParallelism => OmpClausePayload::Assumption {
                 kind,
                 can_assume: self.optional(has_argument, Self::value)?,
             },
@@ -216,56 +216,56 @@ impl Parser<'_> {
             Kind::SelfMaps => self.requirement(RequireModifier::SelfMaps, has_argument)?,
             Kind::DeviceSafesync => self.requirement(RequireModifier::DeviceSafesync, has_argument)?,
 
-            Kind::If => ClauseData::If {
+            Kind::If => OmpClausePayload::If {
                 condition: self.value()?,
             },
-            Kind::Final => ClauseData::Final {
+            Kind::Final => OmpClausePayload::Final {
                 condition: self.value()?,
             },
-            Kind::Holds => ClauseData::Holds {
+            Kind::Holds => OmpClausePayload::Holds {
                 condition: self.value()?,
             },
-            Kind::Nocontext => ClauseData::Nocontext {
+            Kind::Nocontext => OmpClausePayload::Nocontext {
                 condition: self.value()?,
             },
-            Kind::Novariants => ClauseData::Novariants {
+            Kind::Novariants => OmpClausePayload::Novariants {
                 condition: self.value()?,
             },
-            Kind::Collapse => ClauseData::Collapse { n: self.value()? },
-            Kind::ThreadLimit => ClauseData::ThreadLimit {
+            Kind::Collapse => OmpClausePayload::Collapse { n: self.value()? },
+            Kind::ThreadLimit => OmpClausePayload::ThreadLimit {
                 limit: self.value()?,
             },
-            Kind::Safelen => ClauseData::Safelen {
+            Kind::Safelen => OmpClausePayload::Safelen {
                 length: self.value()?,
             },
-            Kind::Simdlen => ClauseData::Simdlen {
+            Kind::Simdlen => OmpClausePayload::Simdlen {
                 length: self.value()?,
             },
-            Kind::Filter => ClauseData::Filter {
+            Kind::Filter => OmpClausePayload::Filter {
                 thread_num: self.value()?,
             },
-            Kind::Priority => ClauseData::Priority {
+            Kind::Priority => OmpClausePayload::Priority {
                 priority: self.value()?,
             },
-            Kind::Hint => ClauseData::Hint {
+            Kind::Hint => OmpClausePayload::Hint {
                 value: self.value()?,
             },
-            Kind::Allocator => ClauseData::Allocator {
+            Kind::Allocator => OmpClausePayload::Allocator {
                 allocator: self.value()?,
             },
-            Kind::Collector => ClauseData::Collector {
+            Kind::Collector => OmpClausePayload::Collector {
                 expression: self.value()?,
             },
-            Kind::Inductor => ClauseData::Inductor {
+            Kind::Inductor => OmpClausePayload::Inductor {
                 expression: self.inductor()?,
             },
-            Kind::Align => ClauseData::Align {
+            Kind::Align => OmpClausePayload::Align {
                 alignment: self.integer(IntegerRange::PowerOfTwo)?,
             },
-            Kind::GraphId => ClauseData::GraphId {
+            Kind::GraphId => OmpClausePayload::GraphId {
                 value: self.integer(IntegerRange::All)?,
             },
-            Kind::Message => ClauseData::Message {
+            Kind::Message => OmpClausePayload::Message {
                 value: self.text()?,
             },
             Kind::Looprange => {
@@ -274,58 +274,58 @@ impl Parser<'_> {
                     self.expect(&TokenKind::Comma)?;
                     (first, self.value()?)
                 };
-                ClauseData::Looprange { first, count }
+                OmpClausePayload::Looprange { first, count }
             }
-            Kind::Sizes => ClauseData::Sizes {
+            Kind::Sizes => OmpClausePayload::Sizes {
                 sizes: self.list(|parser| parser.integer(IntegerRange::Positive))?,
             },
-            Kind::Permutation => ClauseData::Permutation {
+            Kind::Permutation => OmpClausePayload::Permutation {
                 positions: self.permutation()?,
             },
-            Kind::Counts => ClauseData::Counts {
+            Kind::Counts => OmpClausePayload::Counts {
                 counts: self.counts()?,
             },
 
-            Kind::Private => ClauseData::Private {
+            Kind::Private => OmpClausePayload::Private {
                 items: self.variables()?,
             },
-            Kind::Shared => ClauseData::Shared {
+            Kind::Shared => OmpClausePayload::Shared {
                 items: self.variables()?,
             },
-            Kind::CopyIn => ClauseData::Copyin {
+            Kind::CopyIn => OmpClausePayload::Copyin {
                 items: self.variables()?,
             },
-            Kind::Copyprivate => ClauseData::Copyprivate {
+            Kind::Copyprivate => OmpClausePayload::Copyprivate {
                 items: self.variables()?,
             },
-            Kind::UseDevicePtr => ClauseData::UseDevicePtr {
+            Kind::UseDevicePtr => OmpClausePayload::UseDevicePtr {
                 items: self.variables()?,
             },
-            Kind::UseDeviceAddr => ClauseData::UseDeviceAddr {
+            Kind::UseDeviceAddr => OmpClausePayload::UseDeviceAddr {
                 items: self.variables()?,
             },
-            Kind::IsDevicePtr => ClauseData::IsDevicePtr {
+            Kind::IsDevicePtr => OmpClausePayload::IsDevicePtr {
                 items: self.variables()?,
             },
-            Kind::HasDeviceAddr => ClauseData::HasDeviceAddr {
+            Kind::HasDeviceAddr => OmpClausePayload::HasDeviceAddr {
                 items: self.variables()?,
             },
-            Kind::Link | Kind::Interop | Kind::Local | Kind::Nontemporal => ClauseData::ItemList {
+            Kind::Link | Kind::Interop | Kind::Local | Kind::Nontemporal => OmpClausePayload::ItemList {
                 kind,
                 items: self.variables()?,
             },
-            Kind::Uniform => ClauseData::Uniform {
+            Kind::Uniform => OmpClausePayload::Uniform {
                 parameters: self.list(|parser| {
                     Ok(ClauseItem::Identifier(
                         parser.identifier("name of a parameter")?,
                     ))
                 })?,
             },
-            Kind::Inclusive => ClauseData::Scan {
+            Kind::Inclusive => OmpClausePayload::Scan {
                 mode: ScanClauseMode::Inclusive,
                 items: self.variables()?,
             },
-            Kind::Exclusive => ClauseData::Scan {
+            Kind::Exclusive => OmpClausePayload::Scan {
                 mode: ScanClauseMode::Exclusive,
                 items: self.variables()?,
             },
@@ -360,14 +360,14 @@ impl Parser<'_> {
             Kind::NumTeams => self.num_teams()?,
             Kind::Grainsize => {
                 let (is_strict, grain) = self.strict_value()?;
-                ClauseData::Grainsize {
+                OmpClausePayload::Grainsize {
                     modifier: is_strict.then_some(GrainsizeModifier::Strict),
                     grain,
                 }
             }
             Kind::NumTasks => {
                 let (is_strict, num) = self.strict_value()?;
-                ClauseData::NumTasks {
+                OmpClausePayload::NumTasks {
                     modifier: is_strict.then_some(NumTasksModifier::Strict),
                     num,
                 }
@@ -377,14 +377,14 @@ impl Parser<'_> {
                     "`saved`",
                     &[(Keyword::Saved, FirstprivateModifier::Saved)],
                 )?;
-                ClauseData::Firstprivate { modifier, items }
+                OmpClausePayload::Firstprivate { modifier, items }
             }
             Kind::Lastprivate => {
                 let (modifier, items) = self.modified_variables(
                     "`conditional`",
                     &[(Keyword::Conditional, LastprivateModifier::Conditional)],
                 )?;
-                ClauseData::Lastprivate { modifier, items }
+                OmpClausePayload::Lastprivate { modifier, items }
             }
             Kind::Allocate => self.allocate()?,
             Kind::Aligned => self.aligned()?,
@@ -394,18 +394,18 @@ impl Parser<'_> {
             Kind::Defaultmap => self.defaultmap()?,
             Kind::Default => self.default_sharing()?,
 
-            Kind::Detach => ClauseData::Detach {
+            Kind::Detach => OmpClausePayload::Detach {
                 event: self.variable()?,
             },
-            Kind::Use => ClauseData::Use {
+            Kind::Use => OmpClausePayload::Use {
                 interop_var: self.variable()?,
             },
-            Kind::Destroy => ClauseData::Destroy {
+            Kind::Destroy => OmpClausePayload::Destroy {
                 variable: self.optional(has_argument, Self::variable)?,
             },
             Kind::DepobjUpdate => self.depobj_update()?,
 
-            Kind::Bind => ClauseData::Bind(self.choice(
+            Kind::Bind => OmpClausePayload::Bind(self.choice(
                 "`teams`, `parallel` or `thread`",
                 &[
                     (Keyword::Teams, BindModifier::Teams),
@@ -418,7 +418,7 @@ impl Parser<'_> {
                 if self.kind().keyword() == Some(Keyword::Master) {
                     alias = Some(OmpClauseSourceAlias::ProcBindMaster);
                 }
-                ClauseData::ProcBind(self.choice(
+                OmpClausePayload::ProcBind(self.choice(
                     "`primary`, `close` or `spread`",
                     &[
                         (Keyword::Primary, ProcBind::Primary),
@@ -428,7 +428,7 @@ impl Parser<'_> {
                     ],
                 )?)
             }
-            Kind::DeviceType => ClauseData::DeviceType(self.choice(
+            Kind::DeviceType => OmpClausePayload::DeviceType(self.choice(
                 "`host`, `nohost` or `any`",
                 &[
                     (Keyword::Host, DeviceType::Host),
@@ -436,28 +436,28 @@ impl Parser<'_> {
                     (Keyword::Any, DeviceType::Any),
                 ],
             )?),
-            Kind::At => ClauseData::At(self.choice(
+            Kind::At => OmpClausePayload::At(self.choice(
                 "`compilation` or `execution`",
                 &[
                     (Keyword::Compilation, AtKind::Compilation),
                     (Keyword::Execution, AtKind::Execution),
                 ],
             )?),
-            Kind::Severity => ClauseData::Severity(self.choice(
+            Kind::Severity => OmpClausePayload::Severity(self.choice(
                 "`fatal` or `warning`",
                 &[
                     (Keyword::Fatal, SeverityKind::Fatal),
                     (Keyword::Warning, SeverityKind::Warning),
                 ],
             )?),
-            Kind::Threadset => ClauseData::Threadset(self.choice(
+            Kind::Threadset => OmpClausePayload::Threadset(self.choice(
                 "`omp_pool` or `omp_team`",
                 &[
                     (Keyword::OmpPool, ThreadsetKind::OmpPool),
                     (Keyword::OmpTeam, ThreadsetKind::OmpTeam),
                 ],
             )?),
-            Kind::Memscope => ClauseData::Memscope(self.choice(
+            Kind::Memscope => OmpClausePayload::Memscope(self.choice(
                 "`all`, `cgroup` or `device`",
                 &[
                     (Keyword::All, MemscopeKind::All),
@@ -466,11 +466,11 @@ impl Parser<'_> {
                 ],
             )?),
             Kind::Order => self.order()?,
-            Kind::AtomicDefaultMemOrder => ClauseData::Requirement {
+            Kind::AtomicDefaultMemOrder => OmpClausePayload::Requirement {
                 requirement: RequireModifier::AtomicDefaultMemOrder(self.memory_order_name()?),
                 required: None,
             },
-            Kind::Fail => ClauseData::Fail {
+            Kind::Fail => OmpClausePayload::Fail {
                 order: self
                     .optional(has_argument, Self::memory_order_name)?
                     .unwrap_or(MemoryOrder::SeqCst),
@@ -483,10 +483,10 @@ impl Parser<'_> {
             Kind::UsesAllocators => self.uses_allocators()?,
             Kind::Reduction | Kind::InReduction | Kind::TaskReduction => self.reduction(kind)?,
             Kind::Induction => self.induction()?,
-            Kind::Absent => ClauseData::Absent {
+            Kind::Absent => OmpClausePayload::Absent {
                 directives: self.list(Self::directive_name)?,
             },
-            Kind::Contains => ClauseData::Contains {
+            Kind::Contains => OmpClausePayload::Contains {
                 directives: self.list(Self::directive_name)?,
             },
 
@@ -536,8 +536,8 @@ impl Parser<'_> {
         &mut self,
         order: MemoryOrder,
         has_argument: bool,
-    ) -> Result<ClauseData, ParseError> {
-        Ok(ClauseData::MemoryOrder {
+    ) -> Result<OmpClausePayload, ParseError> {
+        Ok(OmpClausePayload::MemoryOrder {
             order,
             use_semantics: self.optional(has_argument, Self::value)?,
         })
@@ -547,8 +547,8 @@ impl Parser<'_> {
         &mut self,
         op: AtomicOp,
         has_argument: bool,
-    ) -> Result<ClauseData, ParseError> {
-        Ok(ClauseData::AtomicOperation {
+    ) -> Result<OmpClausePayload, ParseError> {
+        Ok(OmpClausePayload::AtomicOperation {
             op,
             use_semantics: self.optional(has_argument, Self::value)?,
         })
@@ -558,8 +558,8 @@ impl Parser<'_> {
         &mut self,
         kind: ExtendedAtomicKind,
         has_argument: bool,
-    ) -> Result<ClauseData, ParseError> {
-        Ok(ClauseData::ExtendedAtomic {
+    ) -> Result<OmpClausePayload, ParseError> {
+        Ok(OmpClausePayload::ExtendedAtomic {
             kind,
             use_semantics: self.optional(has_argument, Self::value)?,
         })
@@ -569,8 +569,8 @@ impl Parser<'_> {
         &mut self,
         requirement: RequireModifier,
         has_argument: bool,
-    ) -> Result<ClauseData, ParseError> {
-        Ok(ClauseData::Requirement {
+    ) -> Result<OmpClausePayload, ParseError> {
+        Ok(OmpClausePayload::Requirement {
             requirement,
             required: self.optional(has_argument, Self::value)?,
         })
@@ -618,7 +618,7 @@ impl Parser<'_> {
     }
 
     /// `(automap : list)` in Fortran, or `(list)`
-    fn enter(&mut self) -> Result<ClauseData, ParseError> {
+    fn enter(&mut self) -> Result<OmpClausePayload, ParseError> {
         let automap = self.language() == HostLanguage::Fortran
             && self.kind().keyword() == Some(Keyword::Automap)
             && *self.next_kind() == TokenKind::Colon;
@@ -626,7 +626,7 @@ impl Parser<'_> {
             self.advance();
             self.advance();
         }
-        Ok(ClauseData::Enter {
+        Ok(OmpClausePayload::Enter {
             automap,
             items: self.variables()?,
         })
@@ -649,9 +649,9 @@ impl Parser<'_> {
     }
 
     /// `[ancestor :] value`, or `*` for all devices
-    fn device(&mut self) -> Result<ClauseData, ParseError> {
+    fn device(&mut self) -> Result<OmpClausePayload, ParseError> {
         if *self.next_kind() == TokenKind::RightParen && self.eat(&TokenKind::Star) {
-            return Ok(ClauseData::AllDevices);
+            return Ok(OmpClausePayload::AllDevices);
         }
         let modifier = self.modifier(
             "`ancestor` or `device_num`",
@@ -660,23 +660,23 @@ impl Parser<'_> {
                 (Keyword::DeviceNum, DeviceModifier::DeviceNum),
             ],
         )?;
-        Ok(ClauseData::Device {
+        Ok(OmpClausePayload::Device {
             modifier,
             device_num: self.value()?,
         })
     }
 
     /// `([strict :] list of numbers)`
-    fn num_threads(&mut self) -> Result<ClauseData, ParseError> {
+    fn num_threads(&mut self) -> Result<OmpClausePayload, ParseError> {
         let strict = self.modifier("`strict`", &[(Keyword::Strict, ())])?;
-        Ok(ClauseData::NumThreads {
+        Ok(OmpClausePayload::NumThreads {
             strict: strict.is_some(),
             nthreads: self.list(|parser| parser.integer(IntegerRange::Positive))?,
         })
     }
 
     /// `([lower :] upper)`
-    fn num_teams(&mut self) -> Result<ClauseData, ParseError> {
+    fn num_teams(&mut self) -> Result<OmpClausePayload, ParseError> {
         let error = self.invalid_clause(ClauseError::LowerBoundAboveUpperBound);
         let lower_bound = if self.at_modifiers() {
             let lower = self.integer(IntegerRange::Positive)?;
@@ -693,14 +693,14 @@ impl Parser<'_> {
         {
             return Err(error);
         }
-        Ok(ClauseData::NumTeams {
+        Ok(OmpClausePayload::NumTeams {
             lower_bound,
             upper_bound,
         })
     }
 
     /// `(allocator : list)` or `(allocator(…), align(…) : list)`
-    fn allocate(&mut self) -> Result<ClauseData, ParseError> {
+    fn allocate(&mut self) -> Result<OmpClausePayload, ParseError> {
         let mut allocator = None;
         let mut alignment = None;
         let mut source_syntax = AllocateSourceSyntax::Unmodified;
@@ -728,7 +728,7 @@ impl Parser<'_> {
             }
             self.expect(&TokenKind::Colon)?;
         }
-        Ok(ClauseData::Allocate {
+        Ok(OmpClausePayload::Allocate {
             allocator,
             alignment,
             items: self.variables()?,
@@ -737,19 +737,19 @@ impl Parser<'_> {
     }
 
     /// `(list [: alignment])`
-    fn aligned(&mut self) -> Result<ClauseData, ParseError> {
+    fn aligned(&mut self) -> Result<OmpClausePayload, ParseError> {
         let items = self.variables()?;
         let alignment = if self.eat(&TokenKind::Colon) {
             Some(self.integer(IntegerRange::PowerOfTwo)?)
         } else {
             None
         };
-        Ok(ClauseData::Aligned { items, alignment })
+        Ok(OmpClausePayload::Aligned { items, alignment })
     }
 
     /// `(list : val, step(2))`, `(list : 2)` or, up to OpenMP 5.1,
     /// `(val(list) : 2)`
-    fn linear(&mut self) -> Result<ClauseData, ParseError> {
+    fn linear(&mut self) -> Result<OmpClausePayload, ParseError> {
         if let Some(modifier) = self.linear_modifier()
             && *self.next_kind() == TokenKind::LeftParen
         {
@@ -760,7 +760,7 @@ impl Parser<'_> {
             } else {
                 None
             };
-            return Ok(ClauseData::Linear {
+            return Ok(OmpClausePayload::Linear {
                 modifier: Some(modifier),
                 items,
                 step,
@@ -789,7 +789,7 @@ impl Parser<'_> {
                 step = Some(self.value()?);
             }
         }
-        Ok(ClauseData::Linear {
+        Ok(OmpClausePayload::Linear {
             modifier,
             items,
             step,
@@ -840,7 +840,7 @@ impl Parser<'_> {
     }
 
     /// `([modifiers :] kind [, chunk size])`
-    fn schedule(&mut self) -> Result<ClauseData, ParseError> {
+    fn schedule(&mut self) -> Result<OmpClausePayload, ParseError> {
         let error = self.invalid_clause(ClauseError::ConflictingModifiers);
         let mut modifiers = Vec::new();
         if self.at_modifiers() {
@@ -882,15 +882,15 @@ impl Parser<'_> {
         if chunk_size.is_some() && matches!(kind, ScheduleKind::Auto | ScheduleKind::Runtime) {
             return Err(error);
         }
-        Ok(ClauseData::Schedule {
+        Ok(OmpClausePayload::Schedule {
             kind,
             modifiers,
             chunk_size,
         })
     }
 
-    fn dist_schedule(&mut self) -> Result<ClauseData, ParseError> {
-        Ok(ClauseData::DistSchedule {
+    fn dist_schedule(&mut self) -> Result<OmpClausePayload, ParseError> {
+        Ok(OmpClausePayload::DistSchedule {
             kind: self.choice("`static`", &[(Keyword::Static, ScheduleKind::Static)])?,
             chunk_size: self.chunk_size()?,
         })
@@ -905,7 +905,7 @@ impl Parser<'_> {
     }
 
     /// `(behavior [: category])`
-    fn defaultmap(&mut self) -> Result<ClauseData, ParseError> {
+    fn defaultmap(&mut self) -> Result<OmpClausePayload, ParseError> {
         let behavior = self.choice(
             "behavior of `defaultmap`",
             &[
@@ -922,14 +922,14 @@ impl Parser<'_> {
                 (Keyword::Storage, DefaultmapBehavior::Storage),
             ],
         )?;
-        Ok(ClauseData::Defaultmap {
+        Ok(OmpClausePayload::Defaultmap {
             behavior,
             category: self.variable_category()?,
         })
     }
 
     /// `sharing [: category]`
-    fn default_sharing(&mut self) -> Result<ClauseData, ParseError> {
+    fn default_sharing(&mut self) -> Result<OmpClausePayload, ParseError> {
         let kind = self.choice(
             "data-sharing attribute",
             &[
@@ -939,7 +939,7 @@ impl Parser<'_> {
                 (Keyword::Firstprivate, DefaultKind::Firstprivate),
             ],
         )?;
-        Ok(ClauseData::Default {
+        Ok(OmpClausePayload::Default {
             category: self.variable_category()?,
             kind,
         })
@@ -982,7 +982,7 @@ impl Parser<'_> {
     }
 
     /// `(inout)`, and since OpenMP 6.0 `(inout : object)`
-    fn depobj_update(&mut self) -> Result<ClauseData, ParseError> {
+    fn depobj_update(&mut self) -> Result<OmpClausePayload, ParseError> {
         let dependence = self.choice(
             "dependence type",
             &[
@@ -1001,14 +1001,14 @@ impl Parser<'_> {
         } else {
             None
         };
-        Ok(ClauseData::DepobjUpdate {
+        Ok(OmpClausePayload::DepobjUpdate {
             dependence,
             variable,
         })
     }
 
     /// `(concurrent)` or `(reproducible : concurrent)`
-    fn order(&mut self) -> Result<ClauseData, ParseError> {
+    fn order(&mut self) -> Result<OmpClausePayload, ParseError> {
         let modifier = if *self.next_kind() == TokenKind::Colon {
             let modifier = self.choice(
                 "`reproducible` or `unconstrained`",
@@ -1026,7 +1026,7 @@ impl Parser<'_> {
             "`concurrent`",
             &[(Keyword::Concurrent, OrderKind::Concurrent)],
         )?;
-        Ok(ClauseData::Order { modifier, kind })
+        Ok(OmpClausePayload::Order { modifier, kind })
     }
 }
 

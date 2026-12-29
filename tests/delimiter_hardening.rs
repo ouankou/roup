@@ -4,7 +4,7 @@ use roup::ast::{
     OmpSelectorTraitValue,
 };
 use roup::host::Initializer;
-use roup::ir::{ClauseData, ClauseItem};
+use roup::ir::{ClauseItem, OmpClausePayload};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -23,7 +23,7 @@ fn parse(source: &str) -> ParsedOpenMpDirective {
 fn commas_and_delimiters_inside_comments_do_not_split_variable_lists() {
     parse("#pragma omp parallel private/* clause trivia */(a)");
     let private = parse("#pragma omp parallel private(a /*, ) ] } : ?*/, b)");
-    let ClauseData::Private { items } = private.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Private { items } = private.directive().clauses()[0].payload() else {
         panic!("expected a private payload");
     };
     assert!(matches!(
@@ -33,7 +33,7 @@ fn commas_and_delimiters_inside_comments_do_not_split_variable_lists() {
     ));
 
     let mapped = parse("#pragma omp target map(to: a /*, ) ] } : ?*/, b)");
-    let ClauseData::Map { locators, .. } = mapped.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Map { locators, .. } = mapped.directive().clauses()[0].payload() else {
         panic!("expected a map payload");
     };
     assert_eq!(locators.len(), 2);
@@ -67,7 +67,7 @@ fn selector_delimiters_inside_string_literals_are_data() {
         ),
     ] {
         let parsed = parse(source);
-        let ClauseData::MetadirectiveSelector { selector, .. } =
+        let OmpClausePayload::MetadirectiveSelector { selector, .. } =
             parsed.directive().clauses()[0].payload()
         else {
             panic!("expected a typed selector");
@@ -116,7 +116,7 @@ fn iterator_ranges_use_top_level_colons_only() {
     let parsed = parse(
         "#pragma omp target map(iterator(int i=flag ? 0 : 1 /* : , ) */:n:f(\":\", 1)), to: a)",
     );
-    let ClauseData::Map { iterators, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Map { iterators, .. } = parsed.directive().clauses()[0].payload() else {
         panic!("expected map payload");
     };
     assert_eq!(iterators.len(), 1);

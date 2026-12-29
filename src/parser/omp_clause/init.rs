@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use super::{ClauseError, IntegerRange, KnownInteger, ParseError, Parser, known_integer};
 use crate::host::{ExprKind, HostLanguage, Literal, ParseErrorKind, StringLiteral, TokenKind};
 use crate::ir::{
-    AdjustArgsModifier, ClauseData, DepobjUpdateDependence, OmpAppendOperation,
+    AdjustArgsModifier, DepobjUpdateDependence, OmpAppendOperation, OmpClausePayload,
     OmpForeignRuntimeIdentifier, OmpInteropInitModifiers, OmpInteropType, OmpParameterListItem,
     OmpParameterRange, OmpPreferenceSelector, OmpPreferenceSpecification,
 };
@@ -14,7 +14,7 @@ use crate::keyword::Keyword;
 
 impl Parser<'_> {
     /// `dependence type(locator) : variable`
-    pub(super) fn init_depobj(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn init_depobj(&mut self) -> Result<OmpClausePayload, ParseError> {
         let dependence = self.choice(
             "dependence type",
             &[
@@ -30,7 +30,7 @@ impl Parser<'_> {
         )?;
         let locator = self.parenthesized(Self::locator)?;
         self.expect(&TokenKind::Colon)?;
-        Ok(ClauseData::InitDepobj {
+        Ok(OmpClausePayload::InitDepobj {
             dependence,
             locator,
             variable: self.variable()?,
@@ -38,13 +38,13 @@ impl Parser<'_> {
     }
 
     /// `modifiers : variable`
-    pub(super) fn init_interop(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn init_interop(&mut self) -> Result<OmpClausePayload, ParseError> {
         let OmpInteropInitModifiers {
             interop_types,
             preferences,
         } = self.interop_modifiers()?;
         self.expect(&TokenKind::Colon)?;
-        Ok(ClauseData::InitInterop {
+        Ok(OmpClausePayload::InitInterop {
             interop_types,
             preferences,
             variable: self.variable()?,
@@ -138,18 +138,18 @@ impl Parser<'_> {
     }
 
     /// `interop(modifiers), …`
-    pub(super) fn append_args(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn append_args(&mut self) -> Result<OmpClausePayload, ParseError> {
         let operations = self.list(|parser| {
             parser.choice("`interop(…)`", &[(Keyword::Interop, ())])?;
             parser
                 .parenthesized(Self::interop_modifiers)
                 .map(OmpAppendOperation::Interop)
         })?;
-        Ok(ClauseData::AppendArgs { operations })
+        Ok(OmpClausePayload::AppendArgs { operations })
     }
 
     /// `operation : list of parameters`
-    pub(super) fn adjust_args(&mut self) -> Result<ClauseData, ParseError> {
+    pub(super) fn adjust_args(&mut self) -> Result<OmpClausePayload, ParseError> {
         // C has no references.
         if self.language() == HostLanguage::C
             && self.kind().keyword() == Some(Keyword::NeedDeviceAddr)
@@ -165,7 +165,7 @@ impl Parser<'_> {
             ],
         )?;
         self.expect(&TokenKind::Colon)?;
-        Ok(ClauseData::AdjustArgs {
+        Ok(OmpClausePayload::AdjustArgs {
             operation,
             parameters: self.list(Self::parameter)?,
         })

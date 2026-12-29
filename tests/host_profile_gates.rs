@@ -1,7 +1,7 @@
 use roup::api::{OpenAccConfig, OpenMpConfig};
 use roup::ast::OmpReductionIdentifier;
 use roup::host::{ExprKind, TypeName};
-use roup::ir::{ClauseData, Expression};
+use roup::ir::{Expression, OmpClausePayload};
 use roup::version::SourceForm;
 use roup::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 
@@ -300,7 +300,8 @@ fn case_sensitive_user_defined_reduction_identifiers_are_preserved() {
         .parse("#pragma omp parallel reduction(MyReduction: value)")
         .expect("a distinct user-defined reduction identifier is valid");
 
-    let ClauseData::Reduction { operator, .. } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::Reduction { operator, .. } = parsed.directive().clauses()[0].payload()
+    else {
         panic!("expected a typed reduction payload");
     };
     let OmpReductionIdentifier::Name(identifier) = operator else {

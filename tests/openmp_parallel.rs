@@ -1,7 +1,7 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind, OmpReductionIdentifier};
 use roup::host::{BinaryOp, Expr, ExprKind, Literal, TypeOrExpression};
-use roup::ir::{ClauseData, ClauseItem, ProcBind, ScheduleKind};
+use roup::ir::{ClauseItem, OmpClausePayload, ProcBind, ScheduleKind};
 use roup::version::{CStandard, CppStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn parser() -> OpenMpParser {
@@ -52,12 +52,12 @@ fn parallel_clauses_are_typed_at_the_public_boundary() {
         ]
     );
 
-    let ClauseData::Private { items } = directive.clauses()[0].payload() else {
+    let OmpClausePayload::Private { items } = directive.clauses()[0].payload() else {
         panic!("private must have a typed private payload");
     };
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["a", "b"]);
 
-    let ClauseData::Firstprivate {
+    let OmpClausePayload::Firstprivate {
         modifier: None,
         items,
     } = directive.clauses()[1].payload()
@@ -66,13 +66,13 @@ fn parallel_clauses_are_typed_at_the_public_boundary() {
     };
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["c"]);
 
-    let ClauseData::NumThreads { nthreads, .. } = directive.clauses()[2].payload() else {
+    let OmpClausePayload::NumThreads { nthreads, .. } = directive.clauses()[2].payload() else {
         panic!("num_threads must retain an expression AST");
     };
     assert_eq!(nthreads[0].to_string(), "4");
     assert_eq!(
         directive.clauses()[3].payload(),
-        &ClauseData::ProcBind(ProcBind::Close)
+        &OmpClausePayload::ProcBind(ProcBind::Close)
     );
 }
 
@@ -86,7 +86,7 @@ fn combined_parallel_loop_preserves_typed_modifier_payloads() {
     let directive = parsed.directive();
 
     assert_eq!(directive.kind(), OmpDirectiveKind::ParallelForSimd);
-    let ClauseData::Schedule {
+    let OmpClausePayload::Schedule {
         kind,
         modifiers,
         chunk_size,
@@ -101,7 +101,7 @@ fn combined_parallel_loop_preserves_typed_modifier_payloads() {
         Some("4")
     );
 
-    let ClauseData::Reduction {
+    let OmpClausePayload::Reduction {
         modifiers,
         operator,
         items,
@@ -130,7 +130,7 @@ fn historical_proc_bind_master_is_accepted_and_canonicalized_in_six_zero() {
 
     assert_eq!(
         parsed.directive().clauses()[0].payload(),
-        &ClauseData::ProcBind(ProcBind::Primary)
+        &OmpClausePayload::ProcBind(ProcBind::Primary)
     );
 }
 
@@ -151,7 +151,7 @@ fn cpp_if_relational_chain_is_not_misclassified_as_a_template_id() {
         let parsed = parser
             .parse(source)
             .expect("ordinary C++ relational expression must remain viable");
-        let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+        let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
             panic!("if clause must retain a typed condition")
         };
         assert!(
@@ -175,7 +175,7 @@ fn cpp_if_relational_chain_is_not_misclassified_as_a_template_id() {
     let parsed = parser
         .parse("#pragma omp parallel if(factory<int>(value))")
         .expect("a tightly spelled template-id followed by call arguments must remain a call");
-    let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("if clause must retain a typed condition")
     };
     assert!(matches!(
@@ -208,7 +208,7 @@ fn cpp_if_preserves_template_id_values_before_binary_plus_and_minus() {
         let parsed = parser
             .parse(source)
             .expect("a tightly spelled template-id may be a binary operand");
-        let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+        let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
             panic!("if clause must retain a typed condition")
         };
         assert!(matches!(
@@ -232,7 +232,7 @@ fn cpp_if_accepts_a_template_qualified_static_member() {
     let parsed = parser
         .parse("#pragma omp parallel if(Trait<int>::enabled)")
         .expect("a template-id may qualify a static member");
-    let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("if clause must retain a typed condition")
     };
     let ExprKind::Name(name) = &condition.ast().kind else {
@@ -257,7 +257,7 @@ fn cpp_if_retains_expression_valued_template_arguments() {
     let parsed = parser
         .parse("#pragma omp parallel if(Trait<4>::enabled)")
         .expect("a non-type template argument must remain a typed expression");
-    let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("if clause must retain a typed condition")
     };
     let ExprKind::Name(name) = &condition.ast().kind else {
@@ -273,7 +273,7 @@ fn cpp_if_retains_expression_valued_template_arguments() {
     let parsed = parser
         .parse("#pragma omp parallel if(factory<int, 4, N, (N > 0)>())")
         .expect("mixed type, value, and dependent template arguments must parse");
-    let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+    let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("if clause must retain a typed condition")
     };
     let ExprKind::Call { callee, .. } = &condition.ast().kind else {
@@ -312,7 +312,7 @@ fn cpp_if_accepts_nested_template_ids_with_combined_closers() {
         let parsed = parser
             .parse(source)
             .expect("combined template closers must remain typed C++ syntax");
-        let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
+        let OmpClausePayload::If { condition } = parsed.directive().clauses()[0].payload() else {
             panic!("if clause must retain a typed condition")
         };
         assert_eq!(condition.to_string(), expected);

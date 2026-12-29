@@ -5,7 +5,7 @@ use roup::ast::{
     OmpSelectorTraitValue, OmpSelectorVendor,
 };
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::ir::{ClauseData, MemoryOrder, RequireModifier};
+use roup::ir::{MemoryOrder, OmpClausePayload, RequireModifier};
 use roup::validation::{
     IntegerEvaluation, LogicalEvaluation, OmpClauseSite, OmpExpressionSite, SemanticFacts,
     validate_openmp_with_facts,
@@ -24,7 +24,7 @@ fn parse(version: OpenMpVersion, source: &str) -> Result<ParsedOpenMpDirective, 
 }
 
 fn selector(parsed: &ParsedOpenMpDirective) -> &roup::ast::OmpSelector {
-    let ClauseData::MetadirectiveSelector { selector, .. } =
+    let OmpClausePayload::MetadirectiveSelector { selector, .. } =
         parsed.directive().clauses()[0].payload()
     else {
         panic!("expected a typed selector payload");
