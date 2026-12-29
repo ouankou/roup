@@ -2699,6 +2699,18 @@ pub enum AccDataKind {
     Delete,
 }
 
+impl OmpClauseKind {
+    /// Whether the clause's modifiers stand behind its arguments, as in
+    /// `aligned(pointer: 64)`.
+    #[must_use]
+    pub const fn has_modifiers_behind_arguments(self) -> bool {
+        matches!(
+            self,
+            Self::Aligned | Self::Default | Self::Defaultmap | Self::Linear
+        )
+    }
+}
+
 fn omp_parameter_matches_kind(
     kind: OmpDirectiveKind,
     parameter: Option<&OmpDirectiveParameter>,

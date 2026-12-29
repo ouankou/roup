@@ -494,22 +494,9 @@ fn parse_openmp_reduction_like_clause<'a>(
 
     let (rest, parenthesized) = parse_parenthesized(input, case_insensitive)?;
     let content = parenthesized.content;
-    let (first_segment, first_values_segment) = crate::ir::lang::split_once_top_level(content, ':')
+    let (modifiers_segment, values_segment) = crate::ir::lang::split_once_top_level(content, ':')
         .map_err(|_| nom::Err::Error(Error::new(rest, ErrorKind::Tag)))?
         .ok_or_else(|| nom::Err::Error(Error::new(rest, ErrorKind::Tag)))?;
-    let (directive_name_modifier, modifiers_segment, values_segment) =
-        if let Some((reduction_header, values)) =
-            crate::ir::lang::split_once_top_level(first_values_segment, ':')
-                .map_err(|_| nom::Err::Error(Error::new(rest, ErrorKind::Tag)))?
-        {
-            (
-                Some(std::borrow::Cow::Borrowed(first_segment.trim())),
-                reduction_header,
-                values,
-            )
-        } else {
-            (None, first_segment, first_values_segment)
-        };
     let modifiers_segment = modifiers_segment.trim();
 
     let variables_source = values_segment.trim();
@@ -523,21 +510,20 @@ fn parse_openmp_reduction_like_clause<'a>(
     let Some(operator_token) = tokens.last().map(|token| token.trim()) else {
         return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
     };
-    let modifier_tokens = if allow_modifiers && tokens.len() > 1 {
-        &tokens[..tokens.len() - 1]
-    } else if tokens.len() == 1 {
-        &[][..]
-    } else {
-        return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
-    };
-
+    let mut directive_name_modifier = None;
     let mut modifiers = Vec::new();
     let mut modifier_items = Vec::new();
-    for modifier_token in modifier_tokens {
-        let Some((modifier, items)) =
-            map_reduction_modifier(modifier_token.trim(), case_insensitive)
-        else {
-            return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
+    for modifier_token in &tokens[..tokens.len() - 1] {
+        let reduction_modifier = allow_modifiers
+            .then(|| map_reduction_modifier(modifier_token.trim(), case_insensitive))
+            .flatten();
+        let Some((modifier, items)) = reduction_modifier else {
+            // Every clause can also name the construct that it applies to.
+            let name = std::borrow::Cow::Borrowed(modifier_token.trim());
+            if directive_name_modifier.replace(name).is_some() {
+                return Err(nom::Err::Error(Error::new(rest, ErrorKind::Tag)));
+            }
+            continue;
         };
         modifiers.push(modifier);
         modifier_items.push(items);

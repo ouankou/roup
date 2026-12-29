@@ -115,7 +115,7 @@ fn num_teams_preserves_distinct_lower_and_upper_bounds() {
 
 #[test]
 fn default_variable_categories_are_typed_and_host_gated() {
-    let parsed = c("#pragma omp target default(scalar: private)").unwrap();
+    let parsed = c("#pragma omp target default(private: scalar)").unwrap();
     assert!(matches!(
         parsed.directive().clauses()[0].payload(),
         ClauseData::Default {
@@ -126,19 +126,20 @@ fn default_variable_categories_are_typed_and_host_gated() {
     assert!(
         c_exact(
             OpenMpVersion::V5_2,
-            "#pragma omp target default(scalar: private)",
+            "#pragma omp target default(private: scalar)",
         )
         .is_err()
     );
     c_exact(
         OpenMpVersion::V6_0,
-        "#pragma omp target default(scalar: private)",
+        "#pragma omp target default(private: scalar)",
     )
     .unwrap();
 
-    assert!(c("#pragma omp target default(allocatable: private)").is_err());
-    fortran("!$omp target default(allocatable: private)").unwrap();
-    assert!(c("#pragma omp target default(typo: private)").is_err());
+    assert!(c("#pragma omp target default(private: allocatable)").is_err());
+    fortran("!$omp target default(private: allocatable)").unwrap();
+    assert!(c("#pragma omp target default(private: typo)").is_err());
+    assert!(c("#pragma omp target default(scalar: private)").is_err());
 }
 
 #[test]

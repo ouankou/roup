@@ -4178,7 +4178,7 @@ fn parse_default_clause_data(
     };
     let kind_str = content.as_ref().trim();
     let (category, kind_str) =
-        if let Some((category, value)) = lang::split_once_top_level(kind_str, ':')? {
+        if let Some((value, category)) = lang::split_once_top_level(kind_str, ':')? {
             let category = parse_defaultmap_category(category.trim(), config)?;
             if category == DefaultmapCategory::Allocatable
                 && !matches!(config.host_language(), HostLanguage::Fortran)
@@ -5124,7 +5124,7 @@ fn parse_nonrecursive_clause_data<'a>(
             }
         }
 
-        // affinity([iterator(...),] locator-list)
+        // affinity([iterator(...):] locator-list)
         ClauseName::Affinity => {
             if let ClauseKind::Parenthesized(ref content) = clause.kind {
                 let content = content.as_ref().trim();
@@ -5142,11 +5142,11 @@ fn parse_nonrecursive_clause_data<'a>(
                     let separator = if config.source_extensions() {
                         rest.strip_prefix(',').or_else(|| rest.strip_prefix(':'))
                     } else {
-                        rest.strip_prefix(',')
+                        rest.strip_prefix(':')
                     };
                     let Some(rest) = separator else {
                         return Err(ConversionError::InvalidClauseSyntax(
-                            "affinity iterator modifier must be followed by a comma".to_string(),
+                            "affinity iterator modifier must be followed by a colon".to_string(),
                         ));
                     };
                     rest.trim_start()

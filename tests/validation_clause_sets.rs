@@ -181,13 +181,13 @@ fn openmp_if_targets_and_defaultmap_categories_cannot_overlap() {
 #[test]
 fn openmp_default_categories_are_independently_repeatable_but_cannot_overlap() {
     omp()
-        .parse("#pragma omp target default(scalar: private) default(aggregate: firstprivate)")
+        .parse("#pragma omp target default(private: scalar) default(firstprivate: aggregate)")
         .expect("distinct OpenMP 6 default categories may be specified independently");
 
     for source in [
-        "#pragma omp target default(scalar: private) default(scalar: firstprivate)",
-        "#pragma omp target default(none) default(scalar: private)",
-        "#pragma omp target default(scalar: private) default(all: firstprivate)",
+        "#pragma omp target default(private: scalar) default(firstprivate: scalar)",
+        "#pragma omp target default(none) default(private: scalar)",
+        "#pragma omp target default(private: scalar) default(firstprivate: all)",
     ] {
         assert!(
             omp().parse(source).is_err(),
@@ -197,7 +197,7 @@ fn openmp_default_categories_are_independently_repeatable_but_cannot_overlap() {
 
     assert!(
         omp()
-            .parse("#pragma omp parallel default(scalar: private)")
+            .parse("#pragma omp parallel default(private: scalar)")
             .is_err(),
         "categorized defaults are limited to target and target_data"
     );
