@@ -99,6 +99,12 @@ cc -std=c11 -Wall -Wextra -Werror -Icrates/roup-capi/include \
     -fsyntax-only crates/roup-capi/tests/header_c11.c
 c++ -std=c++17 -Wall -Wextra -Werror -Icrates/roup-capi/include \
     -fsyntax-only crates/roup-capi/tests/header_cpp17.cpp
+cc -std=c11 -Wall -Wextra -Werror -Icrates/roup-capi/include \
+    crates/roup-capi/tests/corpus.c -Ltarget/release -lroup_capi \
+    -Wl,-rpath,"$ROOT_DIR/target/release" -o target/release/capi-corpus
+target/release/capi-corpus tests/corpus/*.txt
+target/release/capi-corpus --print tests/corpus/*-contracts.txt |
+    diff -u crates/roup-capi/tests/contracts.txt -
 
 cmake -S compat/ompparser -B target/compat/ompparser -DCMAKE_BUILD_TYPE=Release
 cmake --build target/compat/ompparser --parallel

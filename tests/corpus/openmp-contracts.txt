@@ -1,0 +1,97 @@
+[C]
+#pragma omp declare variant(base:fast<int>) match(construct={parallel})
+  ! UnexpectedToken
+#pragma omp parallel private(value, array[0:length])
+#pragma omp ordered depend(sink: i - 1)
+#pragma omp ordered depend (sink : i - 1)
+#pragma omp parallel if(flag)
+#pragma omp simd linear(a: 1) linear(b: 1)
+#pragma omp task depend(in: a) depend(in: b)
+#pragma omp task threadset(task: omp_pool)
+#pragma omp atomic read memscope(atomic: cgroup)
+#pragma omp fuse looprange(2, number_of_loops)
+#pragma omp taskgraph graph_reset
+#pragma omp target map(mapper(default), to: x)
+#pragma omp target map(mapper(custom), to: x)
+#pragma omp metadirective when(user={condition(enabled)}: parallel private(parallel: x))
+#pragma omp metadirective when(device={isa(u8"gpu\001")}: nothing)
+#pragma omp parallel private(value) allocate(select_allocator(device): value)
+#pragma omp allocate(value) allocator(select_allocator(device))
+#pragma omp unknown_directive
+  ! UnexpectedToken
+#pragma omp parallel private(value
+  ! UnexpectedToken
+#pragma omp parallel private(value@)
+  ! InvalidClause
+#pragma omp parallel private(c/)
+  ! InvalidClause
+  + parallel private(c/)
+#pragma omp parallel reduction(+: foo(x))
+  ! InvalidClause
+  + parallel reduction(+: foo(x))
+#pragma omp parallel firstprivate(foo(x))
+  ! InvalidClause
+  + parallel firstprivate(foo(x))
+#pragma omp parallel private(value),
+  ! InvalidClause
+  + parallel private(value)
+#pragma omp atomic read(use_it)
+#pragma omp atomic acquire(use_order)
+#pragma omp for nowait(skip_barrier)
+#pragma omp taskloop nogroup(skip_group)
+#pragma omp declare simd inbranch(branch_only)
+#pragma omp unroll partial(8)
+#pragma omp unroll full(all_iterations)
+#pragma omp task mergeable(may_merge)
+#pragma omp task untied(may_move)
+#pragma omp atomic compare(compare_it)
+#pragma omp ordered simd(use_lanes)
+#pragma omp ordered threads(use_threads)
+#pragma omp dispatch nocontext(skip_context)
+#pragma omp dispatch novariants(skip_variants)
+#pragma omp assume no_parallelism(trust_me)
+#pragma omp declare target indirect(via_pointer)
+#pragma omp task replayable(replay_it)
+#pragma omp parallel safesync(4)
+#pragma omp task transparent(omp_import)
+#pragma omp requires reverse_offload(required_flag)
+#pragma omp depobj(handle) update(inout)
+#pragma omp parallel for private(i) collapse(2)
+#pragma omp parallel loop private(i)
+#pragma omp metadirective default(parallel)
+#pragma omp parallel for private(i
+  ! UnexpectedToken
+#pragma omp does_not_exist
+  ! UnexpectedToken
+#pragma omp for schedule(static
+  ! UnexpectedToken
+#pragma omp target map(to: obj.dist_data(x))
+  ! InvalidClause
+  + target map(to: obj.dist_data(x))
+#pragma omp target map(to: foo(a, dist_data(b)))
+  ! InvalidClause
+  + target map(to: foo(a, dist_data(b)))
+#pragma omp target map(to: foo + dist_data(duplicate))
+  ! InvalidClause
+  + target map(to: foo + dist_data(duplicate))
+[C++]
+#pragma omp allocate(::ns::value, Type::storage)
+#pragma omp target map(this->values[0:count])
+#pragma omp declare reduction(+ : std::vector<int>) combiner(std::plus<int>()(omp_out, omp_in))
+[Fortran, free form]
+!$omp end critical(region_name)
+!$omp declare simd(PROC) simdlen(4)
+!$omp parallel private(/WORK/) copyin(/STATE/)
+!$omp declare reduction(.add. : dt) combiner(omp_out=omp_out.add.omp_in) initializer(dt_init(omp_priv))
+!$omp omp teams num_teams(4)
+  ! InvalidDirective
+  + omp teams num_teams(4)
+!$omp end allocators
+!$omp end dispatch
+!$omp parallel do private(i) collapse(2)
+!$omp parallel do private(i)
+!$omp do schedule(static)
+[Fortran, fixed form]
+C$OMP PARALLEL DO
+C$OMP PARALLEL
+*$omp parallel

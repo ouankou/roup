@@ -1,0 +1,66 @@
+[C]
+#pragma acc parallel copyin(always, readonly: a, b[0:n])
+#pragma acc parallel default(none)
+#pragma acc enter data create(zero: temp) attach(ptr)
+#pragma acc parallel loop collapse(force: 2) gang(4, dim: 2, static: *) worker(num: 8) vector(length: 32) tile(4, *)
+#pragma acc parallel loop reduction(+: total) device_type(host, gpu)
+#pragma acc loop gang(static: *)
+#pragma acc wait(devnum: device: queues: first, second)
+#pragma acc cache(readonly: values[index], tile[0:n])
+#pragma acc routine(worker_fn)
+#pragma acc routine
+#pragma acc routine bind(device_entry)
+#pragma acc routine bind("device_entry")
+#pragma acc routine bind("device\nentry")
+#pragma acc parallel pcopy(a)
+#pragma acc update host(a)
+#pragma acc update self(a)
+#pragma acc parallel copyin(a) copyin(b)
+#pragma acc parallel copy()
+  ! InvalidClause
+#pragma acc parallel typo_clause(value)
+  ! UnexpectedToken
+#pragma acc parallel bind()
+  ! InvalidClause
+#pragma acc cache(scalar)
+  ! UnexpectedToken
+  + cache(scalar)
+#pragma acc cache(values[0:n:2])
+  ! InvalidClause
+#pragma acc routine()
+  ! UnexpectedToken
+#pragma acc loop worker(first, second)
+  ! InvalidClause
+#pragma acc loop vector(length: first, second)
+  ! InvalidClause
+#pragma acc loop device_type(gpu, host)
+#pragma acc loop device_type(host, host)
+  ! InvalidClause
+#pragma acc routine gang(4)
+  ! InvalidClause
+  + routine gang(4)
+#pragma acc routine gang(num: 4)
+  ! InvalidClause
+  + routine gang(num: 4)
+#pragma acc routine gang(static: 4)
+  ! InvalidClause
+  + routine gang(static: 4)
+#pragma acc routine worker(4)
+  ! InvalidClause
+  + routine worker(4)
+#pragma acc routine vector(4)
+  ! InvalidClause
+  + routine vector(4)
+#pragma acc routine bind(a + b)
+  ! InvalidClause
+#pragma acc routine bind(u8"device_entry")
+[C++]
+#pragma acc parallel if(ns::ready)
+[Fortran, free form]
+!$acc parallel
+!$acc parallel if(flag)
+!$acc routine bind('device_entry')
+!$acc declare copyin(/STATE/)
+!$acc end PARALLEL LOOP
+!$acc end WAIT
+  ! UnexpectedToken
