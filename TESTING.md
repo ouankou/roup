@@ -40,35 +40,17 @@ runner image:
 
 ```bash
 act pull_request -W .github/workflows/ci.yml -j test \
-  --matrix rust:stable -P ubuntu-26.04=<ubuntu-26.04-act-image>
+  -P ubuntu-26.04=<ubuntu-26.04-act-image>
 ```
-
-## Rust toolchain gate
-
-```bash
-./test_rust_versions.sh
-```
-
-Without arguments, the script reads the exact `rust` matrix from
-`.github/workflows/ci.yml`. It errors if the matrix cannot be read. Explicit
-toolchains may be supplied when needed:
-
-```bash
-./test_rust_versions.sh 1.88 stable
-```
-
-For every requested toolchain, the script installs Rustfmt and Clippy and runs
-the standalone and workspace checks, the safety audit, Clippy, and all tests.
-The first failure terminates the run.
 
 ## Toolchain policy
 
-The minimum supported Rust version is 1.88, the highest minimum required by
-the complete Rust dependency and tooling graph, including the required pinned
-mdBook. CI has two full-suite jobs: Rust 1.88 and the current stable release on
-Ubuntu 26.04. Both run the complete `test.sh` gate. It also runs the basic Rust
-build gate with both toolchains on Windows 2025 and macOS 26; those
-jobs run formatting, standalone and workspace checks, Clippy, and workspace
-tests, but do not duplicate the native compatibility or documentation suites.
-On pushes to `main`, the stable Ubuntu job packages the documentation that gate
-already built; no separate job rebuilds it.
+ROUP supports only the latest stable Rust release. `rust-toolchain.toml`
+selects it, and `rust-version` in the manifests names it, so that Cargo rejects
+older compilers with a clear message. Raise `rust-version` in both manifests
+when a new release comes out.
+
+CI runs the complete `test.sh` gate on Ubuntu 26.04, and formatting, checks,
+Clippy and the workspace tests on Windows 2025 and macOS 26. On pushes to
+`main`, the Ubuntu job packages the documentation that the gate already built;
+no separate job rebuilds it.

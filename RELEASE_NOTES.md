@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Only the latest stable Rust release is supported now.
 - Replaced permissive/repair parsing with a strict typed Rust AST, including
   typed host expressions, variables, literals, selectors, locators, directive
   parameters, and clause-specific payloads. Malformed or unsupported input now
@@ -26,8 +27,7 @@
   deployment and moved Linux and macOS CI to the Ubuntu 26.04 and macOS 26
   hosted runners.
 - Refreshed the complete Cargo dependency lockfile to the newest available
-  releases while retaining the verified Rust 1.88.0 repository MSRV required
-  by the complete dependency and tooling graph.
+  releases.
 - Migrated both workspace crates to the Rust 2024 edition, including explicit
   C export attributes and preserved mutex-guard drop ordering at the ABI
   service boundary.
