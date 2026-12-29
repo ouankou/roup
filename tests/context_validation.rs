@@ -54,8 +54,8 @@ fn openmp_requires_mandatory_action_clauses() {
 #[test]
 fn openmp_detects_clause_conflicts_after_local_legality() {
     let error = omp()
-        .parse("#pragma omp for ordered schedule(auto)")
-        .expect_err("ordered conflicts with schedule(auto)");
+        .parse("#pragma omp for ordered schedule(nonmonotonic: dynamic)")
+        .expect_err("ordered conflicts with a nonmonotonic schedule");
 
     assert_eq!(error.code(), DiagnosticCode::ConflictingClauses);
 }

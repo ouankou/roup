@@ -16,7 +16,7 @@ use crate::ast::{
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::ir::{
     ClauseData, DefaultmapCategory, Expression, OmpApplyLoopKind, OmpCount, OmpLocator,
-    OmpParameterListItem, ScheduleKind,
+    OmpParameterListItem, ScheduleModifier,
 };
 use crate::openmp_rules::{
     ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
@@ -4789,20 +4789,18 @@ fn validate_openmp_conflicts(directive: &OmpDirective, span: Span) -> Result<(),
     validate_interop_action_variables(directive, span)?;
 
     let ordered = has_omp_clause(directive, OmpClauseKind::Ordered);
-    let auto_or_runtime = directive.clauses().iter().any(|clause| {
+    let nonmonotonic = directive.clauses().iter().any(|clause| {
         matches!(
             clause.payload(),
-            ClauseData::Schedule {
-                kind: ScheduleKind::Auto | ScheduleKind::Runtime,
-                ..
-            }
+            ClauseData::Schedule { modifiers, .. }
+                if modifiers.contains(&ScheduleModifier::Nonmonotonic)
         )
     });
-    if ordered && auto_or_runtime {
+    if ordered && nonmonotonic {
         return Err(Diagnostic::new(
             DiagnosticCode::ConflictingClauses,
             span,
-            "ordered conflicts with schedule(auto) and schedule(runtime)",
+            "ordered conflicts with a nonmonotonic schedule",
         ));
     }
     Ok(())

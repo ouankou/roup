@@ -122,3 +122,20 @@ fn end_directives_permit_the_end_clauses_of_their_construct() {
         );
     }
 }
+
+#[test]
+fn only_a_nonmonotonic_schedule_conflicts_with_ordered() {
+    for source in [
+        "#pragma omp for ordered schedule(runtime)",
+        "#pragma omp for ordered schedule(auto)",
+        "#pragma omp for ordered schedule(monotonic: dynamic, 4)",
+    ] {
+        parse(OpenMpVersion::V6_0, source)
+            .unwrap_or_else(|error| panic!("rejected {source:?}: {error}"));
+    }
+    assert_code(
+        OpenMpVersion::V6_0,
+        "#pragma omp for ordered schedule(nonmonotonic: dynamic)",
+        DiagnosticCode::ConflictingClauses,
+    );
+}
