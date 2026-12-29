@@ -1297,7 +1297,7 @@ fn validate_openmp_directive_specific_clause(
             if allocators.iter().any(|allocator| {
                 matches!(
                     allocator.allocator(),
-                    crate::ir::UsesAllocatorKind::Builtin(_)
+                    crate::ir::UsesAllocatorKind::Predefined(_)
                 ) && (allocator.traits().is_some() || allocator.memspace().is_some())
             }) {
                 Err(Diagnostic::new(

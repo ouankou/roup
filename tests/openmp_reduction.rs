@@ -1,7 +1,7 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::OmpReductionIdentifier;
 use roup::ir::{ClauseItem, OmpClausePayload, ReductionModifier};
-use roup::version::{CStandard, HostLanguageProfile, SourceForm};
+use roup::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
 fn parser() -> OpenMpParser {
     OpenMpConfig::new(HostLanguageProfile::C(CStandard::C23), SourceForm::Pragma)
@@ -98,5 +98,53 @@ fn malformed_reduction_grammar_is_never_carried_as_raw_text() {
         "#pragma omp parallel reduction(user-name:x)",
     ] {
         assert!(parser().parse(source).is_err(), "{source} must be rejected");
+    }
+}
+
+#[test]
+fn max_and_min_are_predefined_in_every_language() {
+    let operator = |profile, form, source: &str| {
+        let parsed = OpenMpConfig::new(profile, form)
+            .unwrap()
+            .parser()
+            .parse(source)
+            .unwrap_or_else(|error| panic!("{source}: {error}"));
+        let OmpClausePayload::Reduction { operator, .. } =
+            parsed.directive().clauses()[0].payload()
+        else {
+            panic!("{source}: no reduction");
+        };
+        operator.clone()
+    };
+    let c = HostLanguageProfile::C(CStandard::C23);
+    let cpp = HostLanguageProfile::Cpp(CppStandard::Cpp23);
+    let fortran = HostLanguageProfile::Fortran(FortranStandard::Fortran2023);
+    for (profile, form, start) in [
+        (c, SourceForm::Pragma, "#pragma omp"),
+        (cpp, SourceForm::Pragma, "#pragma omp"),
+        (fortran, SourceForm::FortranFree, "!$omp"),
+    ] {
+        let max = operator(
+            profile,
+            form,
+            &format!("{start} parallel reduction(max : x)"),
+        );
+        assert_eq!(max, OmpReductionIdentifier::Max);
+        let min = operator(
+            profile,
+            form,
+            &format!("{start} parallel reduction(min : x)"),
+        );
+        assert_eq!(min, OmpReductionIdentifier::Min);
+    }
+    for name in ["::max", "std::max", "max<int>", "maximum"] {
+        let source = format!("#pragma omp parallel reduction({name} : x)");
+        assert!(
+            matches!(
+                operator(cpp, SourceForm::Pragma, &source),
+                OmpReductionIdentifier::Name(_)
+            ),
+            "{source}"
+        );
     }
 }

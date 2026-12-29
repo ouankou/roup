@@ -401,9 +401,9 @@ impl OmpClause {
             | P::Simdlen { length: value }
             | P::If { condition: value }
             | P::ThreadLimit { limit: value }
-            | P::Allocator { allocator: value }
             | P::Filter { thread_num: value } => out.value(value),
             P::Inductor { expression } => out.value(expression),
+            P::Allocator { allocator } => out.value(allocator),
             P::ItemList { items, .. }
             | P::Uniform { parameters: items }
             | P::Scan { items, .. }

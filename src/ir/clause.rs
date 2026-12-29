@@ -557,9 +557,9 @@ pub enum DeviceType {
 // Uses Allocators Clause Helpers (OpenMP 5.2 spec section 2.11.5)
 // ============================================================================
 
-/// Built-in allocator identifiers recognized by the specification.
+/// An allocator that OpenMP defines.
 #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum UsesAllocatorBuiltin {
+pub enum PredefinedAllocator {
     Null,
     Default,
     LargeCap,
@@ -571,32 +571,48 @@ pub enum UsesAllocatorBuiltin {
     Thread,
 }
 
-impl UsesAllocatorBuiltin {
+impl PredefinedAllocator {
     pub fn as_str(self) -> &'static str {
         match self {
-            UsesAllocatorBuiltin::Null => "omp_null_allocator",
-            UsesAllocatorBuiltin::Default => "omp_default_mem_alloc",
-            UsesAllocatorBuiltin::LargeCap => "omp_large_cap_mem_alloc",
-            UsesAllocatorBuiltin::Const => "omp_const_mem_alloc",
-            UsesAllocatorBuiltin::HighBw => "omp_high_bw_mem_alloc",
-            UsesAllocatorBuiltin::LowLat => "omp_low_lat_mem_alloc",
-            UsesAllocatorBuiltin::Cgroup => "omp_cgroup_mem_alloc",
-            UsesAllocatorBuiltin::Pteam => "omp_pteam_mem_alloc",
-            UsesAllocatorBuiltin::Thread => "omp_thread_mem_alloc",
+            PredefinedAllocator::Null => "omp_null_allocator",
+            PredefinedAllocator::Default => "omp_default_mem_alloc",
+            PredefinedAllocator::LargeCap => "omp_large_cap_mem_alloc",
+            PredefinedAllocator::Const => "omp_const_mem_alloc",
+            PredefinedAllocator::HighBw => "omp_high_bw_mem_alloc",
+            PredefinedAllocator::LowLat => "omp_low_lat_mem_alloc",
+            PredefinedAllocator::Cgroup => "omp_cgroup_mem_alloc",
+            PredefinedAllocator::Pteam => "omp_pteam_mem_alloc",
+            PredefinedAllocator::Thread => "omp_thread_mem_alloc",
         }
     }
 }
 
-impl fmt::Display for UsesAllocatorBuiltin {
+impl fmt::Display for PredefinedAllocator {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.as_str())
+    }
+}
+
+/// The allocator in an `allocate` or `allocator` clause.
+#[derive(CLayout, Clone, Debug, PartialEq)]
+pub enum OmpAllocator {
+    Predefined(PredefinedAllocator),
+    Expression(Expression),
+}
+
+impl fmt::Display for OmpAllocator {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Predefined(allocator) => allocator.fmt(formatter),
+            Self::Expression(expression) => expression.fmt(formatter),
+        }
     }
 }
 
 /// Kind of allocator referenced by a `uses_allocators` clause entry.
 #[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum UsesAllocatorKind {
-    Builtin(UsesAllocatorBuiltin),
+    Predefined(PredefinedAllocator),
     Custom(Identifier),
 }
 
@@ -632,7 +648,7 @@ impl fmt::Display for OmpMemorySpace {
 impl UsesAllocatorKind {
     pub fn canonical_name(&self) -> &str {
         match self {
-            UsesAllocatorKind::Builtin(builtin) => builtin.as_str(),
+            UsesAllocatorKind::Predefined(allocator) => allocator.as_str(),
             UsesAllocatorKind::Custom(identifier) => identifier.as_str(),
         }
     }
@@ -2031,14 +2047,14 @@ pub enum OmpClausePayload {
     /// `allocate([allocator-expression:] list)` or the OpenMP 5.1+
     /// `allocate([allocator(expr),] [align(expr):] list)` form.
     Allocate {
-        allocator: Option<Expression>,
+        allocator: Option<OmpAllocator>,
         alignment: Option<Expression>,
         items: Vec<ClauseItem>,
         source_syntax: AllocateSourceSyntax,
     },
 
     /// `allocator(allocator-expression)` - Specify allocator.
-    Allocator { allocator: Expression },
+    Allocator { allocator: OmpAllocator },
 
     // ========================================================================
     // Other clauses
