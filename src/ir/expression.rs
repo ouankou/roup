@@ -211,12 +211,11 @@ impl Expression {
         {
             return Ok(None);
         }
-        let contains_bracket_syntax =
-            host::Lexer::for_expression_with_profile(source, config.profile())
-                .tokenize()
-                .map_err(host::ParseError::from)?
-                .iter()
-                .any(|token| matches!(token.kind, host::TokenKind::LeftBracket));
+        let contains_bracket_syntax = host::Lexer::with_profile(source, config.profile())
+            .tokenize()
+            .map_err(host::ParseError::from)?
+            .iter()
+            .any(|token| matches!(token.kind, host::TokenKind::LeftBracket));
         if !contains_bracket_syntax {
             return Ok(None);
         }

@@ -4661,13 +4661,17 @@ fn host_type_syntax_node(syntax: &roup::host::TypeSyntax) -> NodeRecord {
 fn host_type_token_node(token: &roup::host::TokenKind) -> NodeRecord {
     use roup::host::TokenKind as T;
     let (variant, fields) = match token {
-        T::Identifier(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_IDENTIFIER,
-            vec![ClauseField::string(crate::ROUP_FIELD_VALUE, "value", value)],
-        ),
-        T::ReservedKeyword(value) => (
-            crate::ROUP_HOST_TYPE_TOKEN_RESERVED_KEYWORD,
-            vec![ClauseField::string(crate::ROUP_FIELD_VALUE, "value", value)],
+        T::Word(word) => (
+            if word.is_reserved() {
+                crate::ROUP_HOST_TYPE_TOKEN_RESERVED_KEYWORD
+            } else {
+                crate::ROUP_HOST_TYPE_TOKEN_IDENTIFIER
+            },
+            vec![ClauseField::string(
+                crate::ROUP_FIELD_VALUE,
+                "value",
+                word.identifier(),
+            )],
         ),
         T::Integer(value) => (
             crate::ROUP_HOST_TYPE_TOKEN_INTEGER,

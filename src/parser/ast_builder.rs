@@ -724,7 +724,7 @@ fn is_cpp_qualified_template_id(tokens: &[TokenKind]) -> bool {
 
     let mut saw_template_id = false;
     loop {
-        if !matches!(tokens.get(index), Some(TokenKind::Identifier(_))) {
+        if !matches!(tokens.get(index), Some(TokenKind::Word(_))) {
             return false;
         }
         index += 1;

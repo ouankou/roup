@@ -1,0 +1,721 @@
+//! Every word that has a meaning in a directive or in a host language.
+//!
+//! `Keyword::from_text` is the only place that compares the text of words.
+//! The lexer calls it once for each word; the parsers compare keywords.
+
+use crate::version::{CStandard, CppStandard, HostLanguageProfile};
+
+macro_rules! keywords {
+    ($( $variant:ident = $text:literal ),+ $(,)?) => {
+        /// A word with a meaning. Whether it has that meaning depends on where
+        /// it stands: a variable can be called `private`.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        #[repr(u16)]
+        pub enum Keyword {
+            $( $variant, )+
+        }
+
+        impl Keyword {
+            pub const ALL: &'static [Self] = &[ $( Self::$variant, )+ ];
+
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $( Self::$variant => $text, )+
+                }
+            }
+
+            pub(crate) fn from_text(text: &str) -> Option<Self> {
+                match text {
+                    $( $text => Some(Self::$variant), )+
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+keywords! {
+    CAlignas = "_Alignas",
+    CAlignof = "_Alignof",
+    CAtomic = "_Atomic",
+    CBitInt = "_BitInt",
+    CBool = "_Bool",
+    CComplex = "_Complex",
+    CDecimal128 = "_Decimal128",
+    CDecimal32 = "_Decimal32",
+    CDecimal64 = "_Decimal64",
+    CGeneric = "_Generic",
+    CImaginary = "_Imaginary",
+    CNoreturn = "_Noreturn",
+    CStaticAssert = "_Static_assert",
+    CThreadLocal = "_Thread_local",
+    GnuRestrict = "__restrict",
+    GnuRestrictUnderscored = "__restrict__",
+    GnuTypeof = "__typeof",
+    GnuTypeofUnderscored = "__typeof__",
+    Absent = "absent",
+    Acc = "acc",
+    AcqRel = "acq_rel",
+    Acquire = "acquire",
+    AdjustArgs = "adjust_args",
+    Affinity = "affinity",
+    Aggregate = "aggregate",
+    Align = "align",
+    Alignas = "alignas",
+    Aligned = "aligned",
+    Alignof = "alignof",
+    All = "all",
+    Alloc = "alloc",
+    Allocatable = "allocatable",
+    Allocate = "allocate",
+    Allocator = "allocator",
+    Allocators = "allocators",
+    Always = "always",
+    Alwaysin = "alwaysin",
+    Alwaysout = "alwaysout",
+    Amd = "amd",
+    Ancestor = "ancestor",
+    And = "and",
+    AndEq = "and_eq",
+    Any = "any",
+    AppendArgs = "append_args",
+    Apply = "apply",
+    ApplyToSimd = "apply_to_simd",
+    ApplyToThreads = "apply_to_threads",
+    Arch = "arch",
+    Arm = "arm",
+    Asm = "asm",
+    Assume = "assume",
+    Assumes = "assumes",
+    Async = "async",
+    At = "at",
+    Atomic = "atomic",
+    AtomicDefaultMemOrder = "atomic_default_mem_order",
+    Attach = "attach",
+    Attr = "attr",
+    Auto = "auto",
+    Automap = "automap",
+    Barrier = "barrier",
+    Begin = "begin",
+    Bind = "bind",
+    Bitand = "bitand",
+    Bitor = "bitor",
+    Bool = "bool",
+    Break = "break",
+    Bsc = "bsc",
+    Cache = "cache",
+    CanAssume = "can_assume",
+    CanChangeThreads = "can_change_threads",
+    CanMerge = "can_merge",
+    Cancel = "cancel",
+    Cancellation = "cancellation",
+    CancellationPoint = "cancellation_point",
+    Capture = "capture",
+    Case = "case",
+    Catch = "catch",
+    Cgroup = "cgroup",
+    Char = "char",
+    Char16T = "char16_t",
+    Char32T = "char32_t",
+    Char8T = "char8_t",
+    Character = "character",
+    Class = "class",
+    Close = "close",
+    CoAwait = "co_await",
+    CoReturn = "co_return",
+    CoYield = "co_yield",
+    Collapse = "collapse",
+    Collector = "collector",
+    Combiner = "combiner",
+    Compare = "compare",
+    Compilation = "compilation",
+    Compl = "compl",
+    Complex = "complex",
+    Concept = "concept",
+    Concurrent = "concurrent",
+    Condition = "condition",
+    Conditional = "conditional",
+    Const = "const",
+    ConstCast = "const_cast",
+    Consteval = "consteval",
+    Constexpr = "constexpr",
+    Constinit = "constinit",
+    Construct = "construct",
+    Contains = "contains",
+    Continue = "continue",
+    Copy = "copy",
+    Copyin = "copyin",
+    Copyout = "copyout",
+    Copyprivate = "copyprivate",
+    Counts = "counts",
+    Cpu = "cpu",
+    Cray = "cray",
+    Create = "create",
+    CreateInitPhase = "create_init_phase",
+    Critical = "critical",
+    Data = "data",
+    Declare = "declare",
+    DeclareInduction = "declare_induction",
+    DeclareMapper = "declare_mapper",
+    DeclareReduction = "declare_reduction",
+    DeclareSimd = "declare_simd",
+    DeclareTarget = "declare_target",
+    DeclareVariant = "declare_variant",
+    Decltype = "decltype",
+    Default = "default",
+    DefaultAsync = "default_async",
+    Defaultmap = "defaultmap",
+    Delete = "delete",
+    Depend = "depend",
+    Depobj = "depobj",
+    DepobjUpdate = "depobj_update",
+    Destroy = "destroy",
+    Detach = "detach",
+    Device = "device",
+    DeviceNum = "device_num",
+    DeviceResident = "device_resident",
+    DeviceSafesync = "device_safesync",
+    DeviceType = "device_type",
+    Deviceptr = "deviceptr",
+    Devnum = "devnum",
+    Dim = "dim",
+    Dispatch = "dispatch",
+    DistData = "dist_data",
+    DistSchedule = "dist_schedule",
+    Distribute = "distribute",
+    Do = "do",
+    DoNotSynchronize = "do_not_synchronize",
+    Doacross = "doacross",
+    Double = "double",
+    Dtype = "dtype",
+    Duplicate = "duplicate",
+    Dynamic = "dynamic",
+    DynamicAllocators = "dynamic_allocators",
+    DynamicCast = "dynamic_cast",
+    Else = "else",
+    End = "end",
+    Enter = "enter",
+    Enum = "enum",
+    Eq = "eq",
+    Eqv = "eqv",
+    Error = "error",
+    Exclusive = "exclusive",
+    Execution = "execution",
+    Exit = "exit",
+    Explicit = "explicit",
+    Export = "export",
+    Extension = "extension",
+    Extern = "extern",
+    Fail = "fail",
+    False = "false",
+    Fatal = "fatal",
+    Filter = "filter",
+    Final = "final",
+    Finalize = "finalize",
+    Firstprivate = "firstprivate",
+    Float = "float",
+    Flush = "flush",
+    For = "for",
+    Force = "force",
+    Fpga = "fpga",
+    Fr = "fr",
+    Friend = "friend",
+    From = "from",
+    Fujitsu = "fujitsu",
+    Full = "full",
+    FullyUnroll = "fully_unroll",
+    Fuse = "fuse",
+    Fused = "fused",
+    Gang = "gang",
+    Ge = "ge",
+    Gnu = "gnu",
+    Goto = "goto",
+    Gpu = "gpu",
+    Grainsize = "grainsize",
+    GraphId = "graph_id",
+    GraphReset = "graph_reset",
+    Grid = "grid",
+    Groupprivate = "groupprivate",
+    Gt = "gt",
+    Guided = "guided",
+    HasDeviceAddr = "has_device_addr",
+    Hint = "hint",
+    Holds = "holds",
+    Host = "host",
+    HostData = "host_data",
+    Iand = "iand",
+    Ibm = "ibm",
+    Identity = "identity",
+    Ieor = "ieor",
+    If = "if",
+    IfPresent = "if_present",
+    ImpexType = "impex_type",
+    Implementation = "implementation",
+    In = "in",
+    InReduction = "in_reduction",
+    Inbranch = "inbranch",
+    Inclusive = "inclusive",
+    Independent = "independent",
+    Indirect = "indirect",
+    Induction = "induction",
+    Inductor = "inductor",
+    Init = "init",
+    InitComplete = "init_complete",
+    Initializer = "initializer",
+    Inline = "inline",
+    Inout = "inout",
+    Inoutset = "inoutset",
+    Int = "int",
+    Integer = "integer",
+    Intel = "intel",
+    Interchange = "interchange",
+    Interchanged = "interchanged",
+    Interop = "interop",
+    Intratile = "intratile",
+    InvokedByFptr = "invoked_by_fptr",
+    Ior = "ior",
+    IsDevicePtr = "is_device_ptr",
+    Isa = "isa",
+    Iteration = "iteration",
+    Iterator = "iterator",
+    Kernels = "kernels",
+    Kind = "kind",
+    Lastprivate = "lastprivate",
+    Le = "le",
+    Len = "len",
+    Length = "length",
+    Linear = "linear",
+    Link = "link",
+    Llvm = "llvm",
+    Local = "local",
+    Logical = "logical",
+    Long = "long",
+    Loop = "loop",
+    Looprange = "looprange",
+    Lt = "lt",
+    Map = "map",
+    Mapper = "mapper",
+    Masked = "masked",
+    Master = "master",
+    Match = "match",
+    Max = "max",
+    Memscope = "memscope",
+    Memspace = "memspace",
+    Mergeable = "mergeable",
+    Message = "message",
+    Metadirective = "metadirective",
+    Min = "min",
+    Monotonic = "monotonic",
+    Multicore = "multicore",
+    Mutable = "mutable",
+    Mutexinoutset = "mutexinoutset",
+    Namespace = "namespace",
+    Ne = "ne",
+    NeedDeviceAddr = "need_device_addr",
+    NeedDevicePtr = "need_device_ptr",
+    Neqv = "neqv",
+    New = "new",
+    NoCreate = "no_create",
+    NoOpenmp = "no_openmp",
+    NoOpenmpConstructs = "no_openmp_constructs",
+    NoOpenmpRoutines = "no_openmp_routines",
+    NoParallelism = "no_parallelism",
+    Nocontext = "nocontext",
+    Noexcept = "noexcept",
+    Nogroup = "nogroup",
+    Nohost = "nohost",
+    None = "none",
+    Nonmonotonic = "nonmonotonic",
+    Nontemporal = "nontemporal",
+    Not = "not",
+    NotEq = "not_eq",
+    Nothing = "nothing",
+    Notinbranch = "notinbranch",
+    Novariants = "novariants",
+    Nowait = "nowait",
+    Nullptr = "nullptr",
+    Num = "num",
+    NumGangs = "num_gangs",
+    NumTasks = "num_tasks",
+    NumTeams = "num_teams",
+    NumThreads = "num_threads",
+    NumWorkers = "num_workers",
+    Nvidia = "nvidia",
+    Offsets = "offsets",
+    Omp = "omp",
+    OmpAllMemory = "omp_all_memory",
+    OmpCgroupMemAlloc = "omp_cgroup_mem_alloc",
+    OmpConstMemAlloc = "omp_const_mem_alloc",
+    OmpConstMemSpace = "omp_const_mem_space",
+    OmpCurIteration = "omp_cur_iteration",
+    OmpDefaultMemAlloc = "omp_default_mem_alloc",
+    OmpDefaultMemSpace = "omp_default_mem_space",
+    OmpFill = "omp_fill",
+    OmpHighBwMemAlloc = "omp_high_bw_mem_alloc",
+    OmpHighBwMemSpace = "omp_high_bw_mem_space",
+    OmpLargeCapMemAlloc = "omp_large_cap_mem_alloc",
+    OmpLargeCapMemSpace = "omp_large_cap_mem_space",
+    OmpLowLatMemAlloc = "omp_low_lat_mem_alloc",
+    OmpLowLatMemSpace = "omp_low_lat_mem_space",
+    OmpNullAllocator = "omp_null_allocator",
+    OmpPool = "omp_pool",
+    OmpPriv = "omp_priv",
+    OmpPteamMemAlloc = "omp_pteam_mem_alloc",
+    OmpTeam = "omp_team",
+    OmpThreadMemAlloc = "omp_thread_mem_alloc",
+    Operator = "operator",
+    Or = "or",
+    OrEq = "or_eq",
+    Order = "order",
+    Ordered = "ordered",
+    Otherwise = "otherwise",
+    Out = "out",
+    Parallel = "parallel",
+    Partial = "partial",
+    Pcopy = "pcopy",
+    Pcopyin = "pcopyin",
+    Pcopyout = "pcopyout",
+    Pcreate = "pcreate",
+    Permutation = "permutation",
+    Pgi = "pgi",
+    Point = "point",
+    Pointer = "pointer",
+    Pragma = "pragma",
+    Precision = "precision",
+    PreferType = "prefer_type",
+    Present = "present",
+    PresentOrCopy = "present_or_copy",
+    PresentOrCopyin = "present_or_copyin",
+    PresentOrCopyout = "present_or_copyout",
+    PresentOrCreate = "present_or_create",
+    Primary = "primary",
+    Priority = "priority",
+    Private = "private",
+    ProcBind = "proc_bind",
+    Protected = "protected",
+    Public = "public",
+    Queues = "queues",
+    Read = "read",
+    Readonly = "readonly",
+    Real = "real",
+    Reduction = "reduction",
+    Ref = "ref",
+    RefPtee = "ref_ptee",
+    RefPtr = "ref_ptr",
+    RefPtrPtee = "ref_ptr_ptee",
+    Register = "register",
+    ReinterpretCast = "reinterpret_cast",
+    Relaxed = "relaxed",
+    Release = "release",
+    Replayable = "replayable",
+    ReplayableExpression = "replayable_expression",
+    Reproducible = "reproducible",
+    Required = "required",
+    Requires = "requires",
+    Restrict = "restrict",
+    Return = "return",
+    Reverse = "reverse",
+    ReverseOffload = "reverse_offload",
+    Reversed = "reversed",
+    Routine = "routine",
+    Runtime = "runtime",
+    Safelen = "safelen",
+    Safesync = "safesync",
+    Saved = "saved",
+    Scalar = "scalar",
+    Scan = "scan",
+    Schedule = "schedule",
+    Scope = "scope",
+    Score = "score",
+    Section = "section",
+    Sections = "sections",
+    SelfWord = "self",
+    SelfMaps = "self_maps",
+    Seq = "seq",
+    SeqCst = "seq_cst",
+    Serial = "serial",
+    Set = "set",
+    Severity = "severity",
+    Shared = "shared",
+    Sharing = "sharing",
+    Short = "short",
+    Shutdown = "shutdown",
+    Signed = "signed",
+    Simd = "simd",
+    Simdlen = "simdlen",
+    Single = "single",
+    Sink = "sink",
+    Sizeof = "sizeof",
+    Sizes = "sizes",
+    Source = "source",
+    Split = "split",
+    Spread = "spread",
+    Static = "static",
+    StaticAssert = "static_assert",
+    StaticCast = "static_cast",
+    Step = "step",
+    Storage = "storage",
+    Strict = "strict",
+    Stripe = "stripe",
+    Struct = "struct",
+    Switch = "switch",
+    Target = "target",
+    TargetData = "target_data",
+    TargetDevice = "target_device",
+    TargetEnterData = "target_enter_data",
+    TargetExitData = "target_exit_data",
+    TargetUpdate = "target_update",
+    Targetsync = "targetsync",
+    Task = "task",
+    TaskIteration = "task_iteration",
+    TaskReduction = "task_reduction",
+    Taskgraph = "taskgraph",
+    Taskgroup = "taskgroup",
+    Taskloop = "taskloop",
+    Taskwait = "taskwait",
+    Taskyield = "taskyield",
+    Teams = "teams",
+    Template = "template",
+    This = "this",
+    Thread = "thread",
+    ThreadLimit = "thread_limit",
+    ThreadLocal = "thread_local",
+    Threadprivate = "threadprivate",
+    Threads = "threads",
+    Threadset = "threadset",
+    Throw = "throw",
+    Ti = "ti",
+    Tile = "tile",
+    To = "to",
+    Tofrom = "tofrom",
+    Traits = "traits",
+    TransactionSafe = "transaction_safe",
+    Transparent = "transparent",
+    True = "true",
+    Try = "try",
+    Type = "type",
+    Typedef = "typedef",
+    Typeid = "typeid",
+    Typename = "typename",
+    Typeof = "typeof",
+    TypeofUnqual = "typeof_unqual",
+    Uid = "uid",
+    Unconstrained = "unconstrained",
+    UnifiedAddress = "unified_address",
+    UnifiedSharedMemory = "unified_shared_memory",
+    Uniform = "uniform",
+    Union = "union",
+    Unroll = "unroll",
+    UnrollFactor = "unroll_factor",
+    Unrolled = "unrolled",
+    Unsigned = "unsigned",
+    Untied = "untied",
+    Update = "update",
+    Use = "use",
+    UseDevice = "use_device",
+    UseDeviceAddr = "use_device_addr",
+    UseDevicePtr = "use_device_ptr",
+    UseSemantics = "use_semantics",
+    User = "user",
+    UsesAllocators = "uses_allocators",
+    Using = "using",
+    Uval = "uval",
+    Val = "val",
+    Variant = "variant",
+    Vector = "vector",
+    VectorLength = "vector_length",
+    Vendor = "vendor",
+    Virtual = "virtual",
+    Void = "void",
+    Volatile = "volatile",
+    Wait = "wait",
+    Warning = "warning",
+    WcharT = "wchar_t",
+    Weak = "weak",
+    When = "when",
+    While = "while",
+    Width = "width",
+    Workdistribute = "workdistribute",
+    Worker = "worker",
+    Workshare = "workshare",
+    Write = "write",
+    Xor = "xor",
+    XorEq = "xor_eq",
+    Zero = "zero",
+}
+
+impl Keyword {
+    /// Whether the host language reserves the word, so that nothing can have it
+    /// as its name.
+    #[must_use]
+    pub fn is_reserved(self, profile: HostLanguageProfile) -> bool {
+        use Keyword as K;
+
+        match profile {
+            HostLanguageProfile::Fortran(_) => false,
+            HostLanguageProfile::C(standard) => match self {
+                K::Auto
+                | K::Break
+                | K::Case
+                | K::Char
+                | K::Const
+                | K::Continue
+                | K::Default
+                | K::Do
+                | K::Double
+                | K::Else
+                | K::Enum
+                | K::Extern
+                | K::Float
+                | K::For
+                | K::Goto
+                | K::If
+                | K::Int
+                | K::Long
+                | K::Register
+                | K::Return
+                | K::Short
+                | K::Signed
+                | K::Sizeof
+                | K::Static
+                | K::Struct
+                | K::Switch
+                | K::Typedef
+                | K::Union
+                | K::Unsigned
+                | K::Void
+                | K::Volatile
+                | K::While => true,
+                K::Inline | K::Restrict | K::CBool | K::CComplex | K::CImaginary => {
+                    standard >= CStandard::C99
+                }
+                K::CAlignas
+                | K::CAlignof
+                | K::CAtomic
+                | K::CGeneric
+                | K::CNoreturn
+                | K::CStaticAssert
+                | K::CThreadLocal => standard >= CStandard::C11,
+                K::Alignas
+                | K::Alignof
+                | K::Bool
+                | K::Constexpr
+                | K::StaticAssert
+                | K::ThreadLocal
+                | K::Typeof
+                | K::TypeofUnqual
+                | K::CBitInt
+                | K::CDecimal128
+                | K::CDecimal32
+                | K::CDecimal64 => standard >= CStandard::C23,
+                _ => false,
+            },
+            HostLanguageProfile::Cpp(standard) => match self {
+                K::Asm
+                | K::Auto
+                | K::Bool
+                | K::Break
+                | K::Case
+                | K::Catch
+                | K::Char
+                | K::Class
+                | K::Const
+                | K::ConstCast
+                | K::Continue
+                | K::Default
+                | K::Delete
+                | K::Do
+                | K::Double
+                | K::DynamicCast
+                | K::Else
+                | K::Enum
+                | K::Explicit
+                | K::Export
+                | K::Extern
+                | K::Float
+                | K::For
+                | K::Friend
+                | K::Goto
+                | K::If
+                | K::Inline
+                | K::Int
+                | K::Long
+                | K::Mutable
+                | K::Namespace
+                | K::New
+                | K::Operator
+                | K::Private
+                | K::Protected
+                | K::Public
+                | K::Register
+                | K::ReinterpretCast
+                | K::Return
+                | K::Short
+                | K::Signed
+                | K::Sizeof
+                | K::Static
+                | K::StaticCast
+                | K::Struct
+                | K::Switch
+                | K::Template
+                | K::This
+                | K::Throw
+                | K::Try
+                | K::Typedef
+                | K::Typeid
+                | K::Typename
+                | K::Union
+                | K::Unsigned
+                | K::Using
+                | K::Virtual
+                | K::Void
+                | K::Volatile
+                | K::WcharT
+                | K::While => true,
+                K::Alignas
+                | K::Alignof
+                | K::Char16T
+                | K::Char32T
+                | K::Constexpr
+                | K::Decltype
+                | K::Noexcept
+                | K::StaticAssert
+                | K::ThreadLocal => standard >= CppStandard::Cpp11,
+                K::Char8T
+                | K::CoAwait
+                | K::CoReturn
+                | K::CoYield
+                | K::Concept
+                | K::Consteval
+                | K::Constinit
+                | K::Requires => standard >= CppStandard::Cpp20,
+                _ => false,
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_keyword_is_found_by_its_text() {
+        for &keyword in Keyword::ALL {
+            assert_eq!(Keyword::from_text(keyword.as_str()), Some(keyword));
+        }
+        assert_eq!(Keyword::from_text("Parallel"), None);
+        assert_eq!(Keyword::from_text(""), None);
+    }
+
+    #[test]
+    fn reserved_words_depend_on_the_standard() {
+        let c = HostLanguageProfile::C;
+        assert!(Keyword::For.is_reserved(c(CStandard::C89)));
+        assert!(!Keyword::Typeof.is_reserved(c(CStandard::C18)));
+        assert!(Keyword::Typeof.is_reserved(c(CStandard::C23)));
+        assert!(!Keyword::Private.is_reserved(c(CStandard::C23)));
+        assert!(Keyword::Private.is_reserved(HostLanguageProfile::Cpp(CppStandard::Cpp98)));
+    }
+}
