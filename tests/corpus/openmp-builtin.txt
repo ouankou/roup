@@ -1519,7 +1519,6 @@
 !$omp do collapse
   ! UnexpectedToken
 !$omp do nowait(dsfasf)
-  ! UnexpectedToken
 !$omp do order
   ! UnexpectedToken
 !$omp do schedule(use,user:runtime,2)
@@ -1527,9 +1526,8 @@
 !$omp do schedule(simd,simd:runtime,2)
   ! InvalidClause
 !$omp do nowait
-  ! UnexpectedToken
 !$omp end do order(concurrent)
-  ! UnexpectedToken
+  ! ClauseNotAllowed
 !$omp do simd private(a,b,c)
 !$omp do simd firstprivate(a,b,c)
 !$omp do simd lastprivate(conditional:a,b,c)
@@ -1563,7 +1561,6 @@
 !$omp do simd collapse
   ! UnexpectedToken
 !$omp do simd nowait(dsfasf)
-  ! UnexpectedToken
 !$omp do simd order
   ! UnexpectedToken
 !$omp do simd schedule(use,user:runtime,2)
@@ -1585,9 +1582,8 @@
 !$omp do simd private(conditional:a,b,c)
   ! InvalidClause
 !$omp do simd nowait
-  ! UnexpectedToken
 !$omp end do simd order(concurrent)
-  ! UnexpectedToken
+  ! ClauseNotAllowed
 !$omp target teams distribute firstprivate(a) firstprivate(target: b) firstprivate(teams: c) firstprivate(d)
 !$omp target teams distribute firstprivate(target, saved: e) firstprivate(saved, teams: f) firstprivate(target data: g)
   ! InvalidClause

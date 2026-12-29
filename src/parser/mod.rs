@@ -154,7 +154,6 @@ impl Parser {
         input: &str,
         parser_config: &ParserConfig,
     ) -> Result<RoupDirective, AstBuildError> {
-        let ir_language = parser_config.language();
         let logical = lexer::LogicalSource::new(input, self.language, self.dialect.keyword())
             .map_err(|error| AstBuildError::ParseFailure(error.to_string()))?;
         let (rest, directive) = self
@@ -175,13 +174,7 @@ impl Parser {
             )));
         }
 
-        ast_builder::build_roup_directive(
-            &directive,
-            self.dialect,
-            parser_config,
-            ir_language,
-            &logical,
-        )
+        ast_builder::build_roup_directive(&directive, self.dialect, parser_config, &logical)
     }
 
     /// Parse a directive body that has already been isolated from its pragma or
@@ -210,13 +203,7 @@ impl Parser {
             )));
         }
 
-        ast_builder::build_roup_directive(
-            &directive,
-            self.dialect,
-            parser_config,
-            parser_config.language(),
-            source,
-        )
+        ast_builder::build_roup_directive(&directive, self.dialect, parser_config, source)
     }
 
     /// Parse one construct trait directly from its bounded selector source.
@@ -282,13 +269,8 @@ impl Parser {
         };
 
         let directive = LocatedDirective::new(Directive::new(name, None, clauses), name_source);
-        let ast = ast_builder::build_roup_directive(
-            &directive,
-            self.dialect,
-            parser_config,
-            parser_config.language(),
-            source,
-        )?;
+        let ast =
+            ast_builder::build_roup_directive(&directive, self.dialect, parser_config, source)?;
         let RoupDirective::OpenMp(directive) = ast else {
             return Err(AstBuildError::ParseFailure(
                 "construct selector produced a non-OpenMP directive".to_string(),
