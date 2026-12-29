@@ -1168,11 +1168,6 @@ impl fmt::Display for DependIterator {
 /// let var = Variable::parse("arr", HostLanguage::C).expect("valid variable");
 /// let item = ClauseItem::Variable(var);
 /// assert_eq!(item.to_string(), "arr");
-///
-/// // Expression
-/// let expr = Expression::parse("n > 100", HostLanguage::C).unwrap();
-/// let item = ClauseItem::Expression(expr);
-/// assert_eq!(item.to_string(), "n > 100");
 /// ```
 ///
 /// ## Learning: Enums with Data
@@ -1185,7 +1180,6 @@ impl fmt::Display for DependIterator {
 ///     Identifier(Identifier),  // Contains an Identifier
 ///     Variable(Variable),       // Contains a Variable
 ///     FortranCommonBlock(Identifier), // Contains a named common block
-///     Expression(Expression),   // Contains an Expression
 /// }
 /// ```
 ///
@@ -1198,8 +1192,6 @@ pub enum ClauseItem {
     Variable(Variable),
     /// Fortran named common block (e.g., `/workspace/` in `private(/workspace/)`).
     FortranCommonBlock(Identifier),
-    /// Expression (e.g., `n > 100` in `if(n > 100)`)
-    Expression(Expression),
 }
 
 impl fmt::Display for ClauseItem {
@@ -1208,7 +1200,6 @@ impl fmt::Display for ClauseItem {
             ClauseItem::Identifier(id) => write!(f, "{id}"),
             ClauseItem::Variable(var) => write!(f, "{var}"),
             ClauseItem::FortranCommonBlock(name) => write!(f, "/{name}/"),
-            ClauseItem::Expression(expr) => write!(f, "{expr}"),
         }
     }
 }
@@ -1591,11 +1582,6 @@ pub enum OmpCount {
 /// This is much richer than the parser's textual parser representation.
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpClausePayload {
-    // ========================================================================
-    // Bare clauses (no parameters)
-    // ========================================================================
-    /// Clause with no parameters. Its name is owned by the enclosing clause kind.
-    Bare { kind: OmpClauseKind },
     /// `nowait[(do_not_synchronize)]`.
     Nowait {
         do_not_synchronize: Option<Expression>,
@@ -2404,13 +2390,6 @@ mod tests {
         let var = test_variable("arr");
         let item = ClauseItem::from(var);
         assert_eq!(item.to_string(), "arr");
-    }
-
-    #[test]
-    fn test_clause_item_from_expression() {
-        let expr = Expression::parse("n > 100", HostLanguage::C).unwrap();
-        let item = ClauseItem::from(expr);
-        assert_eq!(item.to_string(), "n > 100");
     }
 
     #[test]

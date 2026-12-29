@@ -97,13 +97,7 @@ impl Parser<'_> {
 
     /// A list of variables and Fortran's common blocks
     pub(super) fn variables(&mut self) -> Result<Vec<ClauseItem>, ParseError> {
-        self.list(|parser| {
-            let error = parser.unexpected("variable");
-            match parser.clause_item()? {
-                ClauseItem::Expression(_) => Err(error),
-                item => Ok(item),
-            }
-        })
+        self.list(Self::clause_item)
     }
 
     /// One of several keywords
@@ -224,6 +218,11 @@ mod tests {
         parse_all(source, profile, |parser| parser.list(Parser::clause_item))
     }
 
+    fn values(source: &str, language: HostLanguage) -> Result<Vec<Expression>, ParseError> {
+        let profile = HostLanguageProfile::latest(language);
+        parse_all(source, profile, |parser| parser.list(Parser::value))
+    }
+
     #[test]
     fn malformed_lists_are_errors() {
         for source in [
@@ -279,10 +278,8 @@ mod tests {
     }
 
     #[test]
-    fn non_designator_array_base_does_not_fall_back_to_an_expression() {
-        let language = HostLanguage::C;
-        let items = items("make_array()[0:N]", language).unwrap();
-        assert!(matches!(items.as_slice(), [ClauseItem::Expression(_)]));
+    fn sections_belong_to_variables() {
+        assert!(items("make_array()[0:N]", HostLanguage::C).is_err());
     }
 
     #[test]
@@ -349,31 +346,17 @@ mod tests {
     #[test]
     fn split_respects_quotes() {
         let language = HostLanguage::C;
-        let items = items(r#"str = "a,b,c", value"#, language).unwrap();
-        assert_eq!(items.len(), 2);
+        let values = values(r#"str = "a,b,c", value"#, language).unwrap();
+        assert_eq!(values.len(), 2);
     }
 
     #[test]
     fn comparisons_are_not_implicitly_treated_as_cpp_templates() {
         let language = HostLanguage::Cpp;
-        let items = items("a<b,c>d", language).unwrap();
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0].to_string(), "a < b");
-        assert_eq!(items[1].to_string(), "c > d");
-    }
-
-    #[test]
-    fn a_qualified_name_is_part_of_an_expression() {
-        // A supported qualified expression stays typed.
-        let language = HostLanguage::Cpp;
-        let items = items("std::value + offset", language).unwrap();
-        assert_eq!(items.len(), 1);
-        match &items[0] {
-            ClauseItem::Expression(expr) => {
-                assert_eq!(expr.to_string(), "std::value + offset");
-            }
-            other => panic!("expected qualified expression, got {other:?}"),
-        }
+        let values = values("a<b,c>d", language).unwrap();
+        assert_eq!(values.len(), 2);
+        assert_eq!(values[0].to_string(), "a < b");
+        assert_eq!(values[1].to_string(), "c > d");
     }
 
     #[test]

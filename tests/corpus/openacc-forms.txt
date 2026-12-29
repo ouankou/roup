@@ -1,0 +1,16 @@
+[C]
+#pragma acc parallel loop device_type(*) vector_length(4)
+#pragma acc parallel copyin(alwaysin : x) copyout(alwaysout : y) copy(capture, always : z)
+#pragma acc parallel copyin(readonly : x) copyout(zero : y) create(zero : z)
+#pragma acc parallel present_or_copy(a) pcopyin(b) present_or_copyin(c) pcopyout(d) present_or_copyout(e)
+#pragma acc parallel pcopy(a) pcreate(b) present_or_create(c)
+#pragma acc parallel reduction(+ : a) reduction(* : b) reduction(max : c) reduction(min : d) reduction(& : e)
+#pragma acc parallel reduction(| : a) reduction(^ : b) reduction(&& : c) reduction(|| : d)
+#pragma acc routine bind("name") seq
+#pragma acc routine(f) bind(g) device_type(host, multicore, default, nvidia) gang(dim : 1)
+[Fortran, free form]
+!$acc parallel reduction(.and. : a) reduction(.or. : b) reduction(.eqv. : c) reduction(.neqv. : d)
+!$acc parallel reduction(iand : a) reduction(ior : b) reduction(ieor : c)
+!$acc parallel copyin(/block/)
+!$acc declare link(/block/)
+!$acc end loop

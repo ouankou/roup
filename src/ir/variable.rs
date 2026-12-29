@@ -252,15 +252,15 @@ impl Variable {
     }
 }
 
-impl From<Expression> for ClauseItem {
-    /// The most specific kind of item that the expression is
-    fn from(expression: Expression) -> Self {
+impl ClauseItem {
+    /// The name or variable that the expression is
+    pub(crate) fn from_expression(expression: Expression) -> Option<Self> {
         if let Some(identifier) = expression.ast().simple_identifier() {
-            Self::Identifier(identifier.clone())
+            Some(Self::Identifier(identifier.clone()))
         } else if is_designator(expression.ast()) {
-            Self::Variable(Variable { expression })
+            Some(Self::Variable(Variable { expression }))
         } else {
-            Self::Expression(expression)
+            None
         }
     }
 }
