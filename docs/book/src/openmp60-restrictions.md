@@ -51,4 +51,4 @@ When adding standardized syntax, record its introduction version, construct a
 fully typed payload, implement all context-independent restrictions, identify
 every required external fact, and add both positive and negative public-API
 tests. Do not add a permissive grammar branch while deferring malformed states
-to a renderer or compatibility adapter.
+to a renderer.

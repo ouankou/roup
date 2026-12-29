@@ -3,7 +3,7 @@
 ## Does the Rust parser require a C toolchain?
 
 No. `cargo build -p roup` builds the complete parser as safe Rust. The optional
-`roup-capi` package and C++ compatibility adapters are separate consumers.
+`roup-capi` package is a separate consumer.
 
 ## What does an exact specification version mean?
 

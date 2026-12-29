@@ -40,17 +40,3 @@ other ABI module denies unsafe code.
 Directive parameters and clause payloads are exposed as typed fields. A missing
 typed conversion is a hard error. The repository document
 `docs/C_ABI_ARCHITECTURE.md` defines the detailed ownership and layout rules.
-
-## Compatibility adapters
-
-`compat/ompparser` and `compat/accparser` build against the optional C ABI and
-construct the corresponding upstream C++ IR directly from typed queries. They
-do not link to Rust enum layouts and do not reinterpret canonical strings.
-Unsupported conversions are hard errors.
-
-The upstream projects are pinned git submodules. A repository test requires
-both worktrees to match their recorded gitlinks, builds each adapter from a
-clean CMake directory, and registers both upstream ctest directories unchanged.
-At the current pins this runs all 1,534 ompparser and 918 accparser upstream
-tests, plus five local ABI/adapter checks. No upstream fixture or reference is
-rewritten and no test is filtered, disabled, or allowed to fail.

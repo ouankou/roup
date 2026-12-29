@@ -56,27 +56,19 @@ whole-payload string operation.
 cargo build --release -p roup-capi
 ```
 
-[`compat/ompparser`](compat/ompparser) and
-[`compat/accparser`](compat/accparser) build drop-in C++ compatibility libraries
-against that ABI. Their upstream repositories are pinned git submodules, and
-the compatibility criterion is their complete test suites registered unchanged:
-currently 1,534 ompparser tests and 918 accparser tests, in addition to five
-repository-owned contract/audit tests.
-
 ## Validation
 
 The repository gate is fail-fast and never skips a missing prerequisite:
 
 ```bash
-git submodule update --init --recursive
 ./test.sh
 ```
 
 It checks formatting, safety invariants, the standalone publishable Rust
-package, Clippy, Rust tests and documentation, the C ABI/header,
-C/C++/Fortran examples, and every test in both pinned upstream compatibility
-suites without fixture rewriting, filtering, disabled tests, or allowed
-failures.
+package, Clippy, Rust tests and documentation, the C ABI/header, and the
+C/C++/Fortran examples. [`tests/corpus`](tests/corpus) has the directives of the
+test suites of ompparser and accparser. The gate parses all of them in Rust and
+visits every field of their trees through the C ABI.
 
 ## License
 

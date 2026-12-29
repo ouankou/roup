@@ -86,31 +86,6 @@ reject_matches \
     src tests -g '*.rs'
 
 reject_matches \
-    "C++ adapters must not use raw passthrough payload APIs" \
-    -n '(addPassthroughItem|specificationToString)' \
-    compat/ompparser/src compat/accparser/src -g '*.cpp' -g '*.h'
-
-reject_matches \
-    "adapter language selection must not silently default to C" \
-    -n 'current_lang[[:space:]]*=[[:space:]]*(Lang_C|ACC_Lang_C)([^A-Za-z_]|$)' \
-    compat/ompparser/src compat/accparser/src -g '*.cpp' -g '*.h'
-
-reject_matches \
-    "adapters must classify directive and clause kinds from typed ordinals" \
-    -n '(directive_kind|clause_kind)[[:space:]]*\([[:space:]]*const[[:space:]]+std::string|enum_key[[:space:]]*\(' \
-    compat/ompparser/src compat/accparser/src -g '*.cpp' -g '*.h'
-
-reject_matches \
-    "closed semantic fields must not be read as adapter strings" \
-    -n -U '(optional|required)_strings?\([[:space:]]*ROUP_FIELD_(KIND|MODIFIER|MODIFIERS|OPERATOR|DIRECTIVE|DIRECTIVES|BEHAVIOR|CATEGORY|DEPEND_TYPE|MEMORY_ORDER|ALLOCATOR)[[:space:]]*[,)]' \
-    compat/ompparser/src compat/accparser/src -g '*.cpp' -g '*.h'
-
-reject_matches \
-    "adapter-owned code must not classify values with string-literal equality" \
-    -n '((==|!=)[[:space:]]*"[^"]*"|"[^"]*"[[:space:]]*(==|!=))' \
-    compat/ompparser/src compat/accparser/src -g '*.cpp' -g '*.h'
-
-reject_matches \
     "C ABI closed semantic fields must use U32 or tagged-node projection" \
     -n -U 'ClauseField::(string|strings|owned_strings)\([[:space:]]*crate::ROUP_FIELD_(KIND|MODIFIER|MODIFIERS|OPERATOR|DIRECTIVE|DIRECTIVES|BEHAVIOR|CATEGORY|DEPEND_TYPE|MEMORY_ORDER|ALLOCATOR)[[:space:]]*[,)]' \
     crates/roup-capi/src/service.rs
