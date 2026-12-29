@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod argument;
 pub(crate) mod ast_builder;
 pub(crate) mod clause;
 mod directive;

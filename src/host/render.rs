@@ -17,19 +17,25 @@ impl Expr {
 
 impl fmt::Display for CanonicalDisplay<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Renderer {
-            language: self.language,
-        }
-        .expression(f, self.expression, 0)
+        Renderer::new(self.language).expression(f, self.expression, 0)
     }
 }
 
-struct Renderer {
-    language: HostLanguage,
+pub(super) struct Renderer {
+    pub(super) language: HostLanguage,
 }
 
 impl Renderer {
-    fn expression(&self, f: &mut fmt::Formatter<'_>, expression: &Expr, parent: u8) -> fmt::Result {
+    pub(super) const fn new(language: HostLanguage) -> Self {
+        Self { language }
+    }
+
+    pub(super) fn expression(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+        expression: &Expr,
+        parent: u8,
+    ) -> fmt::Result {
         let own = self.precedence(expression);
         let needs_parentheses = own < parent;
         if needs_parentheses {
@@ -41,36 +47,8 @@ impl Renderer {
             ExprKind::This => f.write_str("this")?,
             ExprKind::Sizeof(operand) => {
                 f.write_str("sizeof(")?;
-                match operand {
-                    SizeofOperand::Type(type_name) => write!(f, "{type_name}")?,
-                    SizeofOperand::Expression(expression) => {
-                        self.expression(f, expression, 0)?;
-                    }
-                    SizeofOperand::Ambiguous { expression, .. } => {
-                        self.expression(f, expression, 0)?;
-                    }
-                }
+                self.type_or_expression(f, operand)?;
                 f.write_str(")")?;
-            }
-            ExprKind::CppTemplateId {
-                template,
-                arguments,
-            } => {
-                self.expression(f, template, 100)?;
-                f.write_str("<")?;
-                for (index, argument) in arguments.iter().enumerate() {
-                    if index != 0 {
-                        f.write_str(", ")?;
-                    }
-                    match argument {
-                        CppTemplateArgument::Type(type_name) => write!(f, "{type_name}")?,
-                        CppTemplateArgument::Expression(expression)
-                        | CppTemplateArgument::Ambiguous { expression, .. } => {
-                            self.expression(f, expression, 0)?;
-                        }
-                    }
-                }
-                f.write_str(">")?;
             }
             ExprKind::Parenthesized(inner) => {
                 f.write_str("(")?;
@@ -125,12 +103,7 @@ impl Renderer {
             ExprKind::Call { callee, arguments } => {
                 self.expression(f, callee, 100)?;
                 f.write_str("(")?;
-                for (index, argument) in arguments.iter().enumerate() {
-                    if index > 0 {
-                        f.write_str(", ")?;
-                    }
-                    self.expression(f, argument, 2)?;
-                }
+                self.list(f, arguments, |f, argument| self.expression(f, argument, 2))?;
                 f.write_str(")")?;
             }
             ExprKind::Subscript { base, subscript } => {
@@ -148,10 +121,9 @@ impl Renderer {
                 f.write_str(match access {
                     MemberAccess::Dot => ".",
                     MemberAccess::Arrow => "->",
-                    MemberAccess::Scope => "::",
                     MemberAccess::FortranComponent => "%",
                 })?;
-                write!(f, "{member}")?;
+                self.qualified_name(f, member)?;
             }
             ExprKind::Postfix { op, operand } => {
                 self.expression(f, operand, 100)?;
@@ -166,19 +138,14 @@ impl Renderer {
             } => {
                 self.expression(f, designator, 100)?;
                 f.write_str("(")?;
-                for (index, argument) in arguments.iter().enumerate() {
-                    if index > 0 {
-                        f.write_str(", ")?;
+                self.list(f, arguments, |f, argument| match argument {
+                    FortranArgument::Positional(value) => self.expression(f, value, 0),
+                    FortranArgument::Keyword { name, value } => {
+                        write!(f, "{name}=")?;
+                        self.expression(f, value, 0)
                     }
-                    match argument {
-                        FortranArgument::Positional(value) => self.expression(f, value, 0)?,
-                        FortranArgument::Keyword { name, value } => {
-                            write!(f, "{name}=")?;
-                            self.expression(f, value, 0)?;
-                        }
-                        FortranArgument::Section(section) => self.section(f, section)?,
-                    }
-                }
+                    FortranArgument::Section(section) => self.section(f, section),
+                })?;
                 f.write_str(")")?;
             }
         }
@@ -289,19 +256,6 @@ impl Renderer {
         }
     }
 
-    fn qualified_name(&self, f: &mut fmt::Formatter<'_>, name: &QualifiedName) -> fmt::Result {
-        if name.global {
-            f.write_str("::")?;
-        }
-        for (index, segment) in name.segments.iter().enumerate() {
-            if index > 0 {
-                f.write_str("::")?;
-            }
-            write!(f, "{segment}")?;
-        }
-        Ok(())
-    }
-
     fn subscript(&self, f: &mut fmt::Formatter<'_>, subscript: &Subscript) -> fmt::Result {
         match subscript {
             Subscript::Index(index) => self.expression(f, index, 0),
@@ -334,7 +288,6 @@ impl Renderer {
             | ExprKind::Sizeof(_)
             | ExprKind::Parenthesized(_) => 110,
             ExprKind::Call { .. }
-            | ExprKind::CppTemplateId { .. }
             | ExprKind::Subscript { .. }
             | ExprKind::Member { .. }
             | ExprKind::Postfix { .. }

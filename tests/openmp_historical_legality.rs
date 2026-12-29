@@ -4,7 +4,6 @@ use roup::ast::{
     OmpReductionIdentifier,
 };
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
-use roup::host::TokenKind;
 use roup::ir::{ClauseData, LinearModifier, MapModifier, MapType, MemoryOrder};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
@@ -70,10 +69,7 @@ fn declare_mapper_has_a_typed_declarator_and_map_clauses() {
         panic!("declare mapper must retain its typed signature");
     };
     assert_eq!(mapper.variable().as_str(), "a");
-    assert!(matches!(
-        mapper.type_name().tokens().last(),
-        Some(TokenKind::Star)
-    ));
+    assert_eq!(mapper.type_name().to_string(), "short *");
 
     let parsed = c("#pragma omp declare mapper(default: const int *a) map(a)")
         .expect("adjacent pointer declarator must parse");
@@ -82,17 +78,14 @@ fn declare_mapper_has_a_typed_declarator_and_map_clauses() {
     };
     assert!(matches!(mapper.identifier(), Some(OmpMapperId::Default)));
     assert_eq!(mapper.variable().as_str(), "a");
-    assert!(matches!(
-        mapper.type_name().tokens().last(),
-        Some(TokenKind::Star)
-    ));
+    assert_eq!(mapper.type_name().to_string(), "const int *");
 
     let parsed = c("#pragma omp declare mapper(unsigned _BitInt(32) value) map(value)")
         .expect("a C23 bit-precise mapper type must parse");
     let Some(OmpDirectiveParameter::DeclareMapper(mapper)) = parsed.directive().parameter() else {
         panic!("declare mapper must retain its typed signature");
     };
-    assert_eq!(mapper.type_name().source_spelling(), "unsigned _BitInt(32)");
+    assert_eq!(mapper.type_name().to_string(), "unsigned _BitInt(32)");
     assert_eq!(mapper.variable().as_str(), "value");
 }
 

@@ -6,82 +6,18 @@
 //! synthetic expression generation, or second array-section representation is
 //! involved.
 
-use super::{ClauseItem, ConversionError, Expression, Identifier, ParserConfig, Variable};
+use super::{ClauseItem, ConversionError, ParserConfig};
 use crate::delimiter::{self, CommentStyle};
-use crate::host::{ExprKind, HostLanguage, QualifiedName};
+use crate::host::parser::{Parser, parse_all};
 
 /// Parse a comma separated list of clause items using language aware rules.
 pub fn parse_clause_item_list(
     content: &str,
     config: &ParserConfig,
 ) -> Result<Vec<ClauseItem>, ConversionError> {
-    let segments = split_top_level(content, ',', &[('[', ']'), ('(', ')')])?;
-    let mut items = Vec::with_capacity(segments.len());
-
-    for raw in segments {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            return Err(ConversionError::InvalidClauseSyntax(
-                "clause item lists must not contain empty entries".to_string(),
-            ));
-        }
-
-        if let Some(common_block) = parse_fortran_common_block(trimmed, config)? {
-            items.push(ClauseItem::FortranCommonBlock(common_block));
-            continue;
-        }
-
-        let expression = Expression::new(trimmed, config)?;
-        items.push(classify_clause_item(expression)?);
-    }
-
-    Ok(items)
-}
-
-fn parse_fortran_common_block(
-    source: &str,
-    config: &ParserConfig,
-) -> Result<Option<Identifier>, ConversionError> {
-    if config.host_language() != HostLanguage::Fortran {
-        return Ok(None);
-    }
-
-    if !source.starts_with('/') && !source.ends_with('/') {
-        return Ok(None);
-    }
-    let Some(name) = source
-        .strip_prefix('/')
-        .and_then(|inner| inner.strip_suffix('/'))
-        .map(str::trim)
-        .filter(|name| !name.is_empty() && !name.contains('/'))
-    else {
-        return Err(ConversionError::InvalidClauseSyntax(
-            "malformed Fortran named common block; expected `/name/`".to_string(),
-        ));
-    };
-
-    Identifier::new(name.to_ascii_lowercase())
-        .map(Some)
-        .map_err(ConversionError::from)
-}
-
-fn classify_clause_item(expression: Expression) -> Result<ClauseItem, ConversionError> {
-    if let ExprKind::Name(QualifiedName {
-        global: false,
-        segments,
-    }) = &expression.ast().kind
-        && segments.len() == 1
-    {
-        return Ok(ClauseItem::Identifier(segments[0].clone()));
-    }
-
-    if Variable::is_designator_expression(&expression) {
-        return Variable::from_expression(expression)
-            .map(ClauseItem::Variable)
-            .map_err(|error| ConversionError::InvalidClauseSyntax(error.to_string()));
-    }
-
-    Ok(ClauseItem::Expression(expression))
+    Ok(parse_all(content, config.profile(), |parser| {
+        parser.list(Parser::clause_item)
+    })?)
 }
 
 pub(crate) fn split_top_level<'a>(
@@ -168,18 +104,9 @@ pub(crate) fn find_matching_delimiter(
         .map_err(invalid_split_syntax)
 }
 
-pub(crate) fn find_matching_after_open(
-    input: &str,
-    open: char,
-    close: char,
-) -> Result<Option<usize>, ConversionError> {
-    delimiter::find_matching_after_open(input, open, close, CommentStyle::Block)
-        .map_err(invalid_split_syntax)
-}
-
 #[cfg(test)]
 mod tests {
-    use crate::host::{FortranArgument, SectionSemantics, Subscript};
+    use crate::host::{ExprKind, FortranArgument, SectionSemantics, Subscript};
     use crate::version::HostLanguage;
 
     use super::*;
@@ -233,14 +160,18 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_cpp_template_designators_are_hard_errors() {
+    fn commas_between_template_arguments_do_not_separate_items() {
         let config = config_for(HostLanguage::Cpp);
         for source in [
-            "std::map<int, float>[idx], data",
-            "std::vector<std::pair<int,int>>, other",
-            "std::map<std::string, std::vector<std::pair<int,int>>>, x",
+            "cache<int, float>[idx], data",
+            "limit<std::pair<int,int>>, other",
+            "table<std::string, std::vector<std::pair<int,int>>>::value, x",
         ] {
-            assert!(parse_clause_item_list(source, &config).is_err());
+            let items = parse_clause_item_list(source, &config).unwrap();
+            assert!(matches!(
+                items.as_slice(),
+                [ClauseItem::Variable(_), ClauseItem::Identifier(_)]
+            ));
         }
     }
 

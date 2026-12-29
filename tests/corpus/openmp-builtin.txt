@@ -72,17 +72,17 @@
 #pragma omp declare mapper(default : const int *abc)
   ! MissingRequiredClause
 #pragma omp declare reduction(+ : const, int : a) initializer(omp_priv=foo(c,a,d))
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma omp declare reduction(&& : const, int : a) initializer(omp_priv=a)
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma omp declare reduction(^ : const, int : a) initializer(omp_priv=test)
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma omp declare reduction(max : const, int : a) initializer(omp_priv=foo(c,a,d))
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma omp declare reduction(- : const, int : a) initializer(omp_p=foo(c,a,d))
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma omp declare reduction(|| : const, int : a) initializer(omp_priv= c,a,d)
-  ! InvalidClause
+  ! UnexpectedToken
 #pragma omp declare simd simdlen(4)
 #pragma omp declare simd linear(a,b,c:2)
 #pragma omp declare simd aligned(*a,&b,c:2)
@@ -1288,7 +1288,7 @@
   ! InvalidClause
 !$omp declare simd (d) inbranch
 !$omp declare simd (#ljlkfds) notinbranch
-  ! InvalidClause
+  ! UnexpectedToken
 !$omp declare simd (tol) uniform(i) linear(k) notinbranch
 !$omp declare simd safelen
   ! UnexpectedToken
@@ -2245,11 +2245,11 @@
 !$omp end target data use_device_ptr (*p, *pt, *ptr)
   ! InvalidClause
 !$omp target enter data if(target enter data:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
-  ! InvalidExpressionType
+  ! InvalidClause
 !$omp target enter data if(target enter data:3456) device(5) depend(iterator(int bba=4:120:2,double b = 2:600:7), inout:m, n) nowait
   ! InvalidClause
 !$omp target exit data if(target exit data:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
-  ! InvalidExpressionType
+  ! InvalidClause
 !$omp target exit data if(target exit data:3456) device(5) depend(iterator(int bba=4:120:2,double b = 2:600:7), in:m, n) nowait
   ! InvalidClause
 !$omp target if(target:3456) device(ancestor:5) private (x, n[1:5]) firstprivate (foo(x), y) in_reduction (test_identifier : x11, y, z) is_device_ptr(m,n,j) defaultmap(alloc:pointer) nowait depend(iterator(int bba=4:120:2), in:m, n) allocate (omp_default_mem_alloc : m, n[1:5]) uses_allocators(omp_default_mem_alloc(1234567), omp_const_mem_alloc(234))
@@ -2369,7 +2369,7 @@
 !$omp target teams workdistribute dist_schedule(static) induction(step(i + 1), j : k)
   ! ClauseNotAllowed
 !$omp target update if(target update:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
-  ! InvalidExpressionType
+  ! InvalidClause
 !$omp target update to(mapper(default):m,i,o) from(m,i,o)
 !$omp target update to(mapper(default):m,i,o) from(mapper(default):m,i,o)
 !$omp task if(task: 5858*5) final (5) affinity(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9):b, c) in_reduction (test_identifier : x11, y, z) untied mergeable priority(5) detach(abc) depend(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9),in:m, n) private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y) shared (a, b, c[1:10]) allocate (user_defined_test : m, n[1:5]) default (none)
@@ -2388,7 +2388,9 @@
   ! InvalidClause
 !$omp end taskloop simd
 !$omp taskwait depend(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9),in:m, n) depend(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9),out:v, b) depend(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9),inout:x, c)
+  ! InvalidClause
 !$omp taskwait depend(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9),in:m, n)
+  ! InvalidClause
 !$omp taskyield
 !$omp teams distribute
 !$omp teams distribute num_teams (4) thread_limit (4+5) private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y) shared (a, b, c[1:10]) allocate (user_defined_test : m, n[1:5]) reduction (tasktest : x11, y, z) default (none)

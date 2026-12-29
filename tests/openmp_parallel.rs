@@ -1,6 +1,6 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
 use roup::ast::{OmpClauseKind, OmpDirectiveKind, OmpReductionIdentifier};
-use roup::host::{BinaryOp, CppTemplateArgument, ExprKind, Literal, MemberAccess};
+use roup::host::{BinaryOp, Expr, ExprKind, Literal, TypeOrExpression};
 use roup::ir::{ClauseData, ClauseItem, ProcBind, ScheduleKind};
 use roup::version::{CStandard, CppStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
@@ -17,6 +17,17 @@ fn item_name(item: &ClauseItem) -> String {
         ClauseItem::FortranCommonBlock(name) => name.to_string(),
         ClauseItem::Expression(expression) => expression.to_string(),
     }
+}
+
+/// The template arguments of the last part of a name
+fn template_arguments(expression: &Expr) -> &[TypeOrExpression] {
+    let ExprKind::Name(name) = &expression.kind else {
+        panic!("expected a name, not {:?}", expression.kind)
+    };
+    name.segments
+        .last()
+        .and_then(|segment| segment.template_arguments.as_deref())
+        .expect("template arguments")
 }
 
 #[test]
@@ -170,8 +181,7 @@ fn cpp_if_relational_chain_is_not_misclassified_as_a_template_id() {
     assert!(matches!(
         condition.ast().kind,
         ExprKind::Call { ref callee, ref arguments }
-            if matches!(callee.kind, ExprKind::CppTemplateId { .. })
-                && arguments.len() == 1
+            if template_arguments(callee).len() == 1 && arguments.len() == 1
     ));
 }
 
@@ -205,7 +215,7 @@ fn cpp_if_preserves_template_id_values_before_binary_plus_and_minus() {
             condition.ast().kind,
             ExprKind::Binary { op, ref left, .. }
                 if op == expected_operator
-                    && matches!(left.kind, ExprKind::CppTemplateId { .. })
+                    && template_arguments(left).len() == 1
         ));
         assert_eq!(condition.to_string(), expected_text);
     }
@@ -225,15 +235,14 @@ fn cpp_if_accepts_a_template_qualified_static_member() {
     let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("if clause must retain a typed condition")
     };
+    let ExprKind::Name(name) = &condition.ast().kind else {
+        panic!("a static member has a qualified name")
+    };
     assert!(matches!(
-        condition.ast().kind,
-        ExprKind::Member {
-            ref base,
-            access: MemberAccess::Scope,
-            ref member,
-        } if matches!(base.kind, ExprKind::CppTemplateId { .. })
-            && member.as_str() == "enabled"
+        name.segments[0].template_arguments.as_deref(),
+        Some([TypeOrExpression::Type(_)])
     ));
+    assert_eq!(name.segments[1].identifier.as_str(), "enabled");
     assert_eq!(condition.to_string(), "Trait<int>::enabled");
 }
 
@@ -251,15 +260,12 @@ fn cpp_if_retains_expression_valued_template_arguments() {
     let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
         panic!("if clause must retain a typed condition")
     };
-    let ExprKind::Member { base, .. } = &condition.ast().kind else {
-        panic!("condition must remain a template-qualified static member")
-    };
-    let ExprKind::CppTemplateId { arguments, .. } = &base.kind else {
-        panic!("static-member base must remain a typed template-id")
+    let ExprKind::Name(name) = &condition.ast().kind else {
+        panic!("a static member has a qualified name")
     };
     assert!(matches!(
-        arguments.as_slice(),
-        [CppTemplateArgument::Expression(value)]
+        name.segments[0].template_arguments.as_deref(),
+        Some([TypeOrExpression::Expression(value)])
             if matches!(value.kind, ExprKind::Literal(Literal::Integer(_)))
     ));
     assert_eq!(condition.to_string(), "Trait<4>::enabled");
@@ -273,16 +279,15 @@ fn cpp_if_retains_expression_valued_template_arguments() {
     let ExprKind::Call { callee, .. } = &condition.ast().kind else {
         panic!("condition must remain a template function call")
     };
-    let ExprKind::CppTemplateId { arguments, .. } = &callee.kind else {
-        panic!("callee must remain a typed template-id")
-    };
-    assert!(matches!(&arguments[0], CppTemplateArgument::Type(_)));
-    assert!(matches!(&arguments[1], CppTemplateArgument::Expression(_)));
     assert!(matches!(
-        &arguments[2],
-        CppTemplateArgument::Ambiguous { .. }
+        template_arguments(callee),
+        [
+            TypeOrExpression::Type(_),
+            TypeOrExpression::Expression(_),
+            TypeOrExpression::Name(_),
+            TypeOrExpression::Expression(_),
+        ]
     ));
-    assert!(matches!(&arguments[3], CppTemplateArgument::Expression(_)));
     assert_eq!(condition.to_string(), "factory<int, 4, N, (N > 0)>()");
 }
 

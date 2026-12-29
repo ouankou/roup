@@ -46,8 +46,8 @@ impl From<super::LValueError> for ConversionError {
     }
 }
 
-impl From<crate::host::TypeNameError> for ConversionError {
-    fn from(error: crate::host::TypeNameError) -> Self {
+impl From<crate::host::ParseError> for ConversionError {
+    fn from(error: crate::host::ParseError) -> Self {
         Self::InvalidClauseSyntax(error.to_string())
     }
 }

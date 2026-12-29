@@ -144,6 +144,10 @@ impl Expression {
         Ok(Self { profile, ast })
     }
 
+    pub(crate) const fn from_ast(ast: host::Expr, profile: HostLanguageProfile) -> Self {
+        Self { profile, ast }
+    }
+
     /// The authoritative typed syntax tree.
     #[must_use]
     pub const fn ast(&self) -> &host::Expr {
@@ -209,7 +213,7 @@ impl From<host::ParseError> for ExpressionError {
 
 #[cfg(test)]
 mod tests {
-    use crate::host::{BinaryOp, ExprKind, MemberAccess, Subscript};
+    use crate::host::{BinaryOp, ExprKind, MemberAccess, Subscript, TypeOrExpression};
 
     use super::*;
 
@@ -273,31 +277,31 @@ mod tests {
         else {
             panic!("expected a typed C++ member expression");
         };
-        assert_eq!(member.as_str(), "ready");
+        assert_eq!(member.to_string(), "ready");
         assert!(matches!(&base.kind, ExprKind::This));
 
         let sizeof = Expression::new("sizeof(int)", &ParserConfig::cpp()).unwrap();
         assert!(matches!(
             sizeof.ast().kind,
-            ExprKind::Sizeof(crate::host::SizeofOperand::Type(_))
+            ExprKind::Sizeof(TypeOrExpression::Type(_))
         ));
 
-        let ambiguous = Expression::new("sizeof(n)", &ParserConfig::cpp()).unwrap();
+        let name = Expression::new("sizeof(n)", &ParserConfig::cpp()).unwrap();
         assert!(matches!(
-            ambiguous.ast().kind,
-            ExprKind::Sizeof(crate::host::SizeofOperand::Ambiguous { .. })
+            name.ast().kind,
+            ExprKind::Sizeof(TypeOrExpression::Name(_))
         ));
 
         let expression = Expression::new("sizeof(n + 1)", &ParserConfig::cpp()).unwrap();
         assert!(matches!(
             expression.ast().kind,
-            ExprKind::Sizeof(crate::host::SizeofOperand::Expression(_))
+            ExprKind::Sizeof(TypeOrExpression::Expression(_))
         ));
 
         let global = Expression::new("sizeof(::std::size_t)", &ParserConfig::cpp()).unwrap();
         assert!(matches!(
             global.ast().kind,
-            ExprKind::Sizeof(crate::host::SizeofOperand::Ambiguous { .. })
+            ExprKind::Sizeof(TypeOrExpression::Name(_))
         ));
         assert_eq!(global.to_string(), "sizeof(::std::size_t)");
     }

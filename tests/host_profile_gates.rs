@@ -307,8 +307,5 @@ fn case_sensitive_user_defined_reduction_identifiers_are_preserved() {
     let OmpReductionIdentifier::Name(identifier) = operator else {
         panic!("expected a user-defined reduction operator");
     };
-    let name = identifier
-        .qualified_name()
-        .expect("a C identifier has a qualified-name representation");
-    assert_eq!(name.segments[0].as_str(), "MyReduction");
+    assert_eq!(identifier.to_string(), "MyReduction");
 }

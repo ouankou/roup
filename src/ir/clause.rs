@@ -1228,12 +1228,6 @@ impl From<Variable> for ClauseItem {
     }
 }
 
-impl From<Expression> for ClauseItem {
-    fn from(expr: Expression) -> Self {
-        ClauseItem::Expression(expr)
-    }
-}
-
 // ========================================================================
 // Argument-adjustment modifiers
 // ========================================================================
