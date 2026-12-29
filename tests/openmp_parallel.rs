@@ -10,12 +10,12 @@ fn parser() -> OpenMpParser {
         .parser()
 }
 
-fn item_name(item: &ClauseItem) -> &str {
+fn item_name(item: &ClauseItem) -> String {
     match item {
-        ClauseItem::Identifier(identifier) => identifier.as_str(),
-        ClauseItem::Variable(variable) => variable.expression().source(),
-        ClauseItem::FortranCommonBlock(name) => name.as_str(),
-        ClauseItem::Expression(expression) => expression.source(),
+        ClauseItem::Identifier(identifier) => identifier.to_string(),
+        ClauseItem::Variable(variable) => variable.to_string(),
+        ClauseItem::FortranCommonBlock(name) => name.to_string(),
+        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 
@@ -58,7 +58,7 @@ fn parallel_clauses_are_typed_at_the_public_boundary() {
     let ClauseData::NumThreads { nthreads, .. } = directive.clauses()[2].payload() else {
         panic!("num_threads must retain an expression AST");
     };
-    assert_eq!(nthreads[0].source(), "4");
+    assert_eq!(nthreads[0].to_string(), "4");
     assert_eq!(
         directive.clauses()[3].payload(),
         &ClauseData::ProcBind(ProcBind::Close)
@@ -85,7 +85,10 @@ fn combined_parallel_loop_preserves_typed_modifier_payloads() {
     };
     assert_eq!(*kind, ScheduleKind::Static);
     assert!(modifiers.is_empty());
-    assert_eq!(chunk_size.as_ref().map(|value| value.source()), Some("4"));
+    assert_eq!(
+        chunk_size.as_ref().map(ToString::to_string).as_deref(),
+        Some("4")
+    );
 
     let ClauseData::Reduction {
         modifiers,
@@ -180,16 +183,16 @@ fn cpp_if_preserves_template_id_values_before_binary_plus_and_minus() {
     )
     .expect("valid C++ OpenMP configuration")
     .parser();
-    for (source, expected_operator, expected_compact) in [
+    for (source, expected_operator, expected_text) in [
         (
             "#pragma omp parallel if(var<T> + 1)",
             BinaryOp::Add,
-            "var<T>+1",
+            "var<T> + 1",
         ),
         (
             "#pragma omp parallel if(var<T> - 1)",
             BinaryOp::Subtract,
-            "var<T>-1",
+            "var<T> - 1",
         ),
     ] {
         let parsed = parser
@@ -204,7 +207,7 @@ fn cpp_if_preserves_template_id_values_before_binary_plus_and_minus() {
                 if op == expected_operator
                     && matches!(left.kind, ExprKind::CppTemplateId { .. })
         ));
-        assert_eq!(condition.compact_source_spelling(), expected_compact);
+        assert_eq!(condition.to_string(), expected_text);
     }
 }
 
@@ -231,7 +234,7 @@ fn cpp_if_accepts_a_template_qualified_static_member() {
         } if matches!(base.kind, ExprKind::CppTemplateId { .. })
             && member.as_str() == "enabled"
     ));
-    assert_eq!(condition.compact_source_spelling(), "Trait<int>::enabled");
+    assert_eq!(condition.to_string(), "Trait<int>::enabled");
 }
 
 #[test]
@@ -259,7 +262,7 @@ fn cpp_if_retains_expression_valued_template_arguments() {
         [CppTemplateArgument::Expression(value)]
             if matches!(value.kind, ExprKind::Literal(Literal::Integer(_)))
     ));
-    assert_eq!(condition.compact_source_spelling(), "Trait<4>::enabled");
+    assert_eq!(condition.to_string(), "Trait<4>::enabled");
 
     let parsed = parser
         .parse("#pragma omp parallel if(factory<int, 4, N, (N > 0)>())")
@@ -280,10 +283,7 @@ fn cpp_if_retains_expression_valued_template_arguments() {
         CppTemplateArgument::Ambiguous { .. }
     ));
     assert!(matches!(&arguments[3], CppTemplateArgument::Expression(_)));
-    assert_eq!(
-        condition.compact_source_spelling(),
-        "factory<int,4,N,(N>0)>()"
-    );
+    assert_eq!(condition.to_string(), "factory<int, 4, N, (N > 0)>()");
 }
 
 #[test]
@@ -310,7 +310,7 @@ fn cpp_if_accepts_nested_template_ids_with_combined_closers() {
         let ClauseData::If { condition } = parsed.directive().clauses()[0].payload() else {
             panic!("if clause must retain a typed condition")
         };
-        assert_eq!(condition.compact_source_spelling(), expected);
+        assert_eq!(condition.to_string(), expected);
     }
 }
 

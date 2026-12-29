@@ -9,12 +9,12 @@ fn parser() -> OpenMpParser {
         .parser()
 }
 
-fn item_name(item: &ClauseItem) -> &str {
+fn item_name(item: &ClauseItem) -> String {
     match item {
-        ClauseItem::Identifier(identifier) => identifier.as_str(),
-        ClauseItem::Variable(variable) => variable.expression().source(),
-        ClauseItem::FortranCommonBlock(name) => name.as_str(),
-        ClauseItem::Expression(expression) => expression.source(),
+        ClauseItem::Identifier(identifier) => identifier.to_string(),
+        ClauseItem::Variable(variable) => variable.to_string(),
+        ClauseItem::FortranCommonBlock(name) => name.to_string(),
+        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 

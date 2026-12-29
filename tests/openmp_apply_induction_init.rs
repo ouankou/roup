@@ -50,7 +50,7 @@ fn apply_retains_loop_selection_and_complete_applied_directives() {
         modifier
             .indices
             .iter()
-            .map(|index| index.source())
+            .map(ToString::to_string)
             .collect::<Vec<_>>(),
         ["1", "2"]
     );
@@ -96,7 +96,7 @@ fn induction_is_one_typed_specification_not_an_ordered_expression_bag() {
         panic!("induction must have a dedicated payload");
     };
     assert_eq!(*modifier, Some(OmpInductionModifier::Strict));
-    assert_eq!(step.source(), "delta");
+    assert_eq!(step.to_string(), "delta");
     assert!(matches!(identifier, OmpInductionIdentifier::Multiply));
     assert!(matches!(items[0], ClauseItem::Identifier(_)));
     assert!(matches!(items[1], ClauseItem::Variable(_)));

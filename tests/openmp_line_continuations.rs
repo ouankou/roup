@@ -38,7 +38,10 @@ fn c_backslash_newline_splices_without_losing_typed_clauses() {
         panic!("expected typed schedule");
     };
     assert_eq!(*kind, ScheduleKind::Dynamic);
-    assert_eq!(chunk_size.as_ref().map(|value| value.source()), Some("4"));
+    assert_eq!(
+        chunk_size.as_ref().map(ToString::to_string).as_deref(),
+        Some("4")
+    );
 
     let ClauseData::Private { items } = directive.clauses()[1].payload() else {
         panic!("expected typed private list");

@@ -9,12 +9,12 @@ fn parser() -> OpenMpParser {
         .parser()
 }
 
-fn item_name(item: &ClauseItem) -> &str {
+fn item_name(item: &ClauseItem) -> String {
     match item {
-        ClauseItem::Identifier(identifier) => identifier.as_str(),
-        ClauseItem::Variable(variable) => variable.expression().source(),
-        ClauseItem::FortranCommonBlock(name) => name.as_str(),
-        ClauseItem::Expression(expression) => expression.source(),
+        ClauseItem::Identifier(identifier) => identifier.to_string(),
+        ClauseItem::Variable(variable) => variable.to_string(),
+        ClauseItem::FortranCommonBlock(name) => name.to_string(),
+        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 
@@ -29,11 +29,11 @@ fn teams_limits_and_reduction_are_typed() {
     let ClauseData::NumTeams { upper_bound, .. } = directive.clauses()[0].payload() else {
         panic!("expected num_teams payload");
     };
-    assert_eq!(upper_bound.source(), "8");
+    assert_eq!(upper_bound.to_string(), "8");
     let ClauseData::ThreadLimit { limit } = directive.clauses()[1].payload() else {
         panic!("expected thread_limit payload");
     };
-    assert_eq!(limit.source(), "32");
+    assert_eq!(limit.to_string(), "32");
     let ClauseData::Reduction {
         operator, items, ..
     } = directive.clauses()[2].payload()
@@ -56,7 +56,7 @@ fn teams_loop_and_distribute_modifiers_are_structured() {
     let ClauseData::Collapse { n } = loop_directive.directive().clauses()[0].payload() else {
         panic!("expected collapse payload");
     };
-    assert_eq!(n.source(), "3");
+    assert_eq!(n.to_string(), "3");
     assert!(matches!(
         loop_directive.directive().clauses()[1].payload(),
         ClauseData::Order {
@@ -74,5 +74,8 @@ fn teams_loop_and_distribute_modifiers_are_structured() {
         panic!("expected dist_schedule payload");
     };
     assert_eq!(*kind, ScheduleKind::Static);
-    assert_eq!(chunk_size.as_ref().map(|value| value.source()), Some("4"));
+    assert_eq!(
+        chunk_size.as_ref().map(ToString::to_string).as_deref(),
+        Some("4")
+    );
 }

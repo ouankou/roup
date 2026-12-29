@@ -9,12 +9,12 @@ fn parser() -> OpenMpParser {
         .parser()
 }
 
-fn item_name(item: &ClauseItem) -> &str {
+fn item_name(item: &ClauseItem) -> String {
     match item {
-        ClauseItem::Identifier(identifier) => identifier.as_str(),
-        ClauseItem::Variable(variable) => variable.expression().source(),
-        ClauseItem::FortranCommonBlock(name) => name.as_str(),
-        ClauseItem::Expression(expression) => expression.source(),
+        ClauseItem::Identifier(identifier) => identifier.to_string(),
+        ClauseItem::Variable(variable) => variable.to_string(),
+        ClauseItem::FortranCommonBlock(name) => name.to_string(),
+        ClauseItem::Expression(expression) => expression.to_string(),
     }
 }
 
@@ -49,12 +49,15 @@ fn for_iteration_clauses_have_semantic_payloads() {
     };
     assert_eq!(*kind, ScheduleKind::Guided);
     assert!(modifiers.is_empty());
-    assert_eq!(chunk_size.as_ref().map(|value| value.source()), Some("16"));
+    assert_eq!(
+        chunk_size.as_ref().map(ToString::to_string).as_deref(),
+        Some("16")
+    );
 
     let ClauseData::Ordered { n } = directive.clauses()[1].payload() else {
         panic!("expected ordered payload");
     };
-    assert_eq!(n.as_ref().map(|value| value.source()), Some("2"));
+    assert_eq!(n.as_ref().map(ToString::to_string).as_deref(), Some("2"));
 
     let ClauseData::Private { items } = directive.clauses()[2].payload() else {
         panic!("expected private payload");
@@ -81,16 +84,16 @@ fn for_simd_vector_and_reduction_clauses_are_typed() {
     };
     assert!(modifier.is_none());
     assert_eq!(items.iter().map(item_name).collect::<Vec<_>>(), ["x"]);
-    assert_eq!(step.as_ref().map(|value| value.source()), Some("2"));
+    assert_eq!(step.as_ref().map(ToString::to_string).as_deref(), Some("2"));
 
     let ClauseData::Safelen { length } = directive.clauses()[1].payload() else {
         panic!("expected safelen payload");
     };
-    assert_eq!(length.source(), "8");
+    assert_eq!(length.to_string(), "8");
     let ClauseData::Simdlen { length } = directive.clauses()[2].payload() else {
         panic!("expected simdlen payload");
     };
-    assert_eq!(length.source(), "4");
+    assert_eq!(length.to_string(), "4");
 
     let ClauseData::Reduction {
         operator, items, ..

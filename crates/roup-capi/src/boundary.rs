@@ -903,7 +903,7 @@ mod tests {
         ) {
             let node = roup_directive_parameter_field_node(directive, field_index, value_index);
             assert!(node.result.status.is_ok());
-            let value = host_node_source(node.value);
+            let value = host_node_spelling(node.value);
             assert!(roup_node_release(node.value).status.is_ok());
             return value;
         }
@@ -938,7 +938,7 @@ mod tests {
         ) {
             let node = roup_clause_field_node(directive, clause_index, field_index, value_index);
             assert!(node.result.status.is_ok());
-            let value = host_node_source(node.value);
+            let value = host_node_spelling(node.value);
             assert!(roup_node_release(node.value).status.is_ok());
             return value;
         }
@@ -969,7 +969,7 @@ mod tests {
         ) {
             let child = roup_node_field_node(node, field_index, value_index);
             assert!(child.result.status.is_ok());
-            let value = host_node_source(child.value);
+            let value = host_node_spelling(child.value);
             assert!(roup_node_release(child.value).status.is_ok());
             return value;
         }
@@ -982,15 +982,34 @@ mod tests {
         }
     }
 
-    fn host_node_source(node: RoupNodeHandle) -> String {
+    fn node_field_index(node: RoupNodeHandle, expected_id: u32) -> usize {
+        let count = roup_node_field_count(node);
+        assert!(count.result.status.is_ok());
+        (0..count.value)
+            .find(|index| {
+                let info = roup_node_field_info(node, *index);
+                assert!(info.result.status.is_ok());
+                info.value.id == expected_id
+            })
+            .expect("field of the node")
+    }
+
+    /// The name that an expression without a scope consists of.
+    fn host_name(node: RoupNodeHandle) -> String {
+        let kind = roup_node_kind(node);
+        assert_eq!(kind.value.family, crate::ROUP_NODE_FAMILY_HOST_EXPRESSION);
+        assert_eq!(kind.value.variant, crate::ROUP_HOST_EXPR_NAME);
+        let segments = node_field_index(node, crate::ROUP_FIELD_VALUES);
+        assert_eq!(roup_node_field_info(node, segments).value.count, 1);
+        node_string(node, segments, 0)
+    }
+
+    fn host_node_spelling(node: RoupNodeHandle) -> String {
         let kind = roup_node_kind(node);
         assert!(kind.result.status.is_ok());
         assert!(matches!(
             kind.value.family,
-            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION
-                | crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
-                | crate::ROUP_NODE_FAMILY_HOST_VARIABLE
-                | crate::ROUP_NODE_FAMILY_HOST_LVALUE
+            crate::ROUP_NODE_FAMILY_HOST_EXPRESSION | crate::ROUP_NODE_FAMILY_HOST_TYPE_NAME
         ));
         let count = roup_node_field_count(node);
         assert!(count.result.status.is_ok());
@@ -998,9 +1017,9 @@ mod tests {
             .find(|index| {
                 let info = roup_node_field_info(node, *index);
                 assert!(info.result.status.is_ok());
-                info.value.id == crate::ROUP_FIELD_SOURCE_SPELLING
+                info.value.id == crate::ROUP_FIELD_CANONICAL_SPELLING
             })
-            .expect("host node source spelling field");
+            .expect("spelling of the host node");
         // SAFETY: the queried length sizes the owned destination exactly.
         unsafe {
             copied_string(roup_node_field_string_length(node, index, 0), |out, len| {
@@ -2376,7 +2395,7 @@ mod tests {
         let span = roup_node_span(expression.value);
         assert!(span.result.status.is_ok());
         assert_eq!(span.value.start_byte, 0);
-        assert_eq!(host_node_source(expression.value), "a + 2");
+        assert_eq!(host_node_spelling(expression.value), "a + 2");
 
         let operator_index = (0..roup_node_field_count(expression.value).value)
             .find(|index| {
@@ -2410,7 +2429,7 @@ mod tests {
             roup_node_kind(left.value).value.variant,
             crate::ROUP_HOST_EXPR_NAME
         );
-        assert_eq!(host_node_source(left.value), "a");
+        assert_eq!(host_name(left.value), "a");
 
         let right_index = (0..roup_node_field_count(expression.value).value)
             .find(|index| {
@@ -2501,8 +2520,8 @@ mod tests {
                 variant: crate::ROUP_HOST_EXPR_NAME,
             }
         );
-        assert_eq!(host_node_source(type_name.value), "n");
-        assert_eq!(host_node_source(operand.value), "n");
+        assert_eq!(host_node_spelling(type_name.value), "n");
+        assert_eq!(host_name(operand.value), "n");
 
         assert!(roup_node_release(type_name.value).status.is_ok());
         assert!(roup_node_release(operand.value).status.is_ok());
@@ -2512,7 +2531,7 @@ mod tests {
     }
 
     #[test]
-    fn sizeof_type_compact_spelling_keeps_required_token_separators() {
+    fn sizeof_type_spelling_keeps_required_token_separators() {
         let parser = roup_parser_create(openmp_options());
         assert!(parser.result.status.is_ok());
         let directive = parse_success(
@@ -2526,14 +2545,14 @@ mod tests {
             roup_node_kind(expression.value).value.variant,
             crate::ROUP_HOST_EXPR_SIZEOF_TYPE
         );
-        let compact_index = (0..roup_node_field_count(expression.value).value)
+        let spelling_index = (0..roup_node_field_count(expression.value).value)
             .find(|index| {
                 roup_node_field_info(expression.value, *index).value.id
-                    == crate::ROUP_FIELD_COMPACT_SPELLING
+                    == crate::ROUP_FIELD_CANONICAL_SPELLING
             })
-            .expect("sizeof compact-spelling field");
+            .expect("spelling of the expression");
         assert_eq!(
-            node_string(expression.value, compact_index, 0),
+            node_string(expression.value, spelling_index, 0),
             "sizeof(unsigned long)"
         );
 

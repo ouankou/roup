@@ -39,7 +39,7 @@ pub struct LValue {
 
 impl LValue {
     /// Parse and validate one lvalue expression.
-    pub fn parse(source: impl Into<String>, config: &ParserConfig) -> Result<Self, LValueError> {
+    pub fn parse(source: impl AsRef<str>, config: &ParserConfig) -> Result<Self, LValueError> {
         Self::from_expression(Expression::new(source, config)?)
     }
 
@@ -138,7 +138,7 @@ fn is_c_or_cpp_lvalue(expression: &Expr) -> bool {
 
 impl Variable {
     /// Parse and validate one variable designator.
-    pub fn parse(source: impl Into<String>, config: &ParserConfig) -> Result<Self, VariableError> {
+    pub fn parse(source: impl AsRef<str>, config: &ParserConfig) -> Result<Self, VariableError> {
         Self::from_expression(Expression::new(source, config)?)
     }
 

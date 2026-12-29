@@ -24,7 +24,7 @@ fn standardized_loop_transformations_parse_through_the_public_api() {
         panic!("tile sizes must be typed expressions");
     };
     assert_eq!(
-        sizes.iter().map(|value| value.source()).collect::<Vec<_>>(),
+        sizes.iter().map(ToString::to_string).collect::<Vec<_>>(),
         ["4", "8"]
     );
 
@@ -50,7 +50,7 @@ fn standardized_loop_transformations_parse_through_the_public_api() {
     assert_eq!(
         positions
             .iter()
-            .map(|value| value.source())
+            .map(ToString::to_string)
             .collect::<Vec<_>>(),
         ["2", "1"]
     );
@@ -62,8 +62,8 @@ fn standardized_loop_transformations_parse_through_the_public_api() {
         panic!("counts must have a dedicated payload");
     };
     assert!(matches!(counts[1], OmpCount::Fill));
-    assert!(matches!(&counts[0], OmpCount::Expression(value) if value.source() == "10"));
-    assert!(matches!(&counts[2], OmpCount::Expression(value) if value.source() == "20"));
+    assert!(matches!(&counts[0], OmpCount::Expression(value) if value.to_string() == "10"));
+    assert!(matches!(&counts[2], OmpCount::Expression(value) if value.to_string() == "20"));
 }
 
 #[test]

@@ -316,7 +316,7 @@ fn fortran_dist_data_suffix_is_case_insensitive_and_typed() {
         assert!(matches!(
             locators.as_slice(),
             [OmpLocator::Distributed { base, policy }]
-                if base.source() == "a" && *policy == OmpDistDataPolicy::Duplicate
+                if base.to_string() == "a" && *policy == OmpDistDataPolicy::Duplicate
         ));
     }
 }
@@ -431,9 +431,9 @@ fn array_shaping_locator_has_typed_dimensions_and_subscripts() {
         panic!("expected one typed array-shaping locator");
     };
     assert_eq!(dimensions.len(), 2);
-    assert_eq!(dimensions[0].compact_source_spelling(), "nx");
-    assert_eq!(dimensions[1].compact_source_spelling(), "ny+2");
-    assert_eq!(base.compact_source_spelling(), "a");
+    assert_eq!(dimensions[0].to_string(), "nx");
+    assert_eq!(dimensions[1].to_string(), "ny + 2");
+    assert_eq!(base.to_string(), "a");
     assert!(matches!(
         subscripts.as_slice(),
         [

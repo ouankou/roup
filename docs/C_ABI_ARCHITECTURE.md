@@ -1,7 +1,9 @@
 # C ABI architecture
 
-The current interface is ABI version 4. Version 4 has no option flags, because
-the parser has one grammar. Option records of other versions are rejected.
+The current interface is ABI version 5. Expressions have no copy of the source
+text: a node for a whole expression has its canonical spelling, and the nodes
+in it have fields for their parts. Option records of other versions are
+rejected.
 
 ROUP's parser is the safe Rust package at the workspace root. It builds as an
 `rlib`, contains no C-facing layout annotations, and forbids unsafe Rust. The

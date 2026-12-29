@@ -197,39 +197,13 @@ impl TypeName {
     pub fn syntax(&self) -> &[TypeSyntax] {
         &self.syntax
     }
-
-    /// Render a name-like token sequence without inserting whitespace around
-    /// C++ qualification and template punctuation. Adjacent word tokens stay
-    /// separated so canonicalization cannot merge distinct identifiers or
-    /// literals into a different token.
-    pub(crate) fn fmt_compact(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, token) in self.tokens.iter().enumerate() {
-            if index > 0 && compact_tokens_need_space(&self.tokens[index - 1], token) {
-                formatter.write_str(" ")?;
-            }
-            write_token(formatter, token, self.language())?;
-        }
-        Ok(())
-    }
-
-    /// Render compact typed syntax without joining adjacent word tokens.
-    pub(crate) fn compact_source_spelling(&self) -> String {
-        struct Compact<'a>(&'a TypeName);
-
-        impl fmt::Display for Compact<'_> {
-            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                self.0.fmt_compact(formatter)
-            }
-        }
-
-        Compact(self).to_string()
-    }
 }
 
+/// Only words are separated from each other.
 impl fmt::Display for TypeName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (index, token) in self.tokens.iter().enumerate() {
-            if index > 0 {
+            if index > 0 && needs_space_between(&self.tokens[index - 1], token) {
                 formatter.write_str(" ")?;
             }
             write_token(formatter, token, self.language())?;
@@ -238,7 +212,7 @@ impl fmt::Display for TypeName {
     }
 }
 
-fn compact_tokens_need_space(previous: &TokenKind, current: &TokenKind) -> bool {
+fn needs_space_between(previous: &TokenKind, current: &TokenKind) -> bool {
     matches!(previous, TokenKind::Comma) || (is_word_token(previous) && is_word_token(current))
 }
 
@@ -1757,8 +1731,7 @@ mod tests {
     #[test]
     fn c_and_cpp_keywords_are_lexed_as_typed_words() {
         let c = TypeName::parse("const unsigned long *", HostLanguage::C).unwrap();
-        assert_eq!(c.to_string(), "const unsigned long *");
-        assert_eq!(c.compact_source_spelling(), "const unsigned long*");
+        assert_eq!(c.to_string(), "const unsigned long*");
 
         let cpp =
             TypeName::parse("std::vector<std::pair<int, 4>> const &", HostLanguage::Cpp).unwrap();
@@ -1767,14 +1740,7 @@ mod tests {
                 .iter()
                 .all(|token| !matches!(token, TokenKind::End))
         );
-        assert_eq!(
-            cpp.to_string(),
-            "std :: vector < std :: pair < int , 4 >> const &"
-        );
-        assert_eq!(
-            cpp.compact_source_spelling(),
-            "std::vector<std::pair<int, 4>>const&"
-        );
+        assert_eq!(cpp.to_string(), "std::vector<std::pair<int, 4>>const&");
     }
 
     #[test]
@@ -1789,10 +1755,10 @@ mod tests {
     #[test]
     fn fortran_type_selector_is_balanced_and_typed() {
         let name = TypeName::parse("integer(kind=8)", HostLanguage::Fortran).unwrap();
-        assert_eq!(name.to_string(), "integer ( kind = 8 )");
+        assert_eq!(name.to_string(), "integer(kind=8)");
 
         let historical = TypeName::parse("integer*4", HostLanguage::Fortran).unwrap();
-        assert_eq!(historical.to_string(), "integer * 4");
+        assert_eq!(historical.to_string(), "integer*4");
     }
 
     #[test]
