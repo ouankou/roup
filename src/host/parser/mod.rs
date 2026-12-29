@@ -19,6 +19,7 @@ use super::ast::{
 };
 use super::lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind, Word};
 use super::types::{TypeName, TypeNameKind};
+use crate::ir::ClauseError;
 use crate::keyword::Keyword;
 use crate::source::Span;
 use crate::version::HostLanguageProfile;
@@ -44,6 +45,7 @@ pub enum ParseErrorKind {
     InvalidType(TypeError),
     UnsupportedConstruct(&'static str),
     NotAvailableInProfile(&'static str),
+    InvalidClause(ClauseError),
     NestingLimitExceeded,
 }
 
@@ -119,6 +121,7 @@ impl fmt::Display for ParseError {
                     "{feature} is not available in the configured host language standard"
                 )
             }
+            ParseErrorKind::InvalidClause(error) => error.fmt(f),
             ParseErrorKind::NestingLimitExceeded => {
                 f.write_str("expression nesting limit exceeded")
             }
@@ -474,6 +477,13 @@ impl<'t> Parser<'t> {
             Some(token) => &token.kind,
             None => &TokenKind::End,
         }
+    }
+
+    /// The kinds of the tokens from the current one on
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = &'t TokenKind> {
+        self.tokens[self.place.cursor..]
+            .iter()
+            .map(|token| &token.kind)
     }
 
     fn span(&self) -> Span {

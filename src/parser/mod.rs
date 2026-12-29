@@ -5,6 +5,7 @@ pub(crate) mod ast_builder;
 pub(crate) mod clause;
 mod directive;
 pub(crate) mod directive_kind;
+mod omp_clause;
 pub(crate) mod openacc;
 pub(crate) mod openmp;
 pub(crate) mod semantic;

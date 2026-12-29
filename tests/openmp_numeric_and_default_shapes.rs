@@ -138,6 +138,8 @@ fn default_variable_categories_are_typed_and_host_gated() {
 
     assert!(c("#pragma omp target default(private: allocatable)").is_err());
     fortran("!$omp target default(private: allocatable)").unwrap();
+    assert!(c("#pragma omp target defaultmap(tofrom: allocatable)").is_err());
+    fortran("!$omp target defaultmap(tofrom: allocatable)").unwrap();
     assert!(c("#pragma omp target default(private: typo)").is_err());
     assert!(c("#pragma omp target default(scalar: private)").is_err());
 }
@@ -223,4 +225,34 @@ fn the_step_of_a_linear_clause_can_be_named_step() {
         );
     }
     assert!(c("#pragma omp simd linear(x: step, val)").is_err());
+}
+
+#[test]
+fn a_colon_of_an_expression_separates_no_modifier() {
+    for source in [
+        "#pragma omp for schedule(static, n ? a : b)",
+        "#pragma omp taskloop grainsize(n ? a : b)",
+        "#pragma omp taskloop grainsize(strict: n ? a : b)",
+        "#pragma omp target device(n ? a : b)",
+        "#pragma omp target device(device_num: n ? a : b)",
+        "#pragma omp teams num_teams(n ? a : b : n ? c : d)",
+        "#pragma omp parallel private(x) allocate(n ? a : b : x)",
+        "#pragma omp simd linear(x : n ? a : b)",
+    ] {
+        c(source).unwrap_or_else(|error| panic!("{source}: {error:?}"));
+    }
+}
+
+#[test]
+fn a_modifier_stands_once() {
+    for source in [
+        "#pragma omp for schedule(simd, simd: static)",
+        "#pragma omp for schedule(monotonic, nonmonotonic: static)",
+        "#pragma omp parallel private(x) allocate(align(8), align(8): x)",
+        "#pragma omp parallel private(x) allocate(allocator(a), allocator(a): x)",
+        "#pragma omp simd linear(x : val, val)",
+        "#pragma omp simd linear(x : step(1), step(1))",
+    ] {
+        assert!(c(source).is_err(), "unexpectedly accepted {source:?}");
+    }
 }

@@ -23,7 +23,7 @@ pub use clause::{
     ScheduleModifier, SeverityKind, ThreadsetKind, UsesAllocatorBuiltin, UsesAllocatorKind,
     UsesAllocatorSourceSyntax, UsesAllocatorSpec,
 };
-pub use error::ConversionError;
+pub use error::{ClauseError, ConversionError, IntegerRange};
 pub use expression::{
     BinaryOperator, Expression, ExpressionAst, ExpressionError, ExpressionKind,
     MAX_STRUCTURAL_NESTING_DEPTH, ParserConfig, UnaryOperator,

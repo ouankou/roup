@@ -22,6 +22,51 @@ pub enum ConversionError {
     Unsupported(String),
 }
 
+/// Why the argument of a clause has no meaning although its syntax is right
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ClauseError {
+    NotInRange(IntegerRange),
+    NotString,
+    /// `permutation` needs each position of two or more loops once.
+    NotPermutation,
+    /// `counts` needs `omp_fill` exactly once.
+    NotOneFill,
+    RepeatedModifier,
+    ConflictingModifiers,
+    LowerBoundAboveUpperBound,
+    /// `schedule(auto)` and `schedule(runtime)` choose the chunks themselves.
+    ChunkWithoutUse,
+}
+
+/// The integers that a clause accepts
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IntegerRange {
+    All,
+    NonNegative,
+    Positive,
+    PowerOfTwo,
+}
+
+impl std::fmt::Display for ClauseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NotInRange(IntegerRange::All) => "expected an integer",
+            Self::NotInRange(IntegerRange::NonNegative) => {
+                "expected an integer that is not negative"
+            }
+            Self::NotInRange(IntegerRange::Positive) => "expected a positive integer",
+            Self::NotInRange(IntegerRange::PowerOfTwo) => "expected a power of two",
+            Self::NotString => "expected a string",
+            Self::NotPermutation => "expected each position of two or more loops once",
+            Self::NotOneFill => "expected `omp_fill` exactly once",
+            Self::RepeatedModifier => "a modifier is repeated",
+            Self::ConflictingModifiers => "the modifiers contradict each other",
+            Self::LowerBoundAboveUpperBound => "the lower bound is above the upper bound",
+            Self::ChunkWithoutUse => "this kind of schedule has no chunk size",
+        })
+    }
+}
+
 impl From<super::ExpressionError> for ConversionError {
     fn from(error: super::ExpressionError) -> Self {
         Self::InvalidClauseSyntax(error.to_string())
