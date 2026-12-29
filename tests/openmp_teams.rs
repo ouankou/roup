@@ -47,11 +47,11 @@ fn teams_limits_and_reduction_are_typed() {
 #[test]
 fn teams_loop_and_distribute_modifiers_are_structured() {
     let loop_directive = parser()
-        .parse("#pragma omp teams distribute parallel loop collapse(3) order(concurrent)")
+        .parse("#pragma omp teams loop collapse(3) order(concurrent)")
         .expect("valid teams loop");
     assert_eq!(
         loop_directive.directive().kind(),
-        OmpDirectiveKind::TeamsDistributeParallelLoop
+        OmpDirectiveKind::TeamsLoop
     );
     let ClauseData::Collapse { n } = loop_directive.directive().clauses()[0].payload() else {
         panic!("expected collapse payload");

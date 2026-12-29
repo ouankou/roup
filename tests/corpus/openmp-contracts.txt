@@ -67,6 +67,11 @@
   ! InvalidClause
 #pragma omp target map(to: foo + dist_data(duplicate))
   ! InvalidClause
+#pragma omp target loop
+#pragma omp teams loop simd
+  ! ClauseNotAllowed
+#pragma omp distribute parallel loop
+  ! InvalidClause
 [C++]
 #pragma omp allocate(::ns::value, Type::storage)
 #pragma omp target map(this->values[0:count])
@@ -83,6 +88,15 @@
 !$omp parallel do private(i) collapse(2)
 !$omp parallel do private(i)
 !$omp do schedule(static)
+!$omp teams workdistribute
+!$omp end fuse
+!$omp end interchange
+!$omp end reverse
+!$omp end split
+!$omp end stripe
+!$omp end taskgraph
+!$omp end workdistribute
+!$omp end teams workdistribute
 [Fortran, fixed form]
 C$OMP PARALLEL DO
 C$OMP PARALLEL

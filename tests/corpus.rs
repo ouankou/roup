@@ -206,7 +206,7 @@ fn openacc_validation_and_verification() {
 
 #[test]
 fn openmp_contracts() {
-    check(Dialect::OpenMp, "openmp-contracts.txt", 70);
+    check(Dialect::OpenMp, "openmp-contracts.txt", 82);
 }
 
 #[test]
