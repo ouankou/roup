@@ -4,13 +4,16 @@
 
 - Only the latest stable Rust release is supported now.
 - Removed the C++ compatibility libraries for ompparser and accparser and their
-  submodules. The C ABI in `roup-capi` is the interface for other languages.
+  submodules. `roup-capi` is the interface for other languages.
+- Replaced the C interface. C gets the tree of a directive as structs, enums and
+  tagged unions from one call and frees it with another. There are no handles
+  and no global state any more, and `roup.h` is generated from the Rust types.
 - Removed the extension modes of the parsers for these two forks and their
   options in Rust and C.
-- Removed the version number of the C ABI, which is still experimental.
+- Removed the version number of the C interface, which is still experimental.
 - Added `tests/corpus`, the directives of the upstream test suites that the
   compatibility libraries ran. They are parsed, written as text and read again,
-  and visited through the C ABI.
+  and compared with the trees that C reads.
 - Directives can be written as text.
 - Replaced permissive/repair parsing with a strict typed Rust AST, including
   typed host expressions, variables, literals, selectors, locators, directive
@@ -22,11 +25,6 @@
 - Split the complete safe Rust parser from the optional `roup-capi` package.
   The root crate is an `rlib` that forbids unsafe code; foreign pointer access
   is isolated to one audited C-memory boundary.
-- Replaced the previous C ABI with opaque generational handles, typed field and
-  child-node queries, explicit errors, and adversarial stale/retagged-handle
-  tests. This is intentionally API- and ABI-breaking.
-- Updated the `ompparser` and `accparser` adapters to consume the typed ABI and
-  fail when an upstream IR cannot faithfully represent a parsed payload.
 - Replaced round-trip and permissive external-corpus gates with focused strict
   syntax, semantic-fact, ABI, adapter, and cross-language regression tests.
 - Made Fortran continuation handling dialect-aware: standard OpenACC sentinels

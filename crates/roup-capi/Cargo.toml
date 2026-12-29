@@ -4,7 +4,7 @@ version = "0.8.0"
 edition = "2024"
 rust-version = "1.101"
 license = "BSD-3-Clause"
-description = "Optional C ABI for the ROUP parser"
+description = "C interface of the ROUP parser"
 repository = "https://github.com/ouankou/roup"
 publish = false
 

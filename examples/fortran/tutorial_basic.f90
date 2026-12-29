@@ -1,37 +1,33 @@
+! Parses an OpenACC directive, and one with an error.
 program tutorial_basic
     use, intrinsic :: iso_c_binding
     use roup_capi
     implicit none
 
-    type(RoupParserOptions) :: options
-    type(RoupParserResult) :: parser
-    type(RoupDirectiveResult) :: directive
-    type(RoupSizeResult) :: clauses
-    type(RoupCallResult) :: released
-    character(kind=c_char), allocatable :: source(:)
+    call parse(c_char_"!$acc parallel async(queue) private(values)", 2_c_size_t)
+    call parse(c_char_"!$acc parallel async(", -1_c_size_t)
 
-    options%struct_size = int(c_sizeof(options), c_int32_t)
-    options%dialect = ROUP_DIALECT_OPENACC
-    options%version_policy = ROUP_VERSION_ANY
-    options%version = 0
-    options%host_language = ROUP_HOST_FORTRAN
-    options%host_standard = ROUP_FORTRAN_2023
-    options%source_form = ROUP_SOURCE_FORTRAN_FREE
-    options%reserved = 0
+contains
 
-    parser = roup_parser_create(options)
-    call require_ok(parser%result)
+    ! A directive with an error has -1 clauses.
+    subroutine parse(source, expected)
+        character(len=*, kind=c_char), intent(in) :: source
+        integer(c_size_t), intent(in) :: expected
+        type(c_ptr) :: address
+        type(RoupParseResult), pointer :: result
+        type(RoupDirective), pointer :: directive
+        integer(c_size_t) :: clauses
 
-    source = bytes("!$acc parallel async(queue) private(values)")
-    directive = roup_parse(parser%value, source, size(source, kind=c_size_t))
-    call require_ok(directive%result)
-
-    clauses = roup_directive_clause_count(directive%value)
-    call require_ok(clauses%result)
-    if (clauses%value /= 2_c_size_t) error stop "unexpected OpenACC clause count"
-
-    released = roup_directive_release(directive%value)
-    call require_ok(released)
-    released = roup_parser_release(parser%value)
-    call require_ok(released)
+        address = roup_parse_openacc(source, len(source, kind=c_size_t), &
+            ROUP_HOST_STANDARD_FORTRAN2023, ROUP_SOURCE_FORM_FORTRAN_FREE, c_null_ptr)
+        call c_f_pointer(address, result)
+        clauses = -1
+        if (c_associated(result%openacc)) then
+            call c_f_pointer(result%openacc, directive)
+            clauses = directive%clauses%count
+        end if
+        print "(a, i0)", source // ": ", clauses
+        if (clauses /= expected) error stop "unexpected number of clauses"
+        call roup_free(address)
+    end subroutine
 end program

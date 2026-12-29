@@ -61,15 +61,3 @@ canonical kind and payload instead of comparing source text.
 Fortran `end allocators` and `end dispatch`, including compact spellings, have
 dedicated typed directive kinds introduced in OpenMP 5.2 and participate in
 strict opener/end pairing.
-
-## Optional C ABI representation
-
-The optional ABI exposes the same structure through field metadata and owned
-child-node handles. Scalar leaves, UTF-8 leaves, lists, and nested records have
-distinct value kinds. Directive-specific list tags remain distinct in the ABI,
-and `declare variant` exposes `base` and `function` as separate fields. There
-is deliberately no operation that returns a whole rendered payload.
-
-If a new Rust payload cannot be represented by these fields, the ABI and both
-adapters must be extended. Substituting a raw payload or default value is not a
-valid conversion.

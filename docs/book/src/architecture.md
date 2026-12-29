@@ -29,14 +29,24 @@ Parsing is organized into four boundaries:
 
 Diagnostics carry stable codes and checked UTF-8 byte, line, and column spans.
 
-## Optional C ABI
+## C interface
 
-`crates/roup-capi` is a separate workspace package. It depends on the safe Rust
-parser, but the parser never depends on it. The ABI uses opaque generational
-handles, by-value options, explicit byte buffers, and structured error handles.
-All foreign-pointer access is confined to one audited boundary module; every
-other ABI module denies unsafe code.
+`crates/roup-capi` is a separate package. The parser never depends on it.
 
-Directive parameters and clause payloads are exposed as typed fields. A missing
-typed conversion is a hard error. The repository document
-`docs/C_ABI_ARCHITECTURE.md` defines the detailed ownership and layout rules.
+`#[derive(CLayout)]` from `crates/roup-derive` gives each type of the tree a
+second type with the memory layout of C, and the conversion to it. The Rust
+types stay as they are. A result for C owns all memory that it points to, so
+one call frees it, and there is no global state.
+
+The derive also describes the types. `crates/roup-capi/tests/c_interface`
+generates `roup.h` from the descriptions, so a new clause needs no work here:
+
+```bash
+ROUP_UPDATE_HEADER=1 cargo test -p roup-capi
+```
+
+The same test generates a program that prints trees through the header. It
+compares its output with `{:?}` in Rust for all directives in `tests/corpus`.
+
+Unsafe code is only in `crates/roup-capi/src/boundary.rs`: it reads the source
+that C passes, and it frees results.

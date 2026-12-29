@@ -2,7 +2,7 @@
 
 ## Rust-only parser
 
-Build and test the safe parser without the C ABI:
+Build and test the safe parser without the C interface:
 
 ```bash
 cargo build -p roup
@@ -29,21 +29,17 @@ assert_eq!(parsed.directive().clauses().len(), 1);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-## Optional C ABI
-
-Build the ABI explicitly:
+## C interface
 
 ```bash
 cargo build -p roup-capi --release
 ```
 
-Include `crates/roup-capi/include/roup.h` and link the generated
-`libroup_capi` shared or static library. The ABI copies UTF-8 input, returns
-opaque handles, and requires callers to release every successful parser,
-directive, and error handle.
+Include `crates/roup-capi/include/roup.h` and link `libroup_capi`; see the
+[C tutorial](c-tutorial.md).
 
 ## Complete repository validation
 
 `./test.sh` is fail-fast. It requires all native toolchains, then checks
-formatting, lints, Rust tests, documentation, the C ABI with every directive in
-`tests/corpus`, and all language examples.
+formatting, lints, Rust tests, the C interface with every directive in
+`tests/corpus`, documentation, and all language examples.

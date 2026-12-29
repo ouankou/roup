@@ -25,19 +25,14 @@ always contains a classified host-expression tree.
 
 ## Where is unsafe Rust used?
 
-Only the optional C ABI's audited byte-copy boundary contains unsafe code. The
-root parser forbids unsafe Rust, and all other ABI modules deny it.
+Only where C calls ROUP: `crates/roup-capi/src/boundary.rs` reads the source
+that C passes and frees results. The parser forbids unsafe Rust.
 
-## How are C ABI objects owned?
+## Who owns a result in C?
 
-Parser, directive, child-node, and diagnostic objects share one server-owned
-generational arena. Each padding-free two-word handle identifies exactly one
-stored object, whose internal variant is checked before every access or
-release. Each successful handle is released exactly once with its matching
-release operation. Invalid, stale, fabricated, and wrong-kind handles are hard
-errors.
+The caller, until `roup_free`. Everything that a result points to belongs to it.
 
-## Why is there no clause payload string function?
+## Why does no function give the text of a clause?
 
-Clause payloads are structured data rather than one scalar value. Consumers
-query typed fields and must report an unsupported conversion directly.
+Clauses are trees. A program that needs the text can take it from the source,
+because everything has its position.

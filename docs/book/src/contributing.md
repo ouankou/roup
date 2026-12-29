@@ -11,7 +11,8 @@ When adding syntax:
    provenance needed for exact-version parsing.
 3. Add directive/clause/context validation and a negative test for malformed
    input.
-4. Extend the C ABI typed fields if the node is externally visible.
+4. Derive `CLayout` for new types of the tree, and update the C header with
+   `ROUP_UPDATE_HEADER=1 cargo test -p roup-capi`.
 
 Run the deterministic repository gate before submitting a change:
 

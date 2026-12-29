@@ -1,63 +1,38 @@
+// Keeps a result in a smart pointer, and asks which versions of OpenMP have
+// the directive.
 #include "roup.h"
 
-#include <cstdint>
+#include <algorithm>
 #include <cstdlib>
-#include <exception>
 #include <iostream>
-#include <stdexcept>
-#include <string>
+#include <memory>
+#include <string_view>
 
-class RoupFailure final : public std::runtime_error {
-public:
-    explicit RoupFailure(RoupStatus status)
-        : std::runtime_error("ROUP operation failed with status " +
-                             std::to_string(status)) {}
+struct Free {
+    void operator()(const RoupParseResult *result) const { roup_free(result); }
 };
+using Result = std::unique_ptr<const RoupParseResult, Free>;
 
-static void require_ok(const RoupCallResult &result) {
-    if (result.status != ROUP_STATUS_OK) {
-        if (result.error.generation != 0U) {
-            const RoupCallResult released = roup_error_release(result.error);
-            if (released.status != ROUP_STATUS_OK) {
-                std::terminate();
-            }
-        }
-        throw RoupFailure(result.status);
-    }
+static std::string_view text(const RoupString &string) {
+    return {string.data, string.length};
 }
 
-int main() try {
-    RoupParserOptions options{};
-    options.struct_size = static_cast<std::uint32_t>(sizeof(options));
-    options.dialect = ROUP_DIALECT_OPENMP;
-    options.version_policy = ROUP_VERSION_EXACT;
-    options.version = ROUP_OMP_VERSION_6_0;
-    options.host_language = ROUP_HOST_CPP;
-    options.host_standard = ROUP_CPP_23;
-    options.source_form = ROUP_SOURCE_PRAGMA;
-
-    const RoupParserResult parser = roup_parser_create(options);
-    require_ok(parser.result);
-
-    constexpr std::uint8_t source[] = "#pragma omp master";
-    const RoupDirectiveResult directive =
-        roup_parse(parser.value, source, sizeof(source) - 1U);
-    require_ok(directive.result);
-
-    const RoupU64Result versions =
-        roup_directive_compatible_versions(directive.value);
-    require_ok(versions.result);
-    if ((versions.value & ROUP_OMP_VERSION_BIT_6_0) == 0U) {
-        throw std::runtime_error(
-            "historical OpenMP syntax was not retained in 6.0 mode");
+int main() {
+    constexpr std::string_view source = "#pragma omp master";
+    const Result result(roup_parse_openmp(source.data(), source.size(),
+                                          ROUP_HOST_STANDARD_CPP23,
+                                          ROUP_SOURCE_FORM_PRAGMA, nullptr));
+    if (result->error) {
+        std::cerr << text(result->error->message) << '\n';
+        return EXIT_FAILURE;
     }
 
-    std::cout << "historical OpenMP syntax parsed into a typed directive\n";
-
-    require_ok(roup_directive_release(directive.value));
-    require_ok(roup_parser_release(parser.value));
+    const RoupOpenMpVersionList &versions = result->openmp->compatible_versions;
+    const auto end = versions.items + versions.count;
+    if (std::find(versions.items, end, ROUP_OPEN_MP_VERSION_V6_0) == end) {
+        std::cerr << "OpenMP 6.0 accepts older directives, too\n";
+        return EXIT_FAILURE;
+    }
+    std::cout << "the directive fits " << versions.count << " versions\n";
     return EXIT_SUCCESS;
-} catch (const std::exception &error) {
-    std::cerr << error.what() << '\n';
-    return EXIT_FAILURE;
 }

@@ -1,101 +1,69 @@
 # C tutorial
 
-Build the optional ABI and include its checked-in header:
+`crates/roup-capi` is the C interface. Build it and compile a program with its
+header:
 
 ```bash
 cargo build --release -p roup-capi
-cc -std=c11 -Icrates/roup-capi/include app.c \
-  -Ltarget/release -lroup_capi -o app
+cc -std=c11 -Icrates/roup-capi/include app.c -Ltarget/release -lroup_capi -o app
 ```
 
-The exact additional system libraries required for a static link are platform
-specific. A shared-library run must make `target/release` visible to the dynamic
-loader.
+This makes a shared and a static library. The loader has to find the shared
+one, for example with `LD_LIBRARY_PATH=target/release`.
 
-## Create, parse, query, release
+The interface has no version number while it is experimental. It changes
+freely, so compile a program with the header of the library that it uses.
+
+## Parse, read, free
 
 ```c
 #include "roup.h"
 
-#include <stdint.h>
-#include <stdlib.h>
-
-static int check(RoupCallResult result) {
-    if (result.status == ROUP_STATUS_OK) {
-        return 1;
-    }
-    if (result.error.generation != 0) {
-        RoupCallResult released = roup_error_release(result.error);
-        if (released.status != ROUP_STATUS_OK) {
-            abort();
-        }
-    }
-    return 0;
-}
+#include <stdio.h>
+#include <string.h>
 
 int main(void) {
-    RoupParserOptions options = {0};
-    options.struct_size = (uint32_t)sizeof(options);
-    options.dialect = ROUP_DIALECT_OPENMP;
-    options.version_policy = ROUP_VERSION_ANY;
-    options.host_language = ROUP_HOST_C;
-    options.host_standard = ROUP_C_23;
-    options.source_form = ROUP_SOURCE_PRAGMA;
-
-    RoupParserResult parser = roup_parser_create(options);
-    if (!check(parser.result)) {
-        return EXIT_FAILURE;
+    const char source[] = "#pragma omp parallel num_threads(4) private(value)";
+    const RoupParseResult *result =
+        roup_parse_openmp(source, strlen(source), ROUP_HOST_STANDARD_C23,
+                          ROUP_SOURCE_FORM_PRAGMA, NULL);
+    if (result->error != NULL) {
+        const RoupString message = result->error->message;
+        fprintf(stderr, "%.*s\n", (int)message.length, message.data);
+    } else {
+        const RoupOmpDirective *directive = &result->openmp->directive;
+        for (size_t index = 0; index < directive->clauses.count; ++index) {
+            const RoupOmpClausePayload *clause =
+                &directive->clauses.items[index].payload;
+            if (clause->tag == ROUP_OMP_CLAUSE_PAYLOAD_PRIVATE)
+                printf("%zu private variables\n", clause->private_.count);
+        }
     }
-
-    const uint8_t input[] = "#pragma omp parallel private(value)";
-    RoupDirectiveResult parsed =
-        roup_parse(parser.value, input, sizeof(input) - 1U);
-    if (!check(parsed.result)) {
-        (void)roup_parser_release(parser.value);
-        return EXIT_FAILURE;
-    }
-
-    RoupSizeResult clauses = roup_directive_clause_count(parsed.value);
-    if (!check(clauses.result) || clauses.value != 1U) {
-        (void)roup_directive_release(parsed.value);
-        (void)roup_parser_release(parser.value);
-        return EXIT_FAILURE;
-    }
-
-    if (!check(roup_directive_release(parsed.value)) ||
-        !check(roup_parser_release(parser.value))) {
-        return EXIT_FAILURE;
-    }
-    return EXIT_SUCCESS;
+    roup_free(result);
+    return 0;
 }
 ```
 
-Production code should query and print the error message before releasing its
-handle. Messages use two calls: `roup_error_message_length`, followed by
-`roup_error_message_copy` into a buffer of exactly that many bytes. The copy is
-all-or-nothing and does not append `\0`.
+There are three functions. `roup_parse_openmp` and `roup_parse_openacc` give a
+result, and `roup_free` frees it with everything that it points to. The last
+argument of the first two is a version of the specification, or null to accept
+the syntax of all versions.
 
-## Typed fields and child nodes
+## The tree
 
-Each clause and directive parameter has an indexed field schema:
+A result is a tree of constant structs, the same as in the Rust crate:
 
-1. Query the field count.
-2. Query `RoupFieldInfo` for each field.
-3. Dispatch on `value_kind`.
-4. Read boolean leaves with `*_field_bool`, closed numeric tags with
-   `*_field_u32`, and UTF-8 leaves with the paired length/copy operations.
-5. Acquire `NODE` or `NODE_LIST` values with `*_field_node`, recursively query
-   the node, then release its independent handle.
+- A list has the number of its items and a pointer to them.
+- A value that can be missing is a pointer, which is null then.
+- A value of several forms has a tag and a union. The member of the union for
+  the tag `ROUP_OMP_CLAUSE_PAYLOAD_SAFELEN` is `safelen`. A form without a value
+  has no member.
+- A member whose name would be a keyword of C or C++ ends with `_`.
 
-Tagged records such as apply loop modifiers, complete applied directives,
-induction identifiers, interoperability preferences, requirements, iterators,
-allocator specifications, and selectors are child nodes. They are never
-flattened into a clause payload string.
+Expressions, types and names are trees as well. Text appears only where a
+program can choose it freely, as in identifiers and string literals. Every
+directive, clause, expression and type has its position in the source; so has
+an error.
 
-`roup_directive_span` and `roup_clause_span` report half-open byte ranges and
-one-based line and column positions in the original UTF-8 input. This mapping
-is preserved across C/C++ line splices and Fortran continuations.
-
-Every non-OK result owns an error handle. Every successful parser, directive,
-node, and error handle must be released exactly once; stale and wrong-kind
-handles are hard errors.
+In C++ a smart pointer can call `roup_free`; see `examples/cpp`. Fortran can
+call the functions with `bind(C)`; see `examples/fortran`.

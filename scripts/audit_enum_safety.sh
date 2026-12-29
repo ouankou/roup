@@ -36,17 +36,12 @@ for crate in src/lib.rs crates/roup-derive/src/lib.rs; do
 done
 
 if ! rg -q '^#!\[deny\(unsafe_code\)\]$' crates/roup-capi/src/lib.rs; then
-    echo "error: the C ABI crate must deny unsafe code by default" >&2
+    echo "error: the C interface must deny unsafe code by default" >&2
     failures=1
 fi
 
 if ! rg -q '^#\[allow\(unsafe_code\)\]$' crates/roup-capi/src/lib.rs; then
-    echo "error: the C ABI must explicitly isolate its audited unsafe boundary" >&2
-    failures=1
-fi
-
-if ! rg -q '^trait AbiStringLeaf \{' crates/roup-capi/src/service.rs; then
-    echo "error: C ABI string projection must use an explicit lexical-leaf whitelist" >&2
+    echo "error: the C interface must keep unsafe code in one module" >&2
     failures=1
 fi
 
@@ -58,7 +53,7 @@ reject_matches \
 reject_matches \
     "foreign pointer access is only permitted in the audited boundary module" \
     -n '(\*const|\*mut|slice::from_raw_parts|ptr::|\.as_ptr\(\))' \
-    crates/roup-capi/src -g '*.rs' -g '!boundary.rs'
+    src crates/roup-capi/src -g '*.rs' -g '!boundary.rs' -g '!c_layout.rs' -g '!tests.rs'
 
 reject_matches \
     "the pure Rust crate must not expose C/static library artifacts" \
@@ -86,53 +81,6 @@ reject_matches \
     "normalization and render/reparse repair paths are forbidden" \
     -n '(ClauseNormalizationMode|merge_clauses|openmp_normalization|render[^[:space:]]*_and_parse|unparse[^[:space:]]*_and_parse)' \
     src tests -g '*.rs'
-
-reject_matches \
-    "C ABI closed semantic fields must use U32 or tagged-node projection" \
-    -n -U 'ClauseField::(string|strings|owned_strings)\([[:space:]]*crate::ROUP_FIELD_(KIND|MODIFIER|MODIFIERS|OPERATOR|DIRECTIVE|DIRECTIVES|BEHAVIOR|CATEGORY|DEPEND_TYPE|MEMORY_ORDER|ALLOCATOR)[[:space:]]*[,)]' \
-    crates/roup-capi/src/service.rs
-
-reject_matches \
-    "C ABI string projection must not accept arbitrary Display/ToString values" \
-    -n 'fn (string|strings)[^\n]*(ToString|Display)|impl<[^>]*(ToString|Display)[^>]*>[[:space:]]+AbiStringLeaf' \
-    crates/roup-capi/src/service.rs
-
-reject_matches \
-    "host type-token variants require public named constants" \
-    -n -U 'T::[A-Za-z_]+(?:\([^\n]*\))?[[:space:]]*=>[[:space:]]*\([[:space:]]*[0-9]' \
-    crates/roup-capi/src/service.rs
-
-reject_matches \
-    "host operator projections require public named constants" \
-    -n 'O::[A-Za-z_]+[[:space:]]*=>[[:space:]]*[0-9]' \
-    crates/roup-capi/src/service.rs
-
-reject_matches \
-    "host literal suffixes must use tagged nodes rather than positional integer bags" \
-    -n 'fn host_(integer|real)_suffix[^\n]*(Vec<u32>|u32)' \
-    crates/roup-capi/src/service.rs
-
-if ! rg -q 'FieldValue::Bool\(_\).*ROUP_FIELD_VALUE_BOOL' \
-    crates/roup-capi/src/service.rs; then
-    echo "error: boolean ABI fields must retain their dedicated value kind" >&2
-    failures=1
-fi
-
-if ! rg -q 'FieldValue::U64\(_\).*ROUP_FIELD_VALUE_U64' \
-    crates/roup-capi/src/service.rs; then
-    echo "error: u64 ABI fields must retain their dedicated value kind" >&2
-    failures=1
-fi
-
-if ! rg -q 'fn scalar_field_bool\(' crates/roup-capi/src/service.rs; then
-    echo "error: boolean ABI fields require an explicit bool getter" >&2
-    failures=1
-fi
-
-reject_matches \
-    "directive and clause ABI ordinals require exhaustive match projections" \
-    -n '\.position\(' \
-    crates/roup-capi/src/service.rs
 
 reject_matches \
     "removed in-core C ABI implementation files must not be referenced" \

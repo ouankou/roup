@@ -35,10 +35,6 @@ error. Consumers see one semantic kind and one typed payload shape. The checked
 source span still identifies the exact spelling in the caller's source when
 source-level tooling needs it.
 
-Aliases are not assigned ad hoc integer identities. The optional C ABI returns
-an explicit `(dialect, ordinal)` kind value and exposes semantic data through
-typed field descriptors and child-node handles.
-
 ## Validation
 
 Public parsing rejects unknown keywords, malformed payloads, trailing input,
@@ -50,5 +46,4 @@ error.
 Regression coverage is organized around the public typed API in
 `tests/openacc_public_api.rs`, `tests/openacc_directive_parameters.rs`,
 `tests/openacc_line_continuations.rs`, `tests/feature_availability.rs`,
-`tests/host_profile_gates.rs`, and the strict payload and error suites. The
-optional `roup-capi` crate is tested separately from the safe Rust parser.
+`tests/host_profile_gates.rs`, and the strict payload and error suites.
