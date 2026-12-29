@@ -4,7 +4,7 @@ use crate::host::ast::{
     RealExponentKind, RealLiteral, RealSuffix, StringLiteral,
 };
 use crate::keyword::Keyword;
-use crate::source::{SourceError, Span};
+use crate::source::{Locator, Span};
 use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 use std::fmt;
 
@@ -229,7 +229,6 @@ pub enum LexErrorKind {
     UnsupportedLiteral(&'static str),
     UnsupportedOperator(&'static str),
     NotAvailableInProfile(&'static str),
-    InvalidSpan(SourceError),
     InternalInvariant(&'static str),
 }
 
@@ -263,7 +262,6 @@ impl fmt::Display for LexErrorKind {
                     "{feature} is not available in the configured host language standard"
                 )
             }
-            LexErrorKind::InvalidSpan(error) => write!(f, "invalid lexer source span: {error}"),
             LexErrorKind::InternalInvariant(message) => {
                 write!(f, "lexer invariant failed: {message}")
             }
@@ -273,10 +271,10 @@ impl fmt::Display for LexErrorKind {
 
 impl std::error::Error for LexError {}
 
-/// Byte-offset lexer. Every cursor update advances by `char::len_utf8`, and
-/// every emitted span is validated by `crate::source::Span`.
+/// Byte-offset lexer. Every cursor update advances by `char::len_utf8`.
 pub struct Lexer<'a> {
     source: &'a str,
+    locator: Locator<'a>,
     profile: HostLanguageProfile,
     language: HostLanguage,
     offset: usize,
@@ -290,6 +288,7 @@ impl<'a> Lexer<'a> {
     pub fn with_profile(source: &'a str, profile: HostLanguageProfile) -> Self {
         Self {
             source,
+            locator: Locator::new(source),
             profile,
             language: profile.language(),
             offset: 0,
@@ -446,7 +445,7 @@ impl<'a> Lexer<'a> {
         let Some(ch) = self.peek_char() else {
             return Ok(Token {
                 kind: TokenKind::End,
-                span: self.span(start, start)?,
+                span: self.span(start, start),
             });
         };
 
@@ -546,7 +545,7 @@ impl<'a> Lexer<'a> {
             .unwrap_or(TokenKind::Word(word));
         Ok(Token {
             kind,
-            span: self.span(start, self.offset)?,
+            span: self.span(start, self.offset),
         })
     }
 
@@ -609,7 +608,7 @@ impl<'a> Lexer<'a> {
         self.offset = end;
         Ok(Some(Token {
             kind,
-            span: self.span(start, end)?,
+            span: self.span(start, end),
         }))
     }
 
@@ -716,7 +715,7 @@ impl<'a> Lexer<'a> {
                     exponent,
                     suffix,
                 }),
-                span: self.span(start, self.offset)?,
+                span: self.span(start, self.offset),
             });
         }
 
@@ -746,7 +745,7 @@ impl<'a> Lexer<'a> {
                 value,
                 suffix,
             }),
-            span: self.span(start, self.offset)?,
+            span: self.span(start, self.offset),
         })
     }
 
@@ -824,7 +823,7 @@ impl<'a> Lexer<'a> {
                 value,
                 suffix,
             }),
-            span: self.span(start, self.offset)?,
+            span: self.span(start, self.offset),
         })
     }
 
@@ -1146,7 +1145,7 @@ impl<'a> Lexer<'a> {
         };
         Ok(Token {
             kind,
-            span: self.span(start, self.offset)?,
+            span: self.span(start, self.offset),
         })
     }
 
@@ -1271,7 +1270,7 @@ impl<'a> Lexer<'a> {
                     self.offset += $text.len();
                     return Ok(Token {
                         kind: $kind,
-                        span: self.span(start, self.offset)?,
+                        span: self.span(start, self.offset),
                     });
                 }
             };
@@ -1364,7 +1363,7 @@ impl<'a> Lexer<'a> {
         };
         Ok(Token {
             kind,
-            span: self.span(start, self.offset)?,
+            span: self.span(start, self.offset),
         })
     }
 
@@ -1386,20 +1385,14 @@ impl<'a> Lexer<'a> {
         Some(ch)
     }
 
-    fn span(&self, start: usize, end: usize) -> Result<Span, LexError> {
-        Span::new(self.source, start, end).map_err(|error| LexError {
-            span: Span::entire(self.source),
-            kind: LexErrorKind::InvalidSpan(error),
-        })
+    fn span(&self, start: usize, end: usize) -> Span {
+        self.locator.span(start..end)
     }
 
     fn error(&self, start: usize, end: usize, kind: LexErrorKind) -> LexError {
-        match Span::new(self.source, start, end.min(self.source.len())) {
-            Ok(span) => LexError { span, kind },
-            Err(error) => LexError {
-                span: Span::entire(self.source),
-                kind: LexErrorKind::InvalidSpan(error),
-            },
+        LexError {
+            span: self.span(start, self.source.ceil_char_boundary(end)),
+            kind,
         }
     }
 }
