@@ -3,11 +3,12 @@
 use super::name::NameContext;
 use super::{Context, ParseError, ParseErrorKind, Parser};
 use crate::host::ast::{
-    ArraySection, AssignmentOp, BinaryOp, Expr, ExprKind, FortranArgument, HostLanguage,
+    ArraySection, AssignmentOp, BinaryOp, CastStyle, Expr, ExprKind, FortranArgument, HostLanguage,
     Identifier, Literal, MemberAccess, PostfixOp, SectionSemantics, Subscript, TypeOrExpression,
     UnaryOp,
 };
 use crate::host::lexer::TokenKind;
+use crate::host::types::{CTypeKind, TypeName, TypeNameKind};
 use crate::keyword::Keyword;
 use crate::version::FortranStandard;
 
@@ -80,7 +81,7 @@ impl Parser<'_> {
         left: Expr,
         right_power: u8,
     ) -> Result<ExprKind, ParseError> {
-        if matches!(operator, InfixOperator::Assignment(_)) && !is_assignable(&left) {
+        if matches!(operator, InfixOperator::Assignment(_)) && !self.is_assignable(&left) {
             return Err(ParseError {
                 span: left.span,
                 kind: ParseErrorKind::InvalidAssignmentTarget,
@@ -123,7 +124,7 @@ impl Parser<'_> {
             let operand = self.binding_power(power)?;
             match operator {
                 PrefixOperator::Unary(UnaryOp::PreIncrement | UnaryOp::PreDecrement)
-                    if !is_assignable(&operand) =>
+                    if !self.is_assignable(&operand) =>
                 {
                     return Err(ParseError {
                         span: operand.span,
@@ -146,27 +147,145 @@ impl Parser<'_> {
     }
 
     fn primary(&mut self) -> Result<ExprKind, ParseError> {
-        if self.at_reserved(Keyword::This) {
-            self.advance();
-            return Ok(ExprKind::This);
+        if self.at(&TokenKind::LeftParen) {
+            return self.once(
+                self.in_template_arguments,
+                |parser| &mut parser.parentheses,
+                Self::parentheses,
+            );
         }
-        if self.at_reserved(Keyword::Sizeof) {
-            self.advance();
-            return Ok(ExprKind::Sizeof(self.sizeof_operand()?));
-        }
-        if self.kind().name().is_some()
-            || self.at(&TokenKind::Scope)
-            || self.at_reserved(Keyword::Decltype)
-        {
+        if self.kind().name().is_some() || self.at(&TokenKind::Scope) {
             return Ok(ExprKind::Name(
                 self.qualified_name(NameContext::Expression)?,
             ));
         }
-        if self.at(&TokenKind::LeftParen) {
-            let inner = self.parenthesized(Self::expression)?;
-            return Ok(ExprKind::Parenthesized(Box::new(inner)));
+        match self.kind().keyword() {
+            Some(Keyword::This) => {
+                self.advance();
+                Ok(ExprKind::This)
+            }
+            Some(Keyword::Sizeof) => {
+                self.advance();
+                Ok(ExprKind::Sizeof(self.sizeof_operand()?))
+            }
+            Some(Keyword::StaticCast) => self.named_cast(CastStyle::Static),
+            Some(Keyword::DynamicCast) => self.named_cast(CastStyle::Dynamic),
+            Some(Keyword::ConstCast) => self.named_cast(CastStyle::Const),
+            Some(Keyword::ReinterpretCast) => self.named_cast(CastStyle::Reinterpret),
+            Some(_) if self.language == HostLanguage::Cpp => self.construct(),
+            _ => Ok(self.literal()?.kind),
         }
-        Ok(self.literal()?.kind)
+    }
+
+    /// `(expression)` or `(T)operand`
+    fn parentheses(&mut self) -> Result<ExprKind, ParseError> {
+        let start = self.place;
+        let expression = self.parenthesized(Self::expression);
+        let end = self.place;
+        let can_be_cast = self.language != HostLanguage::Fortran
+            && match &expression {
+                Ok(inner) => {
+                    self.at_operand()
+                        || self.at(&TokenKind::Scope) && self.next_kind().name().is_some()
+                        || !self.is_operand_of_postfix(inner)
+                }
+                Err(error) => error.kind != ParseErrorKind::NestingLimitExceeded,
+            };
+        if can_be_cast {
+            self.place = start;
+            let type_name = self.parenthesized(Self::type_name);
+            match (type_name, &expression) {
+                (Ok(type_name), _) if can_be_converted_to(&type_name) => {
+                    return Ok(ExprKind::Cast {
+                        style: CastStyle::Parenthesized,
+                        type_name: Box::new(type_name),
+                        operand: Box::new(self.binding_power(Self::C_PREFIX)?),
+                    });
+                }
+                // The reading that got further is the one that was meant.
+                (Err(error), Err(other))
+                    if error.kind == ParseErrorKind::NestingLimitExceeded
+                        || error.span.start_byte() > other.span.start_byte() =>
+                {
+                    return Err(error);
+                }
+                _ => self.place = end,
+            }
+        }
+        Ok(ExprKind::Parenthesized(Box::new(expression?)))
+    }
+
+    /// Whether the operators behind the parentheses can apply to what is in
+    /// them. Those of `(T)++n` and `(T)(int)x` start the operand of a cast.
+    fn is_operand_of_postfix(&mut self, inner: &Expr) -> bool {
+        let end = self.place;
+        let mut operand = inner.clone();
+        let mut applies = true;
+        while applies && self.at_postfix() {
+            // In C, what an increment yields is no function.
+            applies = !(self.language == HostLanguage::C
+                && self.at(&TokenKind::LeftParen)
+                && matches!(operand.kind, ExprKind::Postfix { .. }));
+            if applies {
+                match self.postfix(operand.clone()) {
+                    Ok(kind) => operand.kind = kind,
+                    Err(_) => applies = false,
+                }
+            }
+        }
+        applies &= !self.at_operand();
+        self.place = end;
+        applies
+    }
+
+    /// Whether a token follows that starts an operand and is no operator
+    /// between two.
+    pub(super) fn at_operand(&self) -> bool {
+        matches!(
+            self.kind(),
+            TokenKind::Word(_)
+                | TokenKind::Integer(_)
+                | TokenKind::Real(_)
+                | TokenKind::Character(_)
+                | TokenKind::String(_)
+                | TokenKind::Boolean(_)
+                | TokenKind::NullPointer
+                | TokenKind::LogicalNot
+                | TokenKind::BitwiseNot
+        )
+    }
+
+    fn named_cast(&mut self, style: CastStyle) -> Result<ExprKind, ParseError> {
+        self.advance();
+        Ok(ExprKind::Cast {
+            style,
+            type_name: Box::new(self.type_in_angle_brackets()?),
+            operand: Box::new(self.parenthesized(Self::expression)?),
+        })
+    }
+
+    /// `int(value)`, `typename T::type(a, b)`, or a name behind `decltype(…)::`
+    fn construct(&mut self) -> Result<ExprKind, ParseError> {
+        let start = self.span();
+        let Some(constructed) = self.type_to_construct()? else {
+            return Err(self.unexpected("expression"));
+        };
+        if let CTypeKind::Named {
+            keyword: None,
+            name,
+        } = constructed.kind
+        {
+            return Ok(ExprKind::Name(name));
+        }
+        let type_name = TypeName::new(
+            self.through(start),
+            self.profile,
+            TypeNameKind::C(constructed),
+        );
+        Ok(ExprKind::Construct {
+            type_name: Box::new(type_name),
+            arguments: self.arguments(Self::assignment_expression)?,
+        })
     }
 
     pub(super) fn literal(&mut self) -> Result<Expr, ParseError> {
@@ -221,7 +340,7 @@ impl Parser<'_> {
             TokenKind::MinusMinus => Some(PostfixOp::Decrement),
             _ => None,
         };
-        if op.is_some() && !is_assignable(&operand) {
+        if op.is_some() && !self.is_assignable(&operand) {
             return Err(ParseError {
                 span: operand.span,
                 kind: ParseErrorKind::InvalidIncrementTarget,
@@ -261,6 +380,23 @@ impl Parser<'_> {
             access,
             member: self.member_name()?,
         })
+    }
+
+    fn is_assignable(&self, expression: &Expr) -> bool {
+        match &expression.kind {
+            ExprKind::Name(_)
+            | ExprKind::Member { .. }
+            | ExprKind::Subscript { .. }
+            | ExprKind::FortranApply { .. }
+            | ExprKind::Unary {
+                op: UnaryOp::Dereference,
+                ..
+            } => true,
+            // They can be references in C++.
+            ExprKind::Call { .. } | ExprKind::Cast { .. } => self.language == HostLanguage::Cpp,
+            ExprKind::Parenthesized(inner) => self.is_assignable(inner),
+            _ => false,
+        }
     }
 
     fn arguments<T>(
@@ -477,17 +613,13 @@ fn assignment_operator(token: &TokenKind) -> Option<AssignmentOp> {
     })
 }
 
-fn is_assignable(expression: &Expr) -> bool {
-    match &expression.kind {
-        ExprKind::Name(_)
-        | ExprKind::Member { .. }
-        | ExprKind::Subscript { .. }
-        | ExprKind::FortranApply { .. }
-        | ExprKind::Unary {
-            op: UnaryOp::Dereference,
-            ..
-        } => true,
-        ExprKind::Parenthesized(inner) => is_assignable(inner),
-        _ => false,
-    }
+/// Whether a value can be converted to the type. Arrays and functions cannot
+/// be the result, but `(T[n]) x` looks like it.
+fn can_be_converted_to(type_name: &TypeName) -> bool {
+    type_name.c_type().is_some_and(|c_type| {
+        !matches!(
+            c_type.kind,
+            CTypeKind::Array { .. } | CTypeKind::Function(_)
+        )
+    })
 }

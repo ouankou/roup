@@ -157,6 +157,18 @@ impl Renderer {
         f.write_str(")")
     }
 
+    /// The type in front of `(value)`, which only a single word can name
+    pub(super) fn constructed_type(
+        &self,
+        f: &mut Formatter<'_>,
+        type_name: &TypeName,
+    ) -> fmt::Result {
+        match type_name.c_type().map(|c_type| &c_type.kind) {
+            Some(CTypeKind::Fundamental(FundamentalType::UnsignedInt)) => f.write_str("unsigned"),
+            _ => self.type_name(f, type_name),
+        }
+    }
+
     fn type_name(&self, f: &mut Formatter<'_>, type_name: &TypeName) -> fmt::Result {
         match type_name.kind() {
             TypeNameKind::C(c_type) => self.c_type(f, c_type, None),

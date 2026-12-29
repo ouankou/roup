@@ -523,3 +523,66 @@ fn c_locators_are_lvalues() {
         DiagnosticCode::MissingSemanticFact
     );
 }
+
+#[test]
+fn casts_to_references_are_lvalues() {
+    fn locators(source: &str) -> Vec<OmpLocator> {
+        let parsed = cpp()
+            .parse(source)
+            .unwrap_or_else(|error| panic!("{source}: {error}"));
+        let ClauseData::Depend {
+            dependence: OmpDependence::Locators { locators, .. },
+            ..
+        } = parsed.directive().clauses()[0].payload()
+        else {
+            panic!("expected a typed depend clause");
+        };
+        locators.clone()
+    }
+
+    for cast in [
+        "static_cast<int &>(a)",
+        "(const T &)a",
+        "(reinterpret_cast<int (&)[4]>(a))",
+    ] {
+        assert!(
+            matches!(
+                locators(&format!("#pragma omp task depend(in: {cast})")).as_slice(),
+                [OmpLocator::LValue(_)]
+            ),
+            "{cast}"
+        );
+        for clause in [
+            format!("#pragma omp task depend(depobj: {cast})"),
+            format!("#pragma omp depobj({cast}) destroy"),
+        ] {
+            cpp()
+                .parse(&clause)
+                .unwrap_or_else(|error| panic!("{clause}: {error}"));
+        }
+    }
+    // The type that the name means can be a reference.
+    for cast in [
+        "static_cast<T>(a)",
+        "static_cast<typename T::type>(a)",
+        "(decltype((a)))a",
+    ] {
+        assert!(
+            matches!(
+                locators(&format!("#pragma omp task depend(in: {cast})")).as_slice(),
+                [OmpLocator::PotentialLValue(_)]
+            ),
+            "{cast}"
+        );
+    }
+    for cast in ["(int)a", "static_cast<int &&>(a)", "(struct S)a"] {
+        for clause in [
+            format!("#pragma omp task depend(in: {cast})"),
+            format!("#pragma omp task depend(depobj: {cast})"),
+        ] {
+            cpp().parse(&clause).expect_err(&clause);
+        }
+    }
+    c().parse("#pragma omp task depend(in: (T)a)")
+        .expect_err("casts aren't lvalues in C");
+}
