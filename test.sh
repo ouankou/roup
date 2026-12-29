@@ -15,12 +15,24 @@ done
 cargo fmt --all --check
 ./scripts/audit_enum_safety.sh
 
+# Other projects build the libraries without access to a registry.
+if grep '^source = ' Cargo.lock; then
+    echo "error: the workspace depends on crates of other projects" >&2
+    exit 1
+fi
+
 cargo check --locked -p roup --all-targets
 cargo check --locked --workspace --all-targets
 cargo package --locked -p roup -p roup-derive --allow-dirty
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
-cargo bench --locked --workspace --no-run
+
+# The benchmarks are a package of their own.
+cargo fmt --manifest-path benches/Cargo.toml --check
+cargo clippy --locked --manifest-path benches/Cargo.toml --target-dir target \
+    --all-targets -- -D warnings
+cargo bench --locked --manifest-path benches/Cargo.toml --target-dir target \
+    --no-run
 
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
 mdbook test docs/book

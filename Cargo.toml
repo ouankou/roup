@@ -13,6 +13,7 @@ categories = ["parsing", "science", "development-tools::ffi"]
 readme = "README.md"
 build = false
 autobins = false
+autobenches = false
 include = [
     "/Cargo.toml",
     "/Cargo.lock",
@@ -21,24 +22,17 @@ include = [
     "/RELEASE_NOTES.md",
     "/src/**",
     "/tests/**",
-    "/benches/**",
 ]
 
 [workspace]
-members = [".", "crates/roup-capi", "crates/roup-derive"]
+members = ["crates/roup-capi", "crates/roup-derive"]
 default-members = ["."]
+# The benchmarks need crates of other projects, and nothing else does.
+exclude = ["benches"]
 resolver = "2"
 
 [dependencies]
 roup-derive = { version = "0.8.0", path = "crates/roup-derive" }
 
-[dev-dependencies]
-criterion = "0.8.2"
-
 [lib]
 crate-type = ["rlib"]
-
-# Benchmark configuration
-[[bench]]
-name = "line_continuations"
-harness = false

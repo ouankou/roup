@@ -11,6 +11,8 @@ It validates:
 
 - formatting and the strict AST/unsafe-code audit;
 - standalone `roup`, its publishable pure-Rust package, and complete-workspace checks;
+- that the workspace needs no crates of other projects; the benchmarks do, and are
+  a package of their own in [`benches`](benches);
 - Clippy with warnings denied, Rust tests, benchmark compilation, and docs;
 - the C header with C11 and C++17 compilers, and the trees of all directives in
   [`tests/corpus`](tests/corpus) as C and C++ read them;
