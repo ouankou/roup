@@ -197,3 +197,30 @@ fn linear_cumulative_grammars_canonicalize_without_losing_provenance() {
         assert!(c(source).is_err(), "unexpectedly accepted {source:?}");
     }
 }
+
+#[test]
+fn the_step_of_a_linear_clause_can_be_named_step() {
+    for (step, expected) in [
+        ("step", "step"),
+        ("stepsize", "stepsize"),
+        ("step + 1", "step + 1"),
+        ("step(n) + 1", "step(n) + 1"),
+        ("step[0]", "step[0]"),
+    ] {
+        let source = format!("#pragma omp simd linear(x: {step})");
+        let parsed = c(&source).unwrap_or_else(|error| panic!("rejected {source:?}: {error}"));
+        assert!(
+            matches!(
+                parsed.directive().clauses()[0].payload(),
+                ClauseData::Linear {
+                    source_syntax: LinearSourceSyntax::Historical,
+                    modifier: None,
+                    step: Some(step),
+                    ..
+                } if step.to_string() == expected
+            ),
+            "wrong step in {source:?}"
+        );
+    }
+    assert!(c("#pragma omp simd linear(x: step, val)").is_err());
+}

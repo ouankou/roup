@@ -1857,6 +1857,16 @@ pub fn parse_linear_clause(
         }
     }
 
+    /// Whether the entry is `step(…)` as a whole. A variable or a function can
+    /// also have that name, as in `linear(x : step)`.
+    fn is_step_modifier(entry: &str, config: &ParserConfig) -> bool {
+        strip_payload_keyword(entry.trim(), "step", config)
+            .map(str::trim_start)
+            .filter(|arguments| arguments.starts_with('('))
+            .and_then(|arguments| extract_parenthesized(arguments).ok())
+            .is_some_and(|(_, remainder)| remainder.trim().is_empty())
+    }
+
     let content = content.trim();
     if content.is_empty() {
         return Err(ConversionError::InvalidClauseSyntax(
@@ -1946,11 +1956,7 @@ pub fn parse_linear_clause(
         }
         let entries = split_top_level_items(rhs)?;
         let has_canonical_modifier = entries.iter().any(|entry| {
-            modifier_keyword(entry.trim(), config).is_some()
-                || entry
-                    .trim()
-                    .get(..4)
-                    .is_some_and(|prefix| payload_keyword_eq(prefix, "step", config))
+            modifier_keyword(entry.trim(), config).is_some() || is_step_modifier(entry, config)
         });
         if has_canonical_modifier {
             source_syntax = LinearSourceSyntax::CanonicalModifiers;
