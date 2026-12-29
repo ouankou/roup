@@ -1,12 +1,12 @@
 use roup::api::{OpenAccConfig, OpenMpConfig};
 use roup::ast::OmpReductionIdentifier;
 use roup::host::{ExprKind, TypeName};
-use roup::ir::{ClauseData, Expression, ParserConfig};
+use roup::ir::{ClauseData, Expression};
 use roup::version::SourceForm;
 use roup::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 
 fn expression(source: &str, profile: HostLanguageProfile) -> Result<Expression, String> {
-    Expression::new(source, &ParserConfig::new(profile)).map_err(|error| error.to_string())
+    Expression::parse_with_profile(source, profile).map_err(|error| error.to_string())
 }
 
 #[test]

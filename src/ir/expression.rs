@@ -8,20 +8,12 @@
 use std::fmt;
 
 use crate::host::{self, HostLanguage};
-use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
+use crate::version::HostLanguageProfile;
 
 pub use crate::host::{
     BinaryOp as BinaryOperator, Expr as ExpressionAst, ExprKind as ExpressionKind,
     UnaryOp as UnaryOperator,
 };
-
-/// Configuration shared by IR payload parsers.
-///
-/// The host language is a closed, known value shared with version policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ParserConfig {
-    profile: HostLanguageProfile,
-}
 
 /// Maximum recursion depth for recursively nested typed directive structures.
 ///
@@ -29,62 +21,6 @@ pub struct ParserConfig {
 /// recursive braced initializers. Inputs that would exceed the limit are hard
 /// errors; the parser never relies on a process stack overflow as validation.
 pub const MAX_STRUCTURAL_NESTING_DEPTH: u16 = 32;
-
-impl ParserConfig {
-    #[must_use]
-    pub const fn new(profile: HostLanguageProfile) -> Self {
-        Self { profile }
-    }
-
-    #[must_use]
-    pub const fn c() -> Self {
-        Self::new(HostLanguageProfile::C(CStandard::C23))
-    }
-
-    #[must_use]
-    pub const fn cpp() -> Self {
-        Self::new(HostLanguageProfile::Cpp(CppStandard::Cpp23))
-    }
-
-    #[must_use]
-    pub const fn fortran() -> Self {
-        Self::new(HostLanguageProfile::Fortran(FortranStandard::Fortran2023))
-    }
-
-    #[must_use]
-    pub const fn from_language(language: HostLanguage) -> Self {
-        Self::new(HostLanguageProfile::latest(language))
-    }
-
-    #[must_use]
-    pub const fn profile(self) -> HostLanguageProfile {
-        self.profile
-    }
-
-    #[must_use]
-    pub const fn host_language(self) -> HostLanguage {
-        match self.profile {
-            HostLanguageProfile::C(_) => HostLanguage::C,
-            HostLanguageProfile::Cpp(_) => HostLanguage::Cpp,
-            HostLanguageProfile::Fortran(_) => HostLanguage::Fortran,
-        }
-    }
-
-    #[must_use]
-    pub const fn language(self) -> HostLanguage {
-        match self.profile {
-            HostLanguageProfile::C(_) => HostLanguage::C,
-            HostLanguageProfile::Cpp(_) => HostLanguage::Cpp,
-            HostLanguageProfile::Fortran(_) => HostLanguage::Fortran,
-        }
-    }
-}
-
-impl From<HostLanguage> for ParserConfig {
-    fn from(language: HostLanguage) -> Self {
-        Self::from_language(language)
-    }
-}
 
 /// A fully parsed host-language expression.
 #[derive(Debug, Clone)]
@@ -94,11 +30,6 @@ pub struct Expression {
 }
 
 impl Expression {
-    /// Parse an expression using the language profile and source policy in `config`.
-    pub fn new(source: impl AsRef<str>, config: &ParserConfig) -> Result<Self, ExpressionError> {
-        Self::parse_with_profile(source, config.profile())
-    }
-
     /// Parse an expression for a concrete C, C++, or Fortran host language.
     pub fn parse(source: impl AsRef<str>, language: HostLanguage) -> Result<Self, ExpressionError> {
         Self::parse_with_profile(source, HostLanguageProfile::latest(language))
@@ -179,25 +110,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_ir_language_maps_to_a_concrete_host_language() {
-        assert_eq!(
-            ParserConfig::from_language(HostLanguage::C),
-            ParserConfig::c()
-        );
-        assert_eq!(
-            ParserConfig::from_language(HostLanguage::Cpp),
-            ParserConfig::cpp()
-        );
-        assert_eq!(
-            ParserConfig::from_language(HostLanguage::Fortran),
-            ParserConfig::fortran()
-        );
-    }
-
-    #[test]
     fn valid_nested_c_expression_is_fully_typed() {
         let expression =
-            Expression::new("flag ? data[index + 1] : call(-x, y)", &ParserConfig::c()).unwrap();
+            Expression::parse("flag ? data[index + 1] : call(-x, y)", HostLanguage::C).unwrap();
         assert!(matches!(
             expression.ast().kind,
             ExprKind::Conditional { .. }
@@ -207,9 +122,9 @@ mod tests {
 
     #[test]
     fn valid_nested_cpp_expression_is_fully_typed() {
-        let expression = Expression::new(
+        let expression = Expression::parse(
             "::ns::factory(obj.member)->values[lower:length]",
-            &ParserConfig::cpp(),
+            HostLanguage::Cpp,
         )
         .unwrap();
         let ExprKind::Subscript { base, subscript } = &expression.ast().kind else {
@@ -228,7 +143,7 @@ mod tests {
     #[test]
     fn cpp_keywords_are_expressions() {
         let source = "this->ready";
-        let expression = Expression::new(source, &ParserConfig::cpp())
+        let expression = Expression::parse(source, HostLanguage::Cpp)
             .expect("standard C++ this expressions must parse strictly");
         let ExprKind::Member {
             base,
@@ -241,25 +156,25 @@ mod tests {
         assert_eq!(member.to_string(), "ready");
         assert!(matches!(&base.kind, ExprKind::This));
 
-        let sizeof = Expression::new("sizeof(int)", &ParserConfig::cpp()).unwrap();
+        let sizeof = Expression::parse("sizeof(int)", HostLanguage::Cpp).unwrap();
         assert!(matches!(
             sizeof.ast().kind,
             ExprKind::Sizeof(TypeOrExpression::Type(_))
         ));
 
-        let name = Expression::new("sizeof(n)", &ParserConfig::cpp()).unwrap();
+        let name = Expression::parse("sizeof(n)", HostLanguage::Cpp).unwrap();
         assert!(matches!(
             name.ast().kind,
             ExprKind::Sizeof(TypeOrExpression::Name(_))
         ));
 
-        let expression = Expression::new("sizeof(n + 1)", &ParserConfig::cpp()).unwrap();
+        let expression = Expression::parse("sizeof(n + 1)", HostLanguage::Cpp).unwrap();
         assert!(matches!(
             expression.ast().kind,
             ExprKind::Sizeof(TypeOrExpression::Expression(_))
         ));
 
-        let global = Expression::new("sizeof(::std::size_t)", &ParserConfig::cpp()).unwrap();
+        let global = Expression::parse("sizeof(::std::size_t)", HostLanguage::Cpp).unwrap();
         assert!(matches!(
             global.ast().kind,
             ExprKind::Sizeof(TypeOrExpression::Name(_))
@@ -269,7 +184,7 @@ mod tests {
 
     #[test]
     fn cpp_template_arguments_keep_required_token_separators() {
-        let expression = Expression::new("factory<unsigned long>()", &ParserConfig::cpp()).unwrap();
+        let expression = Expression::parse("factory<unsigned long>()", HostLanguage::Cpp).unwrap();
         assert_eq!(expression.to_string(), "factory<unsigned long>()");
     }
 
@@ -281,16 +196,16 @@ mod tests {
             ("sizeof(n + 1)", "sizeof(n + 1)"),
             ("sizeof n", "sizeof(n)"),
         ] {
-            let expression = Expression::new(source, &ParserConfig::c()).unwrap();
+            let expression = Expression::parse(source, HostLanguage::C).unwrap();
             assert_eq!(expression.to_string(), expected);
         }
     }
 
     #[test]
     fn valid_nested_fortran_expression_is_fully_typed() {
-        let expression = Expression::new(
+        let expression = Expression::parse(
             ".not. array(1:n:2, :)%ready .or. .false.",
-            &ParserConfig::fortran(),
+            HostLanguage::Fortran,
         )
         .unwrap();
         assert!(matches!(
@@ -304,25 +219,25 @@ mod tests {
 
     #[test]
     fn unsupported_or_malformed_inputs_are_hard_errors() {
-        Expression::new("sizeof(struct item)", &ParserConfig::c())
+        Expression::parse("sizeof(struct item)", HostLanguage::C)
             .expect("standard C sizeof(type) must be typed");
         for source in ["a @ b", "call(", "a ? b"] {
-            assert!(Expression::new(source, &ParserConfig::c()).is_err());
+            assert!(Expression::parse(source, HostLanguage::C).is_err());
         }
     }
 
     #[test]
     fn display_is_canonical_and_spans_belong_to_the_source() {
         let source = "  a+b * c  ";
-        let expression = Expression::new(source, &ParserConfig::c()).unwrap();
+        let expression = Expression::parse(source, HostLanguage::C).unwrap();
         assert_eq!(expression.to_string(), "a + b * c");
         assert_eq!(expression.ast().span.slice(source).unwrap(), "a+b * c");
     }
 
     #[test]
     fn equality_compares_typed_grouping_not_rendered_source_text() {
-        let left_grouped = Expression::new("(a + b) * c", &ParserConfig::c()).unwrap();
-        let right_grouped = Expression::new("a + (b * c)", &ParserConfig::c()).unwrap();
+        let left_grouped = Expression::parse("(a + b) * c", HostLanguage::C).unwrap();
+        let right_grouped = Expression::parse("a + (b * c)", HostLanguage::C).unwrap();
 
         assert_ne!(left_grouped.ast(), right_grouped.ast());
         assert_ne!(left_grouped, right_grouped);
