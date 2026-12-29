@@ -1,10 +1,10 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{
     OmpDirectiveParameter, OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
-    OmpInductorExpression, OmpInitializerValue, OmpReductionCombiner, OmpReductionIdentifier,
-    OmpReductionInitializer,
+    OmpInductorExpression, OmpReductionCombiner, OmpReductionIdentifier, OmpReductionInitializer,
 };
 use roup::diagnostic::{Diagnostic, DiagnosticCode};
+use roup::host::{HostLanguage, Initializer};
 use roup::ir::ClauseData;
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
@@ -67,9 +67,8 @@ fn historical_and_openmp_60_declare_reduction_forms_share_typed_semantics() {
         ));
         assert!(matches!(
             reduction.initializer(),
-            Some(OmpReductionInitializer::CAssignment(OmpInitializerValue::Expression(
-                expression
-            ))) if expression.to_string() == "0"
+            Some(OmpReductionInitializer::CAssignment(Initializer::Expression(value)))
+                if value.canonical(HostLanguage::C).to_string() == "0"
         ));
         assert!(parsed.directive().clauses().is_empty());
     }
@@ -174,10 +173,9 @@ fn c_braced_and_function_initializers_are_not_raw_fallbacks() {
     .expect("nested C braced initializer must parse");
     assert!(matches!(
         reduction(&braced).initializer(),
-        Some(OmpReductionInitializer::CAssignment(OmpInitializerValue::Braced(
-            initializer
-        ))) if initializer.elements().len() == 2
-            && matches!(initializer.elements()[1], OmpInitializerValue::Braced(_))
+        Some(OmpReductionInitializer::CAssignment(Initializer::List(list)))
+            if list.elements.len() == 2
+                && matches!(list.elements[1].value, Initializer::List(_))
     ));
 
     let call = c(

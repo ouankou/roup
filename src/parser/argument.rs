@@ -6,13 +6,12 @@ use super::clause::{ClauseKind, ClauseName, LocatedClause, lookup_clause_name};
 use super::directive::Directive;
 use super::directive_kind::DirectiveName;
 use crate::ast::{
-    OmpBracedInitializer, OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator,
-    OmpDeclareInduction, OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax,
-    OmpDeclareTargetListItem, OmpDeclareVariantTarget, OmpDirectiveParameter, OmpFlushListItem,
-    OmpFortranAssignment, OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
-    OmpInductionTypeSpecifier, OmpInductorExpression, OmpInitializerValue, OmpMapperId,
-    OmpReductionCombiner, OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget,
-    OmpStorageListItem,
+    OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator, OmpDeclareInduction,
+    OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax, OmpDeclareTargetListItem,
+    OmpDeclareVariantTarget, OmpDirectiveParameter, OmpFlushListItem, OmpFortranAssignment,
+    OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
+    OmpInductionTypeSpecifier, OmpInductorExpression, OmpMapperId, OmpReductionCombiner,
+    OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget, OmpStorageListItem,
 };
 use crate::host::parser::{Parser, parse_all};
 use crate::host::{
@@ -491,7 +490,7 @@ impl Parser<'_> {
                 TokenKind::Equal => {
                     self.advance();
                     self.advance();
-                    let value = self.initializer_value()?;
+                    let value = self.initializer()?;
                     return Ok(if is_cpp {
                         OmpReductionInitializer::CppCopy(value)
                     } else {
@@ -500,7 +499,7 @@ impl Parser<'_> {
                 }
                 TokenKind::LeftBrace if is_cpp => {
                     self.advance();
-                    return Ok(OmpReductionInitializer::CppList(self.braced_initializer()?));
+                    return Ok(OmpReductionInitializer::CppList(self.initializer_list()?));
                 }
                 _ => {}
             }
@@ -547,29 +546,6 @@ impl Parser<'_> {
             }
             _ => Err(start),
         }
-    }
-
-    fn initializer_value(&mut self) -> Result<OmpInitializerValue, ParseError> {
-        if self.at(&TokenKind::LeftBrace) {
-            return Ok(OmpInitializerValue::Braced(self.braced_initializer()?));
-        }
-        let expression = self.assignment_expression()?;
-        Ok(OmpInitializerValue::Expression(self.finish(expression)))
-    }
-
-    fn braced_initializer(&mut self) -> Result<OmpBracedInitializer, ParseError> {
-        self.nested(|parser| {
-            parser.expect(&TokenKind::LeftBrace)?;
-            let mut elements = Vec::new();
-            while !parser.at(&TokenKind::RightBrace) {
-                elements.push(parser.initializer_value()?);
-                if !parser.eat(&TokenKind::Comma) {
-                    break;
-                }
-            }
-            parser.expect(&TokenKind::RightBrace)?;
-            Ok(OmpBracedInitializer::new(elements))
-        })
     }
 
     fn finish(&self, expression: Expr) -> Expression {
@@ -627,6 +603,7 @@ fn is_part_of(expression: &Expr, variable: Keyword) -> bool {
 mod tests {
     use super::*;
     use crate::ast::RoupDirective;
+    use crate::host::Initializer;
 
     #[test]
     fn parses_declare_reduction_parameter_payload() {
@@ -675,9 +652,8 @@ mod tests {
         };
         assert!(matches!(
             parsed.initializer(),
-            Some(OmpReductionInitializer::CAssignment(OmpInitializerValue::Braced(
-                initializer
-            ))) if initializer.elements().len() == 2
+            Some(OmpReductionInitializer::CAssignment(Initializer::List(initializer)))
+                if initializer.elements.len() == 2
         ));
     }
 }

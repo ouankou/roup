@@ -3,14 +3,15 @@
 use super::name::NameContext;
 use super::{Context, ParseError, ParseErrorKind, Parser};
 use crate::host::ast::{
-    ArraySection, AssignmentOp, BinaryOp, CastStyle, Expr, ExprKind, FortranArgument, HostLanguage,
-    Identifier, Literal, MemberAccess, PostfixOp, SectionSemantics, Subscript, TypeOrExpression,
-    UnaryOp,
+    ArraySection, AssignmentOp, BinaryOp, CastStyle, ConstructorArguments, Expr, ExprKind,
+    FortranArgument, HostLanguage, Identifier, InitializerList, Literal, MemberAccess, PostfixOp,
+    QualifiedName, SectionSemantics, Subscript, TypeOrExpression, UnaryOp,
 };
 use crate::host::lexer::TokenKind;
-use crate::host::types::{CTypeKind, TypeName, TypeNameKind};
+use crate::host::types::{CType, CTypeKind, TypeName, TypeNameKind};
 use crate::keyword::Keyword;
-use crate::version::FortranStandard;
+use crate::source::Span;
+use crate::version::{CStandard, CppStandard, FortranStandard};
 
 /// An operator between two operands
 enum InfixOperator {
@@ -155,9 +156,9 @@ impl Parser<'_> {
             );
         }
         if self.kind().name().is_some() || self.at(&TokenKind::Scope) {
-            return Ok(ExprKind::Name(
-                self.qualified_name(NameContext::Expression)?,
-            ));
+            let start = self.span();
+            let name = self.qualified_name(NameContext::Expression)?;
+            return self.name_or_construct(start, name);
         }
         match self.kind().keyword() {
             Some(Keyword::This) => {
@@ -177,7 +178,7 @@ impl Parser<'_> {
         }
     }
 
-    /// `(expression)` or `(T)operand`
+    /// `(expression)`, `(T)operand` or `(T){value}`
     fn parentheses(&mut self) -> Result<ExprKind, ParseError> {
         let start = self.place;
         let expression = self.parenthesized(Self::expression);
@@ -186,6 +187,7 @@ impl Parser<'_> {
             && match &expression {
                 Ok(inner) => {
                     self.at_operand()
+                        || self.at(&TokenKind::LeftBrace)
                         || self.at(&TokenKind::Scope) && self.next_kind().name().is_some()
                         || !self.is_operand_of_postfix(inner)
                 }
@@ -195,7 +197,15 @@ impl Parser<'_> {
             self.place = start;
             let type_name = self.parenthesized(Self::type_name);
             match (type_name, &expression) {
-                (Ok(type_name), _) if can_be_converted_to(&type_name) => {
+                (Ok(type_name), _)
+                    if self.at(&TokenKind::LeftBrace) && !is_function(&type_name) =>
+                {
+                    return Ok(ExprKind::CompoundLiteral {
+                        type_name: Box::new(type_name),
+                        initializer: self.compound_initializer()?,
+                    });
+                }
+                (Ok(type_name), _) if !is_array(&type_name) && !is_function(&type_name) => {
                     return Ok(ExprKind::Cast {
                         style: CastStyle::Parenthesized,
                         type_name: Box::new(type_name),
@@ -264,27 +274,57 @@ impl Parser<'_> {
         })
     }
 
-    /// `int(value)`, `typename T::type(a, b)`, or a name behind `decltype(…)::`
+    /// The members after the type of a compound literal, which every C++
+    /// compiler has as an extension
+    fn compound_initializer(&mut self) -> Result<InitializerList, ParseError> {
+        self.require_c_family(CStandard::C99, CppStandard::Cpp98, "compound literal")?;
+        self.initializer_list()
+    }
+
+    /// A name, or `T{value}`
+    fn name_or_construct(
+        &mut self,
+        start: Span,
+        name: QualifiedName,
+    ) -> Result<ExprKind, ParseError> {
+        if self.language != HostLanguage::Cpp || !self.at(&TokenKind::LeftBrace) {
+            return Ok(ExprKind::Name(name));
+        }
+        let keyword = None;
+        self.value_of(start, CTypeKind::Named { keyword, name }.into())
+    }
+
+    /// `int(value)`, `typename T::type{a, b}`, or a name behind `decltype(…)::`
     fn construct(&mut self) -> Result<ExprKind, ParseError> {
         let start = self.span();
         let Some(constructed) = self.type_to_construct()? else {
             return Err(self.unexpected("expression"));
         };
-        if let CTypeKind::Named {
-            keyword: None,
-            name,
-        } = constructed.kind
-        {
-            return Ok(ExprKind::Name(name));
+        match constructed.kind {
+            CTypeKind::Named {
+                keyword: None,
+                name,
+            } => self.name_or_construct(start, name),
+            _ => self.value_of(start, constructed),
         }
+    }
+
+    /// The value of a type from the arguments behind it
+    fn value_of(&mut self, start: Span, constructed: CType) -> Result<ExprKind, ParseError> {
         let type_name = TypeName::new(
             self.through(start),
             self.profile,
             TypeNameKind::C(constructed),
         );
+        let arguments = if self.at(&TokenKind::LeftBrace) {
+            self.require_cpp11("initializer list")?;
+            ConstructorArguments::Braced(self.initializer_list()?)
+        } else {
+            ConstructorArguments::Parenthesized(self.arguments(Self::assignment_expression)?)
+        };
         Ok(ExprKind::Construct {
             type_name: Box::new(type_name),
-            arguments: self.arguments(Self::assignment_expression)?,
+            arguments,
         })
     }
 
@@ -308,10 +348,11 @@ impl Parser<'_> {
         if self.at(&TokenKind::LeftParen) {
             let operand =
                 self.parenthesized(|parser| parser.type_or_expression(Context::Parentheses))?;
-            if !self.at_postfix() {
+            if !self.at_postfix() && !self.at(&TokenKind::LeftBrace) {
                 return Ok(operand);
             }
-            // `sizeof (a)->b` takes the size of the member.
+            // `sizeof (a)->b` takes the size of the member, and
+            // `sizeof (T){1}` that of the compound literal.
             self.place = start;
         }
         let operand = self.binding_power(Self::C_PREFIX)?;
@@ -392,6 +433,8 @@ impl Parser<'_> {
                 op: UnaryOp::Dereference,
                 ..
             } => true,
+            // It is an object of its own in C.
+            ExprKind::CompoundLiteral { .. } => self.language == HostLanguage::C,
             // They can be references in C++.
             ExprKind::Call { .. } | ExprKind::Cast { .. } => self.language == HostLanguage::Cpp,
             ExprKind::Parenthesized(inner) => self.is_assignable(inner),
@@ -613,13 +656,14 @@ fn assignment_operator(token: &TokenKind) -> Option<AssignmentOp> {
     })
 }
 
-/// Whether a value can be converted to the type. Arrays and functions cannot
-/// be the result, but `(T[n]) x` looks like it.
-fn can_be_converted_to(type_name: &TypeName) -> bool {
-    type_name.c_type().is_some_and(|c_type| {
-        !matches!(
-            c_type.kind,
-            CTypeKind::Array { .. } | CTypeKind::Function(_)
-        )
-    })
+fn is_array(type_name: &TypeName) -> bool {
+    type_name
+        .c_type()
+        .is_some_and(|c_type| matches!(c_type.kind, CTypeKind::Array { .. }))
+}
+
+fn is_function(type_name: &TypeName) -> bool {
+    type_name
+        .c_type()
+        .is_some_and(|c_type| matches!(c_type.kind, CTypeKind::Function(_)))
 }

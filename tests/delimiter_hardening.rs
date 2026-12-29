@@ -1,8 +1,9 @@
 use roup::api::{OpenMpConfig, OpenMpParser, ParsedOpenMpDirective};
 use roup::ast::{
-    OmpInitializerValue, OmpReductionInitializer, OmpSelectorDeviceTrait, OmpSelectorEntry,
-    OmpSelectorNameListKind, OmpSelectorTraitValue,
+    OmpReductionInitializer, OmpSelectorDeviceTrait, OmpSelectorEntry, OmpSelectorNameListKind,
+    OmpSelectorTraitValue,
 };
+use roup::host::Initializer;
 use roup::ir::{ClauseData, ClauseItem};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
@@ -96,9 +97,8 @@ fn braced_initializers_ignore_braces_inside_string_literals() {
     };
     assert!(matches!(
         reduction.initializer(),
-        Some(OmpReductionInitializer::CAssignment(OmpInitializerValue::Braced(
-            initializer
-        ))) if initializer.elements().len() == 1
+        Some(OmpReductionInitializer::CAssignment(Initializer::List(list)))
+            if list.elements.len() == 1
     ));
 }
 

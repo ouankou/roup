@@ -276,18 +276,20 @@ impl Parser<'_> {
         Ok(result)
     }
 
-    /// The type at the start of `int(value)`, if one is there. Only a single
-    /// word can name it.
+    /// The type at the start of `int(value)` or `int{value}`, if one is there.
+    /// Only a single word can name it.
     pub(super) fn type_to_construct(&mut self) -> Result<Option<CType>, ParseError> {
         if self.at_reserved(Keyword::Decltype) {
             return Ok(Some(self.decltype(NameContext::Expression)?.into()));
         }
         let is_type = self.at_reserved(Keyword::Typename)
             || self.specifier_with_operand()?.is_some()
-            || *self.next_kind() == TokenKind::LeftParen
-                && self
-                    .specifier_keyword()
-                    .is_some_and(FundamentalSpecifiers::is_specifier);
+            || matches!(
+                self.next_kind(),
+                TokenKind::LeftParen | TokenKind::LeftBrace
+            ) && self
+                .specifier_keyword()
+                .is_some_and(FundamentalSpecifiers::is_specifier);
         Ok(if is_type {
             Some(self.specified_type()?)
         } else {
@@ -743,7 +745,7 @@ impl Parser<'_> {
         }
     }
 
-    fn require_cpp11(&self, feature: &'static str) -> Result<(), ParseError> {
+    pub(super) fn require_cpp11(&self, feature: &'static str) -> Result<(), ParseError> {
         match self.profile {
             HostLanguageProfile::Cpp(standard) if standard < CppStandard::Cpp11 => {
                 Err(self.error(ParseErrorKind::NotAvailableInProfile(feature)))

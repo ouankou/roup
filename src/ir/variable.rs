@@ -46,7 +46,9 @@ impl LValue {
     /// Validate an expression that has already been parsed.
     pub fn from_expression(expression: Expression) -> Result<Self, LValueError> {
         let valid = match expression.language() {
-            HostLanguage::C | HostLanguage::Cpp => is_c_or_cpp_lvalue(expression.ast()),
+            language @ (HostLanguage::C | HostLanguage::Cpp) => {
+                is_c_or_cpp_lvalue(expression.ast(), language)
+            }
             HostLanguage::Fortran => is_designator(expression.ast()),
         };
         if valid {
@@ -116,11 +118,13 @@ impl From<ExpressionError> for LValueError {
     }
 }
 
-fn is_c_or_cpp_lvalue(expression: &Expr) -> bool {
+fn is_c_or_cpp_lvalue(expression: &Expr, language: HostLanguage) -> bool {
     match &expression.kind {
         ExprKind::Name(_) | ExprKind::Member { .. } | ExprKind::Subscript { .. } => true,
-        ExprKind::Parenthesized(inner) => is_c_or_cpp_lvalue(inner),
+        ExprKind::Parenthesized(inner) => is_c_or_cpp_lvalue(inner, language),
         ExprKind::Cast { type_name, .. } => type_name.is_lvalue_reference(),
+        // It is an object of its own in C, but a temporary value in C++.
+        ExprKind::CompoundLiteral { .. } => language == HostLanguage::C,
         ExprKind::Unary {
             op: UnaryOp::Dereference,
             ..
@@ -276,6 +280,7 @@ fn is_designator(expression: &Expr) -> bool {
         | ExprKind::Sizeof(_)
         | ExprKind::Cast { .. }
         | ExprKind::Construct { .. }
+        | ExprKind::CompoundLiteral { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }
@@ -324,6 +329,7 @@ fn designator_has_array_section(expression: &Expr) -> bool {
         | ExprKind::Sizeof(_)
         | ExprKind::Cast { .. }
         | ExprKind::Construct { .. }
+        | ExprKind::CompoundLiteral { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }

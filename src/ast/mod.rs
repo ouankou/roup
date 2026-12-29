@@ -9,7 +9,9 @@ mod display;
 use std::convert::TryFrom;
 use std::fmt;
 
-use crate::host::{NameRoot, NameSegment, QualifiedName, TypeName};
+use crate::host::{
+    HostLanguage, Initializer, InitializerList, NameRoot, NameSegment, QualifiedName, TypeName,
+};
 use crate::ir::{ClauseData, ClauseItem, Expression, Identifier, Variable};
 use crate::parser::ClauseName;
 use crate::parser::directive_kind::DirectiveName;
@@ -1488,59 +1490,13 @@ impl fmt::Display for OmpFortranAssignment {
     }
 }
 
-/// One recursively typed C or C++ initializer value.
-#[derive(Debug, Clone, PartialEq)]
-pub enum OmpInitializerValue {
-    Expression(Expression),
-    Braced(OmpBracedInitializer),
-}
-
-impl fmt::Display for OmpInitializerValue {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Expression(expression) => expression.fmt(formatter),
-            Self::Braced(initializer) => initializer.fmt(formatter),
-        }
-    }
-}
-
-/// A delimiter-checked C or C++ braced initializer list.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OmpBracedInitializer {
-    elements: Vec<OmpInitializerValue>,
-}
-
-impl OmpBracedInitializer {
-    pub(crate) const fn new(elements: Vec<OmpInitializerValue>) -> Self {
-        Self { elements }
-    }
-
-    #[must_use]
-    pub fn elements(&self) -> &[OmpInitializerValue] {
-        &self.elements
-    }
-}
-
-impl fmt::Display for OmpBracedInitializer {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("{")?;
-        for (index, element) in self.elements.iter().enumerate() {
-            if index > 0 {
-                formatter.write_str(", ")?;
-            }
-            element.fmt(formatter)?;
-        }
-        formatter.write_str("}")
-    }
-}
-
 /// Fully classified initializer expression for a declared reduction.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OmpReductionInitializer {
-    CAssignment(OmpInitializerValue),
-    CppCopy(OmpInitializerValue),
+    CAssignment(Initializer),
+    CppCopy(Initializer),
     CppDirect(Expression),
-    CppList(OmpBracedInitializer),
+    CppList(InitializerList),
     COrCppFunctionCall(Expression),
     FortranAssignment(Box<OmpFortranAssignment>),
     FortranSubroutineCall(Expression),
@@ -1549,11 +1505,20 @@ pub enum OmpReductionInitializer {
 impl fmt::Display for OmpReductionInitializer {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::CAssignment(value) | Self::CppCopy(value) => {
-                write!(formatter, "omp_priv = {value}")
+            Self::CAssignment(value) => {
+                write!(formatter, "omp_priv = {}", value.canonical(HostLanguage::C))
+            }
+            Self::CppCopy(value) => {
+                write!(
+                    formatter,
+                    "omp_priv = {}",
+                    value.canonical(HostLanguage::Cpp)
+                )
             }
             Self::CppDirect(initializer) => initializer.fmt(formatter),
-            Self::CppList(initializer) => write!(formatter, "omp_priv{initializer}"),
+            Self::CppList(list) => {
+                write!(formatter, "omp_priv{}", list.canonical(HostLanguage::Cpp))
+            }
             Self::COrCppFunctionCall(call) | Self::FortranSubroutineCall(call) => {
                 call.fmt(formatter)
             }
@@ -1901,6 +1866,7 @@ fn acc_cache_designator_shape(
         | ExprKind::Sizeof(_)
         | ExprKind::Cast { .. }
         | ExprKind::Construct { .. }
+        | ExprKind::CompoundLiteral { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
         | ExprKind::Binary { .. }

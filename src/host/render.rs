@@ -15,6 +15,18 @@ impl Expr {
     }
 }
 
+impl Initializer {
+    pub fn canonical(&self, language: HostLanguage) -> impl fmt::Display + '_ {
+        fmt::from_fn(move |f| Renderer::new(language).initializer(f, self))
+    }
+}
+
+impl InitializerList {
+    pub fn canonical(&self, language: HostLanguage) -> impl fmt::Display + '_ {
+        fmt::from_fn(move |f| Renderer::new(language).initializer_list(f, self))
+    }
+}
+
 impl fmt::Display for CanonicalDisplay<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Renderer::new(self.language).expression(f, self.expression, 0)
@@ -77,9 +89,21 @@ impl Renderer {
                 arguments,
             } => {
                 self.constructed_type(f, type_name)?;
-                f.write_str("(")?;
-                self.list(f, arguments, |f, argument| self.expression(f, argument, 2))?;
-                f.write_str(")")?;
+                match arguments {
+                    ConstructorArguments::Parenthesized(arguments) => {
+                        f.write_str("(")?;
+                        self.list(f, arguments, |f, argument| self.expression(f, argument, 2))?;
+                        f.write_str(")")?;
+                    }
+                    ConstructorArguments::Braced(list) => self.initializer_list(f, list)?,
+                }
+            }
+            ExprKind::CompoundLiteral {
+                type_name,
+                initializer,
+            } => {
+                write!(f, "({type_name})")?;
+                self.initializer_list(f, initializer)?;
             }
             ExprKind::Unary { op, operand } => {
                 f.write_str(self.unary_operator(*op))?;
@@ -179,6 +203,34 @@ impl Renderer {
             f.write_str(")")?;
         }
         Ok(())
+    }
+
+    fn initializer(&self, f: &mut fmt::Formatter<'_>, initializer: &Initializer) -> fmt::Result {
+        match initializer {
+            Initializer::Expression(value) => self.expression(f, value, 2),
+            Initializer::List(list) => self.initializer_list(f, list),
+        }
+    }
+
+    fn initializer_list(&self, f: &mut fmt::Formatter<'_>, list: &InitializerList) -> fmt::Result {
+        f.write_str("{")?;
+        self.list(f, &list.elements, |f, element| {
+            for designator in &element.designators {
+                match designator {
+                    Designator::Member(name) => write!(f, ".{name}")?,
+                    Designator::Index(index) => {
+                        f.write_str("[")?;
+                        self.expression(f, index, 3)?;
+                        f.write_str("]")?;
+                    }
+                }
+            }
+            if !element.designators.is_empty() {
+                f.write_str(" = ")?;
+            }
+            self.initializer(f, &element.value)
+        })?;
+        f.write_str("}")
     }
 
     fn literal(&self, f: &mut fmt::Formatter<'_>, literal: &Literal) -> fmt::Result {
@@ -318,6 +370,7 @@ impl Renderer {
             | ExprKind::Member { .. }
             | ExprKind::Postfix { .. }
             | ExprKind::Construct { .. }
+            | ExprKind::CompoundLiteral { .. }
             | ExprKind::FortranApply { .. } => 100,
             ExprKind::Cast {
                 style: CastStyle::Parenthesized,

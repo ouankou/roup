@@ -3852,12 +3852,27 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
                 "type_name",
                 type_name,
             ));
-            fields.push(ClauseField::nodes(
-                crate::ROUP_FIELD_ARGUMENTS,
-                "arguments",
-                arguments.iter().map(&child).collect(),
-            ));
+            fields.push(match arguments {
+                roup::host::ConstructorArguments::Parenthesized(arguments) => ClauseField::nodes(
+                    crate::ROUP_FIELD_ARGUMENTS,
+                    "arguments",
+                    arguments.iter().map(&child).collect(),
+                ),
+                roup::host::ConstructorArguments::Braced(list) => initializer_elements_field(list),
+            });
             crate::ROUP_HOST_EXPR_CONSTRUCT
+        }
+        E::CompoundLiteral {
+            type_name,
+            initializer,
+        } => {
+            fields.push(ClauseField::type_name(
+                crate::ROUP_FIELD_TYPE_NAME,
+                "type_name",
+                type_name,
+            ));
+            fields.push(initializer_elements_field(initializer));
+            crate::ROUP_HOST_EXPR_COMPOUND_LITERAL
         }
         E::Unary { op, operand } => {
             fields.push(ClauseField::u32(
@@ -4057,6 +4072,69 @@ fn host_expr_node(expression: &roup::host::Expr) -> NodeRecord {
         variant,
         expression.span,
         fields,
+    )
+}
+
+fn initializer_node(initializer: &roup::host::Initializer) -> NodeRecord {
+    let (variant, field) = match initializer {
+        roup::host::Initializer::Expression(value) => (
+            crate::ROUP_HOST_INITIALIZER_EXPRESSION,
+            ClauseField::node(crate::ROUP_FIELD_VALUE, "value", host_expr_node(value)),
+        ),
+        roup::host::Initializer::List(list) => (
+            crate::ROUP_HOST_INITIALIZER_LIST,
+            initializer_elements_field(list),
+        ),
+    };
+    semantic_node(
+        crate::ROUP_NODE_FAMILY_HOST_INITIALIZER,
+        variant,
+        vec![field],
+    )
+}
+
+fn initializer_elements_field(list: &roup::host::InitializerList) -> ClauseField {
+    ClauseField::nodes(
+        crate::ROUP_FIELD_VALUES,
+        "elements",
+        list.elements.iter().map(initializer_element_node).collect(),
+    )
+}
+
+fn initializer_element_node(element: &roup::host::InitializerElement) -> NodeRecord {
+    semantic_node(
+        crate::ROUP_NODE_FAMILY_HOST_INITIALIZER_ELEMENT,
+        crate::ROUP_NODE_RECORD,
+        vec![
+            ClauseField::nodes(
+                crate::ROUP_FIELD_DESIGNATORS,
+                "designators",
+                element.designators.iter().map(designator_node).collect(),
+            ),
+            ClauseField::node(
+                crate::ROUP_FIELD_VALUE,
+                "value",
+                initializer_node(&element.value),
+            ),
+        ],
+    )
+}
+
+fn designator_node(designator: &roup::host::Designator) -> NodeRecord {
+    let (variant, field) = match designator {
+        roup::host::Designator::Member(name) => (
+            crate::ROUP_HOST_DESIGNATOR_MEMBER,
+            ClauseField::string(crate::ROUP_FIELD_MEMBER, "member", name),
+        ),
+        roup::host::Designator::Index(index) => (
+            crate::ROUP_HOST_DESIGNATOR_INDEX,
+            ClauseField::node(crate::ROUP_FIELD_VALUE, "index", host_expr_node(index)),
+        ),
+    };
+    semantic_node(
+        crate::ROUP_NODE_FAMILY_HOST_DESIGNATOR,
+        variant,
+        vec![field],
     )
 }
 
@@ -5052,7 +5130,7 @@ fn omp_reduction_initializer_node(initializer: &roup::ast::OmpReductionInitializ
             vec![ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "value",
-                omp_initializer_value_node(value),
+                initializer_node(value),
             )],
         ),
         I::CppCopy(value) => (
@@ -5060,7 +5138,7 @@ fn omp_reduction_initializer_node(initializer: &roup::ast::OmpReductionInitializ
             vec![ClauseField::node(
                 crate::ROUP_FIELD_VALUE,
                 "value",
-                omp_initializer_value_node(value),
+                initializer_node(value),
             )],
         ),
         I::CppDirect(expression) => (
@@ -5071,17 +5149,9 @@ fn omp_reduction_initializer_node(initializer: &roup::ast::OmpReductionInitializ
                 expression,
             )],
         ),
-        I::CppList(initializer) => (
+        I::CppList(list) => (
             crate::ROUP_OMP_INITIALIZER_CPP_LIST,
-            vec![ClauseField::nodes(
-                crate::ROUP_FIELD_VALUES,
-                "elements",
-                initializer
-                    .elements()
-                    .iter()
-                    .map(omp_initializer_value_node)
-                    .collect(),
-            )],
+            vec![initializer_elements_field(list)],
         ),
         I::COrCppFunctionCall(expression) => (
             crate::ROUP_OMP_INITIALIZER_C_CPP_FUNCTION_CALL,
@@ -5109,33 +5179,6 @@ fn omp_reduction_initializer_node(initializer: &roup::ast::OmpReductionInitializ
         variant,
         fields,
     )
-}
-
-fn omp_initializer_value_node(value: &roup::ast::OmpInitializerValue) -> NodeRecord {
-    match value {
-        roup::ast::OmpInitializerValue::Expression(expression) => semantic_node(
-            crate::ROUP_NODE_FAMILY_OMP_INITIALIZER_VALUE,
-            crate::ROUP_OMP_INITIALIZER_VALUE_EXPRESSION,
-            vec![ClauseField::string(
-                crate::ROUP_FIELD_VALUE,
-                "expression",
-                expression,
-            )],
-        ),
-        roup::ast::OmpInitializerValue::Braced(initializer) => semantic_node(
-            crate::ROUP_NODE_FAMILY_OMP_INITIALIZER_VALUE,
-            crate::ROUP_OMP_INITIALIZER_VALUE_BRACED,
-            vec![ClauseField::nodes(
-                crate::ROUP_FIELD_VALUES,
-                "elements",
-                initializer
-                    .elements()
-                    .iter()
-                    .map(omp_initializer_value_node)
-                    .collect(),
-            )],
-        ),
-    }
 }
 
 fn omp_allocator_kind_node(allocator: &roup::ir::UsesAllocatorKind) -> NodeRecord {
