@@ -77,6 +77,10 @@ pub enum TokenKind {
     Ellipsis,
     Percent,
     Arrow,
+    /// `.*`
+    DotStar,
+    /// `->*`
+    ArrowStar,
     Plus,
     Minus,
     Star,
@@ -160,6 +164,8 @@ impl TokenKind {
             TokenKind::Ellipsis => "`...`",
             TokenKind::Percent => "`%`",
             TokenKind::Arrow => "`->`",
+            TokenKind::DotStar => "`.*`",
+            TokenKind::ArrowStar => "`->*`",
             TokenKind::Plus => "`+`",
             TokenKind::Minus => "`-`",
             TokenKind::Star => "`*`",
@@ -1271,6 +1277,10 @@ impl<'a> Lexer<'a> {
 
         symbol!("<<=", TokenKind::ShiftLeftEqual);
         symbol!(">>=", TokenKind::ShiftRightEqual);
+        if self.language == HostLanguage::Cpp {
+            symbol!("->*", TokenKind::ArrowStar);
+            symbol!(".*", TokenKind::DotStar);
+        }
         symbol!("->", TokenKind::Arrow);
         symbol!("++", TokenKind::PlusPlus);
         symbol!("--", TokenKind::MinusMinus);

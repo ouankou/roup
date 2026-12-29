@@ -4505,6 +4505,8 @@ fn host_binary_operator(operator: roup::host::BinaryOp) -> u32 {
         O::Remainder => crate::ROUP_HOST_BINARY_REMAINDER,
         O::Add => crate::ROUP_HOST_BINARY_ADD,
         O::Subtract => crate::ROUP_HOST_BINARY_SUBTRACT,
+        O::MemberPointerDot => crate::ROUP_HOST_BINARY_MEMBER_POINTER_DOT,
+        O::MemberPointerArrow => crate::ROUP_HOST_BINARY_MEMBER_POINTER_ARROW,
         O::Concatenate => crate::ROUP_HOST_BINARY_CONCATENATE,
         O::ShiftLeft => crate::ROUP_HOST_BINARY_SHIFT_LEFT,
         O::ShiftRight => crate::ROUP_HOST_BINARY_SHIFT_RIGHT,

@@ -366,6 +366,8 @@ impl Renderer {
             FundamentalType::UnsignedLong => "unsigned long",
             FundamentalType::LongLong => "long long",
             FundamentalType::UnsignedLongLong => "unsigned long long",
+            FundamentalType::Int128 => "__int128",
+            FundamentalType::UnsignedInt128 => "unsigned __int128",
             FundamentalType::Float => "float",
             FundamentalType::Double => "double",
             FundamentalType::LongDouble => "long double",

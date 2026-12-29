@@ -152,7 +152,13 @@ impl Renderer {
                     self.expression(f, right, precedence)?;
                 } else {
                     self.expression(f, left, precedence)?;
-                    write!(f, " {} ", self.binary_operator(*op))?;
+                    let operator = self.binary_operator(*op);
+                    match op {
+                        BinaryOp::MemberPointerDot | BinaryOp::MemberPointerArrow => {
+                            f.write_str(operator)?;
+                        }
+                        _ => write!(f, " {operator} ")?,
+                    }
                     self.expression(f, right, precedence + 1)?;
                 }
             }
@@ -446,6 +452,7 @@ impl Renderer {
                 BinaryOp::ShiftLeft | BinaryOp::ShiftRight => 18,
                 BinaryOp::Add | BinaryOp::Subtract => 20,
                 BinaryOp::Multiply | BinaryOp::Divide | BinaryOp::Remainder => 22,
+                BinaryOp::MemberPointerDot | BinaryOp::MemberPointerArrow => 24,
                 BinaryOp::Power
                 | BinaryOp::Concatenate
                 | BinaryOp::LogicalEqv
@@ -465,7 +472,9 @@ impl Renderer {
                 BinaryOp::Add | BinaryOp::Subtract => 12,
                 BinaryOp::Multiply | BinaryOp::Divide => 14,
                 BinaryOp::Power => 16,
-                BinaryOp::Remainder
+                BinaryOp::MemberPointerDot
+                | BinaryOp::MemberPointerArrow
+                | BinaryOp::Remainder
                 | BinaryOp::ShiftLeft
                 | BinaryOp::ShiftRight
                 | BinaryOp::BitwiseAnd
@@ -492,6 +501,8 @@ impl Renderer {
 
     fn binary_operator(&self, op: BinaryOp) -> &'static str {
         match op {
+            BinaryOp::MemberPointerDot => ".*",
+            BinaryOp::MemberPointerArrow => "->*",
             BinaryOp::Power => "**",
             BinaryOp::Multiply => "*",
             BinaryOp::Divide => "/",
