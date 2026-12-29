@@ -216,11 +216,17 @@ pub enum ExprKind {
         type_name: Box<TypeName>,
         operand: Box<Expr>,
     },
-    /// `int(value)`, `typename T::type(a, b)`: a value of a type that a keyword
-    /// introduces. After a mere name, the parentheses are those of a call.
+    /// `T{a, b}`, or `int(value)` with a type that a keyword introduces
+    ///
+    /// After a mere name, parentheses are those of a call.
     Construct {
         type_name: Box<TypeName>,
-        arguments: Vec<Expr>,
+        arguments: ConstructorArguments,
+    },
+    /// `(T){a, b}`
+    CompoundLiteral {
+        type_name: Box<TypeName>,
+        initializer: InitializerList,
     },
     Unary {
         op: UnaryOp,
@@ -286,6 +292,38 @@ pub enum CastStyle {
     Dynamic,
     Const,
     Reinterpret,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConstructorArguments {
+    Parenthesized(Vec<Expr>),
+    Braced(InitializerList),
+}
+
+/// What follows the `=` of a declaration
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Initializer {
+    Expression(Box<Expr>),
+    List(InitializerList),
+}
+
+/// `{a, .member = b}`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InitializerList {
+    pub elements: Vec<InitializerElement>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InitializerElement {
+    /// The path to what the value initializes, as in `.member[2] = value`
+    pub designators: Vec<Designator>,
+    pub value: Initializer,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Designator {
+    Member(Identifier),
+    Index(Box<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

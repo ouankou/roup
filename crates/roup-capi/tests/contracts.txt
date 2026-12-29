@@ -160,14 +160,14 @@
   directive 13 1:13-1:26
     clause 32 1:27-1:36
       operator:
-        node 30.1
+        node 29.1
       items:
         node 18.1
           name: "total"
     clause 17 1:47-1:58
       device_types:
-        node 29.1
-        node 29.5
+        node 28.1
+        node 28.5
           name: "gpu"
 #pragma acc loop gang(static: *)
   directive 11 1:13-1:17
@@ -369,9 +369,9 @@ entry"
   directive 11 1:13-1:17
     clause 17 1:18-1:29
       device_types:
-        node 29.5
+        node 28.5
           name: "gpu"
-        node 29.1
+        node 28.1
 #pragma acc loop device_type(host, host)
   error 3002: clause conversion failed: OpenACC device_type list must not contain duplicates
 #pragma acc routine gang(4)
@@ -610,7 +610,7 @@ entry"
         node 55.1
           depend_type: 1
           locators:
-            node 32.1
+            node 31.1
               lvalue:
                 node 80.2 1:1-1:2
                   name:
@@ -630,7 +630,7 @@ entry"
         node 55.1
           depend_type: 1
           locators:
-            node 32.1
+            node 31.1
               lvalue:
                 node 80.2 1:1-1:2
                   name:
@@ -701,7 +701,7 @@ entry"
         node 22.1
       iterators:
       locators:
-        node 32.1
+        node 31.1
           lvalue:
             node 80.2 1:1-1:2
               name:
@@ -726,7 +726,7 @@ entry"
           name: "custom"
       iterators:
       locators:
-        node 32.1
+        node 31.1
           lvalue:
             node 80.2 1:1-1:2
               name:
@@ -1297,7 +1297,7 @@ entry"
       modifiers:
       iterators:
       locators:
-        node 32.1
+        node 31.1
           lvalue:
             node 80.13 1:1-1:22
               base:

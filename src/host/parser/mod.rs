@@ -7,13 +7,16 @@
 mod c_type;
 mod expression;
 mod fortran_type;
+mod initializer;
 mod name;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::Hash;
 
-use super::ast::{Expr, ExprKind, HostLanguage, Identifier, TypeOrExpression};
+use super::ast::{
+    ConstructorArguments, Expr, ExprKind, HostLanguage, Identifier, TypeOrExpression,
+};
 use super::lexer::{LexError, LexErrorKind, Lexer, Token, TokenKind, Word};
 use super::types::{TypeName, TypeNameKind};
 use crate::keyword::Keyword;
@@ -562,7 +565,10 @@ impl<'t> Parser<'t> {
 /// Whether an expression such as `int(int())` consists of nothing but types.
 fn names_only_types(expression: &Expr) -> bool {
     match &expression.kind {
-        ExprKind::Construct { arguments, .. } => arguments.iter().all(names_only_types),
+        ExprKind::Construct {
+            arguments: ConstructorArguments::Parenthesized(arguments),
+            ..
+        } => arguments.iter().all(names_only_types),
         _ => false,
     }
 }

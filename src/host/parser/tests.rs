@@ -1,9 +1,9 @@
 use super::*;
 use crate::host::{
-    AssignmentOp, BinaryOp, CTypeKind, CastStyle, ExprKind, Literal, NameRoot, QualifiedName,
-    Subscript, UnaryOp,
+    AssignmentOp, BinaryOp, CTypeKind, CastStyle, ConstructorArguments, ExprKind, Literal,
+    NameRoot, QualifiedName, Subscript, UnaryOp,
 };
-use crate::version::CStandard;
+use crate::version::{CStandard, CppStandard};
 
 fn cpp(source: &str) -> Expr {
     parse_expression(source, HostLanguage::Cpp)
@@ -900,10 +900,87 @@ fn both_readings_of_nested_parentheses_take_linear_time() {
         ("(T)(a, (int)", ")x"),
         ("(T)++", ""),
         ("(T)(U)", "x"),
+        ("(T){", "}"),
+        ("sizeof (T){", "}"),
+        ("sizeof (T[sizeof (T){", "}]){1}"),
+        ("T<T{", "}>{1}"),
     ] {
         let depth = 20;
         let source = format!("{}1{}", open.repeat(depth), close.repeat(depth));
         // Whether it is accepted does not matter here.
         let _ = parse_expression(&source, HostLanguage::Cpp);
     }
+}
+
+#[test]
+fn values_can_be_initialized_with_braces() {
+    assert_expressions(
+        HostLanguage::C,
+        &[
+            ("(struct p){1, 2}.x", "(struct p){1, 2}.x"),
+            (
+                "(T){ .a = 1, .b.c[2] = { 3 }, }",
+                "(T){.a = 1, .b.c[2] = {3}}",
+            ),
+            ("(int[]){1, 2}[i]", "(int[]){1, 2}[i]"),
+            ("(T[2]){[1] = x = 2}", "(T[2]){[1] = x = 2}"),
+            ("&(T){}", "&(T){}"),
+            ("sizeof (T){1}.a", "sizeof((T){1}.a)"),
+            ("(T){1} = b", "(T){1} = b"),
+        ],
+    );
+    assert_expressions(
+        HostLanguage::Cpp,
+        &[
+            ("T{1, 2}.x", "T{1, 2}.x"),
+            (
+                "std::array<int, 2>{{1, 2}}[0]",
+                "std::array<int, 2>{{1, 2}}[0]",
+            ),
+            ("int{x} + unsigned{}", "int{x} + unsigned{}"),
+            ("typename T::type{a}", "typename T::type{a}"),
+            ("decltype(x)::type{a}", "decltype(x)::type{a}"),
+            ("T{.a{1}, .b = 2}", "T{.a = {1}, .b = 2}"),
+            ("(T){1}.x", "(T){1}.x"),
+            ("sizeof(T{1})", "sizeof(T{1})"),
+            ("a < b{1} > 2", "a < b{1} > 2"),
+        ],
+    );
+    assert!(matches!(
+        cpp("T{1}").kind,
+        ExprKind::Construct {
+            arguments: ConstructorArguments::Braced(_),
+            ..
+        }
+    ));
+    assert_rejected(
+        HostLanguage::C,
+        &[
+            "T{1}",
+            "int{1}",
+            "(T){1 2}",
+            "(T){,}",
+            "(T){.a 1}",
+            "(T){.1 = 1}",
+            "(T(int)){1}",
+            "(T){1",
+            "{1}",
+        ],
+    );
+    assert_rejected(HostLanguage::Cpp, &["T{[0] = 1}", "T{1", "T{.a}", "{1}"]);
+    assert_rejected(HostLanguage::Fortran, &["t{1}"]);
+}
+
+#[test]
+fn braces_need_a_standard_that_has_them() {
+    let is_accepted = |source, profile| parse_expression_with_profile(source, profile).is_ok();
+    let c = |standard, source| is_accepted(source, HostLanguageProfile::C(standard));
+    let cpp = |standard, source| is_accepted(source, HostLanguageProfile::Cpp(standard));
+    assert!(!c(CStandard::C89, "(T){1}"));
+    assert!(c(CStandard::C99, "(T){.a = 1}"));
+    assert!(cpp(CppStandard::Cpp98, "(T){1}"));
+    assert!(!cpp(CppStandard::Cpp98, "T{1}"));
+    assert!(cpp(CppStandard::Cpp11, "T{1}"));
+    assert!(!cpp(CppStandard::Cpp17, "T{.a = 1}"));
+    assert!(cpp(CppStandard::Cpp20, "T{.a = 1}"));
 }

@@ -835,7 +835,8 @@ fn parse_omp_locator_list_with_reserved(
             | ExprKind::This
             | ExprKind::Sizeof(_)
             | ExprKind::Cast { .. }
-            | ExprKind::Construct { .. } => false,
+            | ExprKind::Construct { .. }
+            | ExprKind::CompoundLiteral { .. } => false,
         }
     }
 
