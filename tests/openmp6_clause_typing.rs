@@ -86,10 +86,11 @@ fn historical_if_modifier_floor_is_preserved_but_other_universal_use_starts_in_6
 #[test]
 fn modifier_must_name_an_eligible_constituent_and_if_overlap_is_rejected() {
     c("#pragma omp target parallel private(parallel: x)").unwrap();
+    c("#pragma omp target parallel private(target: x)").unwrap();
     c("#pragma omp target parallel if(target: on_device) if(parallel: in_team)").unwrap();
 
     for source in [
-        "#pragma omp target parallel private(target: x)",
+        "#pragma omp target parallel num_threads(target: 2)",
         "#pragma omp parallel private(target: x)",
         "#pragma omp target parallel if(enabled) if(target: on_device)",
         "#pragma omp target parallel if(target: first) if(target: second)",

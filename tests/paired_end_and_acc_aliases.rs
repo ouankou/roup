@@ -77,7 +77,8 @@ fn fortran_only_endings_and_malformed_forms_are_hard_errors() {
         "!$omp end allocators()",
         "!$omp end allocators allocate(value)",
         "!$omp end dispatch()",
-        "!$omp end dispatch nowait",
+        "!$omp end dispatch nowait nowait",
+        "!$omp end dispatch device(1)",
         "!$omp enddispatch trailing",
     ] {
         assert!(

@@ -22,6 +22,7 @@ pub mod host;
 pub mod ir;
 pub mod keyword;
 mod lexer;
+mod openmp_rules;
 mod parser;
 pub mod source;
 pub mod validation;

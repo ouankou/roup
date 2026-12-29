@@ -18,6 +18,10 @@ use crate::ir::{
     ClauseData, DefaultmapCategory, Expression, OmpApplyLoopKind, OmpCount, OmpLocator,
     OmpParameterListItem, ScheduleKind,
 };
+use crate::openmp_rules::{
+    ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
+    permits_clause,
+};
 use crate::source::Span;
 use crate::version::{OpenAccVersion, OpenMpVersion, VersionPolicy};
 
@@ -1071,7 +1075,7 @@ pub fn validate_openmp(
 ) -> Result<(), Diagnostic> {
     for (index, clause) in directive.clauses().iter().enumerate() {
         if let Some(modifier) = clause.directive_name_modifier() {
-            if !omp_modifier_names_directive_or_constituent(directive.kind(), modifier) {
+            if !is_constituent(directive.kind(), modifier) {
                 return Err(Diagnostic::new(
                     DiagnosticCode::InvalidClause,
                     span,
@@ -1082,7 +1086,7 @@ pub fn validate_openmp(
                     ),
                 ));
             }
-            if !omp_clause_applies_to_named_constituent(directive.kind(), modifier, clause.kind()) {
+            if !permits_clause(modifier, clause.kind()) {
                 return Err(Diagnostic::new(
                     DiagnosticCode::ClauseNotAllowed,
                     span,
@@ -1095,18 +1099,7 @@ pub fn validate_openmp(
                 ));
             }
         }
-        let Some(allowed) = openmp_clause_allowed(directive.kind(), clause.kind()) else {
-            return Err(Diagnostic::new(
-                DiagnosticCode::InvalidClause,
-                span,
-                format!(
-                    "OpenMP legality catalog has no entry for clause {:?} on {:?}",
-                    clause.kind(),
-                    directive.kind()
-                ),
-            ));
-        };
-        if !allowed {
+        if !permits_clause(directive.kind(), clause.kind()) {
             return Err(Diagnostic::new(
                 DiagnosticCode::ClauseNotAllowed,
                 span,
@@ -1610,7 +1603,9 @@ fn is_loop_transforming_directive(kind: OmpDirectiveKind) -> bool {
 }
 
 fn is_loop_nest_associated_apply_item(kind: OmpDirectiveKind) -> bool {
-    kind == OmpDirectiveKind::Nothing || is_loop(kind) || is_loop_transforming_directive(kind)
+    kind == OmpDirectiveKind::Nothing
+        || is_loop_nest_associated(kind)
+        || is_loop_transforming_directive(kind)
 }
 
 fn validate_nested_apply_is_transform_only(directive: &OmpDirective) -> Result<(), Diagnostic> {
@@ -4534,294 +4529,6 @@ fn require_acc_positive_constant_integer(
     }
 }
 
-fn omp_standalone_multiword_directive(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::BeginAssumes
-            | D::BeginDeclareTarget
-            | D::BeginDeclareVariant
-            | D::BeginMetadirective
-            | D::CancellationPoint
-            | D::DeclareInduction
-            | D::DeclareMapper
-            | D::DeclareReduction
-            | D::DeclareSimd
-            | D::DeclareTarget
-            | D::DeclareVariant
-            | D::EndDeclareTarget
-            | D::EndDeclareVariant
-            | D::EndMetadirective
-            | D::EndTargetData
-            | D::TargetData
-            | D::TargetEnterData
-            | D::TargetExitData
-            | D::TargetUpdate
-            | D::TaskIteration
-    )
-}
-
-pub(crate) fn omp_modifier_names_directive_or_constituent(
-    directive: OmpDirectiveKind,
-    modifier: OmpDirectiveKind,
-) -> bool {
-    if directive == modifier {
-        return true;
-    }
-    if omp_standalone_multiword_directive(directive) {
-        return false;
-    }
-
-    let directive_name = directive
-        .as_str()
-        .strip_prefix("end ")
-        .unwrap_or(directive.as_str());
-    let directive_words = directive_name.split_whitespace().collect::<Vec<_>>();
-    let modifier_words = modifier.as_str().split_whitespace().collect::<Vec<_>>();
-    !modifier_words.is_empty()
-        && modifier_words.len() <= directive_words.len()
-        && directive_words
-            .windows(modifier_words.len())
-            .any(|window| window == modifier_words)
-}
-
-pub(crate) fn omp_clause_applies_to_named_constituent(
-    enclosing: OmpDirectiveKind,
-    modifier: OmpDirectiveKind,
-    clause: OmpClauseKind,
-) -> bool {
-    if !omp_modifier_names_directive_or_constituent(enclosing, modifier) {
-        return false;
-    }
-
-    // On target compound constructs, private data belongs to the inner
-    // constituent rather than the target-generating constituent.
-    if clause == OmpClauseKind::Private
-        && modifier == OmpDirectiveKind::Target
-        && enclosing != OmpDirectiveKind::Target
-        && enclosing.as_str().starts_with("target ")
-    {
-        return false;
-    }
-
-    openmp_clause_allowed(modifier, clause) == Some(true)
-}
-
-fn openmp_clause_allowed(directive: OmpDirectiveKind, clause: OmpClauseKind) -> Option<bool> {
-    use OmpClauseKind as C;
-    Some(match clause {
-        C::NumThreads | C::ProcBind | C::CopyIn => is_parallel(directive),
-        C::If => allows_if(directive),
-        C::Hint => is_atomic(directive) || directive == OmpDirectiveKind::Critical,
-        C::Schedule => is_for_do_loop(directive),
-        C::DistSchedule => is_distribute(directive),
-        C::Collapse => is_loop(directive),
-        C::Ordered => is_for_do_loop(directive),
-        C::Order => allows_order(directive),
-        // On a combined or composite directive, a clause that belongs to the
-        // `loop` constituent remains valid.  Keep this distinct from
-        // `taskloop`, whose name happens to contain the same word but which
-        // has different clause semantics.
-        C::Bind => is_generic_loop(directive),
-        C::Linear => is_simd(directive) || is_for_do_loop(directive),
-        C::Aligned | C::Simdlen => is_simd(directive),
-        C::Safelen | C::Nontemporal => {
-            is_simd(directive) && directive != OmpDirectiveKind::DeclareSimd
-        }
-        C::Uniform | C::Inbranch | C::Notinbranch => directive == OmpDirectiveKind::DeclareSimd,
-        C::NumTeams => is_teams(directive),
-        C::ThreadLimit => is_teams(directive) || is_target_compute(directive),
-        C::Map => {
-            is_target_compute(directive)
-                || matches!(
-                    directive,
-                    OmpDirectiveKind::TargetData
-                        | OmpDirectiveKind::TargetEnterData
-                        | OmpDirectiveKind::TargetExitData
-                        | OmpDirectiveKind::DeclareMapper
-                )
-        }
-        C::Defaultmap => is_target_compute(directive),
-        C::Device => {
-            is_target(directive)
-                || matches!(
-                    directive,
-                    OmpDirectiveKind::Dispatch | OmpDirectiveKind::Interop
-                )
-        }
-        C::IsDevicePtr | C::HasDeviceAddr => {
-            is_target_compute(directive) || directive == OmpDirectiveKind::Dispatch
-        }
-        C::UseDevicePtr | C::UseDeviceAddr => directive == OmpDirectiveKind::TargetData,
-        C::Nowait => allows_nowait(directive),
-        C::Depend => allows_depend(directive),
-        C::Reduction => allows_reduction(directive),
-        C::InReduction => {
-            is_task(directive)
-                || is_target_compute(directive)
-                || directive == OmpDirectiveKind::TargetData
-        }
-        C::TaskReduction => directive == OmpDirectiveKind::Taskgroup,
-        C::Default => {
-            is_parallel(directive)
-                || is_task(directive)
-                || is_teams(directive)
-                || is_target_compute(directive)
-                || directive == OmpDirectiveKind::TargetData
-        }
-        C::Private => allows_private(directive),
-        C::Firstprivate => allows_firstprivate(directive),
-        C::Lastprivate => allows_lastprivate(directive),
-        C::Shared => allows_shared(directive),
-        C::Allocate => allows_allocate(directive),
-        C::Copyprivate => matches!(
-            directive,
-            OmpDirectiveKind::Single | OmpDirectiveKind::EndSingle
-        ),
-        C::Grainsize | C::NumTasks => is_taskloop(directive),
-        C::Nogroup => {
-            is_taskloop(directive)
-                || matches!(
-                    directive,
-                    OmpDirectiveKind::TargetData | OmpDirectiveKind::Taskgraph
-                )
-        }
-        C::Final | C::Untied => is_task(directive),
-        C::Mergeable => is_task(directive) || directive == OmpDirectiveKind::TargetData,
-        C::Affinity => matches!(
-            directive,
-            OmpDirectiveKind::TargetData | OmpDirectiveKind::Task | OmpDirectiveKind::TaskIteration
-        ),
-        C::Detach => matches!(
-            directive,
-            OmpDirectiveKind::TargetData | OmpDirectiveKind::Task
-        ),
-        C::Priority => {
-            is_task(directive) || is_target(directive) || directive == OmpDirectiveKind::Taskgraph
-        }
-        C::Filter => matches!(
-            directive,
-            OmpDirectiveKind::Masked
-                | OmpDirectiveKind::ParallelMasked
-                | OmpDirectiveKind::MaskedTaskloop
-                | OmpDirectiveKind::MaskedTaskloopSimd
-                | OmpDirectiveKind::ParallelMaskedTaskloop
-                | OmpDirectiveKind::ParallelMaskedTaskloopSimd
-        ),
-        C::When | C::Otherwise => matches!(
-            directive,
-            OmpDirectiveKind::Metadirective | OmpDirectiveKind::BeginMetadirective
-        ),
-        C::Match | C::AdjustArgs | C::AppendArgs => directive == OmpDirectiveKind::DeclareVariant,
-        C::ReverseOffload
-        | C::UnifiedAddress
-        | C::UnifiedSharedMemory
-        | C::AtomicDefaultMemOrder
-        | C::DynamicAllocators
-        | C::SelfMaps
-        | C::ExtImplementationDefinedRequirement
-        | C::DeviceSafesync => directive == OmpDirectiveKind::Requires,
-        C::Read | C::Write | C::Update | C::Capture | C::Compare | C::Fail | C::Weak => {
-            is_atomic(directive)
-        }
-        C::SeqCst | C::AcqRel | C::Acquire | C::Release | C::Relaxed => {
-            is_atomic(directive) || directive == OmpDirectiveKind::Flush
-        }
-        C::At => directive == OmpDirectiveKind::Error,
-        C::Severity | C::Message => directive == OmpDirectiveKind::Error || is_parallel(directive),
-        C::UsesAllocators => is_target_compute(directive),
-        C::DepobjUpdate => directive == OmpDirectiveKind::Depobj,
-        C::Absent
-        | C::Contains
-        | C::Holds
-        | C::NoOpenmp
-        | C::NoOpenmpConstructs
-        | C::NoOpenmpRoutines
-        | C::NoParallelism => matches!(
-            directive,
-            OmpDirectiveKind::Assume | OmpDirectiveKind::Assumes | OmpDirectiveKind::BeginAssumes
-        ),
-        C::Apply => matches!(
-            directive,
-            OmpDirectiveKind::Tile
-                | OmpDirectiveKind::Unroll
-                | OmpDirectiveKind::Interchange
-                | OmpDirectiveKind::Reverse
-                | OmpDirectiveKind::Stripe
-                | OmpDirectiveKind::Fuse
-                | OmpDirectiveKind::Split
-                | OmpDirectiveKind::Nothing
-        ),
-        C::Full | C::Partial => directive == OmpDirectiveKind::Unroll,
-        C::Induction => allows_induction(directive),
-        C::Sizes => matches!(directive, OmpDirectiveKind::Tile | OmpDirectiveKind::Stripe),
-        C::Collector | C::Inductor => directive == OmpDirectiveKind::DeclareInduction,
-        C::Combiner | C::Initializer => directive == OmpDirectiveKind::DeclareReduction,
-        C::To => matches!(
-            directive,
-            OmpDirectiveKind::DeclareTarget
-                | OmpDirectiveKind::BeginDeclareTarget
-                | OmpDirectiveKind::TargetUpdate
-        ),
-        C::Link | C::Enter | C::Indirect => matches!(
-            directive,
-            OmpDirectiveKind::DeclareTarget | OmpDirectiveKind::BeginDeclareTarget
-        ),
-        C::DeviceType => {
-            is_target_compute(directive)
-                || matches!(
-                    directive,
-                    OmpDirectiveKind::DeclareTarget
-                        | OmpDirectiveKind::BeginDeclareTarget
-                        | OmpDirectiveKind::Groupprivate
-                )
-        }
-        C::Inclusive | C::Exclusive => directive == OmpDirectiveKind::Scan,
-        C::Init => matches!(
-            directive,
-            OmpDirectiveKind::Interop | OmpDirectiveKind::Depobj
-        ),
-        C::Use => directive == OmpDirectiveKind::Interop,
-        C::Interop => directive == OmpDirectiveKind::Dispatch,
-        C::Destroy => matches!(
-            directive,
-            OmpDirectiveKind::Depobj | OmpDirectiveKind::Interop
-        ),
-        C::Doacross | C::Threads | C::Simd => directive == OmpDirectiveKind::Ordered,
-        C::GraphId | C::GraphReset => directive == OmpDirectiveKind::Taskgraph,
-        C::Replayable => {
-            is_task(directive)
-                || is_target_compute(directive)
-                || matches!(
-                    directive,
-                    OmpDirectiveKind::TargetEnterData
-                        | OmpDirectiveKind::TargetExitData
-                        | OmpDirectiveKind::TargetUpdate
-                        | OmpDirectiveKind::Taskwait
-                )
-        }
-        C::Transparent => is_task(directive) || directive == OmpDirectiveKind::TargetData,
-        C::Threadset => is_task(directive),
-        C::Nocontext | C::Novariants => directive == OmpDirectiveKind::Dispatch,
-        C::Looprange => directive == OmpDirectiveKind::Fuse,
-        C::Permutation => directive == OmpDirectiveKind::Interchange,
-        C::Counts => directive == OmpDirectiveKind::Split,
-        C::Local => matches!(
-            directive,
-            OmpDirectiveKind::DeclareTarget | OmpDirectiveKind::BeginDeclareTarget
-        ),
-        C::Memscope => is_atomic(directive) || directive == OmpDirectiveKind::Flush,
-        C::From => directive == OmpDirectiveKind::TargetUpdate,
-        C::Allocator | C::Align => directive == OmpDirectiveKind::Allocate,
-        C::Parallel | C::Sections | C::For | C::Do | C::Taskgroup => matches!(
-            directive,
-            OmpDirectiveKind::Cancel | OmpDirectiveKind::CancellationPoint
-        ),
-        C::Safesync => is_parallel(directive),
-        C::InitComplete => directive == OmpDirectiveKind::Scan,
-    })
-}
-
 /// OpenMP clauses are repeatable by default (OpenMP 6.0, Table 5.1).
 ///
 /// Keep only clauses with an explicit `unique` property here. Clause-set
@@ -4934,9 +4641,7 @@ fn omp_if_targets_overlap(
 ) -> bool {
     let first = first.unwrap_or(enclosing);
     let second = second.unwrap_or(enclosing);
-    first == second
-        || omp_modifier_names_directive_or_constituent(first, second)
-        || omp_modifier_names_directive_or_constituent(second, first)
+    first == second || is_constituent(first, second) || is_constituent(second, first)
 }
 
 fn validate_openmp_conflicts(directive: &OmpDirective, span: Span) -> Result<(), Diagnostic> {
@@ -5045,7 +4750,7 @@ fn validate_openmp_conflicts(directive: &OmpDirective, span: Span) -> Result<(),
             "detach and mergeable clauses are mutually exclusive",
         )?;
     }
-    if is_taskloop(directive.kind()) {
+    if has_leaf(directive.kind(), &[OmpDirectiveKind::Taskloop]) {
         reject_omp_exclusive_set(
             directive,
             &[OmpClauseKind::Nogroup, OmpClauseKind::Reduction],
@@ -6085,488 +5790,6 @@ fn validate_openacc_required_clauses(
     Ok(())
 }
 
-fn is_parallel(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Parallel
-            | D::ParallelFor
-            | D::ParallelForSimd
-            | D::ParallelDo
-            | D::ParallelDoSimd
-            | D::ParallelSections
-            | D::ParallelSingle
-            | D::ParallelWorkshare
-            | D::ParallelLoop
-            | D::ParallelLoopSimd
-            | D::ParallelMasked
-            | D::ParallelMaskedTaskloop
-            | D::ParallelMaskedTaskloopSimd
-            | D::ParallelMaster
-            | D::ParallelMasterTaskloop
-            | D::ParallelMasterTaskloopSimd
-            | D::TargetParallel
-            | D::TargetParallelFor
-            | D::TargetParallelForSimd
-            | D::TargetParallelDo
-            | D::TargetParallelDoSimd
-            | D::TargetParallelLoop
-            | D::TargetParallelLoopSimd
-            | D::DistributeParallelFor
-            | D::DistributeParallelForSimd
-            | D::DistributeParallelDo
-            | D::DistributeParallelDoSimd
-            | D::DistributeParallelLoop
-            | D::DistributeParallelLoopSimd
-            | D::TeamsDistributeParallelFor
-            | D::TeamsDistributeParallelForSimd
-            | D::TeamsDistributeParallelDo
-            | D::TeamsDistributeParallelDoSimd
-            | D::TeamsDistributeParallelLoop
-            | D::TeamsDistributeParallelLoopSimd
-            | D::TargetTeamsDistributeParallelFor
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDo
-            | D::TargetTeamsDistributeParallelDoSimd
-            | D::TargetTeamsDistributeParallelLoop
-            | D::TargetTeamsDistributeParallelLoopSimd
-    )
-}
-
-fn is_for_do_loop(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::For
-            | D::ForSimd
-            | D::Do
-            | D::DoSimd
-            | D::ParallelFor
-            | D::ParallelForSimd
-            | D::ParallelDo
-            | D::ParallelDoSimd
-            | D::DistributeParallelFor
-            | D::DistributeParallelForSimd
-            | D::DistributeParallelDo
-            | D::DistributeParallelDoSimd
-            | D::TeamsDistributeParallelFor
-            | D::TeamsDistributeParallelForSimd
-            | D::TeamsDistributeParallelDo
-            | D::TeamsDistributeParallelDoSimd
-            | D::TargetParallelFor
-            | D::TargetParallelForSimd
-            | D::TargetParallelDo
-            | D::TargetParallelDoSimd
-            | D::TargetTeamsDistributeParallelFor
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDo
-            | D::TargetTeamsDistributeParallelDoSimd
-    )
-}
-
-fn is_loop(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::For
-            | D::ForSimd
-            | D::Do
-            | D::DoSimd
-            | D::Loop
-            | D::Simd
-            | D::ParallelFor
-            | D::ParallelForSimd
-            | D::ParallelDo
-            | D::ParallelDoSimd
-            | D::ParallelLoop
-            | D::ParallelLoopSimd
-            | D::Taskloop
-            | D::TaskloopSimd
-            | D::MaskedTaskloop
-            | D::MaskedTaskloopSimd
-            | D::ParallelMaskedTaskloop
-            | D::ParallelMaskedTaskloopSimd
-            | D::MasterTaskloop
-            | D::MasterTaskloopSimd
-            | D::ParallelMasterTaskloop
-            | D::ParallelMasterTaskloopSimd
-            | D::Distribute
-            | D::DistributeSimd
-            | D::DistributeParallelFor
-            | D::DistributeParallelForSimd
-            | D::DistributeParallelDo
-            | D::DistributeParallelDoSimd
-            | D::DistributeParallelLoop
-            | D::DistributeParallelLoopSimd
-            | D::TeamsDistribute
-            | D::TeamsDistributeSimd
-            | D::TeamsDistributeParallelFor
-            | D::TeamsDistributeParallelForSimd
-            | D::TeamsDistributeParallelDo
-            | D::TeamsDistributeParallelDoSimd
-            | D::TeamsDistributeParallelLoop
-            | D::TeamsDistributeParallelLoopSimd
-            | D::TeamsLoop
-            | D::TeamsLoopSimd
-            | D::TargetLoop
-            | D::TargetLoopSimd
-            | D::TargetParallelFor
-            | D::TargetParallelForSimd
-            | D::TargetParallelDo
-            | D::TargetParallelDoSimd
-            | D::TargetParallelLoop
-            | D::TargetParallelLoopSimd
-            | D::TargetTeamsDistribute
-            | D::TargetTeamsDistributeSimd
-            | D::TargetTeamsDistributeParallelFor
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDo
-            | D::TargetTeamsDistributeParallelDoSimd
-            | D::TargetTeamsDistributeParallelLoop
-            | D::TargetTeamsDistributeParallelLoopSimd
-            | D::TargetTeamsLoop
-            | D::TargetTeamsLoopSimd
-            | D::TargetTeamsWorkdistribute
-            | D::Workdistribute
-    )
-}
-
-/// Whether the directive contains the generic OpenMP `loop` construct.
-///
-/// This deliberately excludes taskloop and the language-specific for/do loop
-/// constructs.  It is used for clauses, such as `bind`, whose semantics are
-/// inherited specifically from a `loop` constituent of a combined construct.
-fn is_generic_loop(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Loop
-            | D::ParallelLoop
-            | D::ParallelLoopSimd
-            | D::TeamsLoop
-            | D::TeamsLoopSimd
-            | D::TargetLoop
-            | D::TargetLoopSimd
-            | D::TargetParallelLoop
-            | D::TargetParallelLoopSimd
-            | D::TargetTeamsLoop
-            | D::TargetTeamsLoopSimd
-            | D::DistributeParallelLoop
-            | D::DistributeParallelLoopSimd
-            | D::TeamsDistributeParallelLoop
-            | D::TeamsDistributeParallelLoopSimd
-            | D::TargetTeamsDistributeParallelLoop
-            | D::TargetTeamsDistributeParallelLoopSimd
-    )
-}
-
-fn is_simd(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Simd
-            | D::DeclareSimd
-            | D::ForSimd
-            | D::DoSimd
-            | D::ParallelForSimd
-            | D::ParallelDoSimd
-            | D::ParallelLoopSimd
-            | D::TaskloopSimd
-            | D::MasterTaskloopSimd
-            | D::MaskedTaskloopSimd
-            | D::ParallelMaskedTaskloopSimd
-            | D::ParallelMasterTaskloopSimd
-            | D::DistributeSimd
-            | D::DistributeParallelForSimd
-            | D::DistributeParallelDoSimd
-            | D::DistributeParallelLoopSimd
-            | D::TeamsDistributeSimd
-            | D::TeamsDistributeParallelForSimd
-            | D::TeamsDistributeParallelDoSimd
-            | D::TeamsDistributeParallelLoopSimd
-            | D::TeamsLoopSimd
-            | D::TargetSimd
-            | D::TargetLoopSimd
-            | D::TargetParallelForSimd
-            | D::TargetParallelDoSimd
-            | D::TargetParallelLoopSimd
-            | D::TargetTeamsDistributeSimd
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDoSimd
-            | D::TargetTeamsDistributeParallelLoopSimd
-            | D::TargetTeamsLoopSimd
-    )
-}
-
-fn is_distribute(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Distribute
-            | D::DistributeSimd
-            | D::DistributeParallelFor
-            | D::DistributeParallelForSimd
-            | D::DistributeParallelDo
-            | D::DistributeParallelDoSimd
-            | D::DistributeParallelLoop
-            | D::DistributeParallelLoopSimd
-            | D::TeamsDistribute
-            | D::TeamsDistributeSimd
-            | D::TeamsDistributeParallelFor
-            | D::TeamsDistributeParallelForSimd
-            | D::TeamsDistributeParallelDo
-            | D::TeamsDistributeParallelDoSimd
-            | D::TeamsDistributeParallelLoop
-            | D::TeamsDistributeParallelLoopSimd
-            | D::TargetTeamsDistribute
-            | D::TargetTeamsDistributeSimd
-            | D::TargetTeamsDistributeParallelFor
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDo
-            | D::TargetTeamsDistributeParallelDoSimd
-            | D::TargetTeamsDistributeParallelLoop
-            | D::TargetTeamsDistributeParallelLoopSimd
-    )
-}
-
-fn is_taskloop(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Taskloop
-            | D::TaskloopSimd
-            | D::MasterTaskloop
-            | D::MasterTaskloopSimd
-            | D::MaskedTaskloop
-            | D::MaskedTaskloopSimd
-            | D::ParallelMaskedTaskloop
-            | D::ParallelMaskedTaskloopSimd
-            | D::ParallelMasterTaskloop
-            | D::ParallelMasterTaskloopSimd
-    )
-}
-
-fn is_task(kind: OmpDirectiveKind) -> bool {
-    kind == OmpDirectiveKind::Task || is_taskloop(kind)
-}
-
-fn is_target(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Target
-            | D::TargetData
-            | D::TargetEnterData
-            | D::TargetExitData
-            | D::TargetUpdate
-            | D::TargetLoop
-            | D::TargetLoopSimd
-            | D::TargetParallel
-            | D::TargetParallelFor
-            | D::TargetParallelForSimd
-            | D::TargetParallelDo
-            | D::TargetParallelDoSimd
-            | D::TargetParallelLoop
-            | D::TargetParallelLoopSimd
-            | D::TargetSimd
-            | D::TargetTeams
-            | D::TargetTeamsDistribute
-            | D::TargetTeamsDistributeSimd
-            | D::TargetTeamsDistributeParallelFor
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDo
-            | D::TargetTeamsDistributeParallelDoSimd
-            | D::TargetTeamsDistributeParallelLoop
-            | D::TargetTeamsDistributeParallelLoopSimd
-            | D::TargetTeamsLoop
-            | D::TargetTeamsLoopSimd
-            | D::TargetTeamsWorkdistribute
-    )
-}
-
-fn is_target_compute(kind: OmpDirectiveKind) -> bool {
-    is_target(kind)
-        && !matches!(
-            kind,
-            OmpDirectiveKind::TargetData
-                | OmpDirectiveKind::TargetEnterData
-                | OmpDirectiveKind::TargetExitData
-                | OmpDirectiveKind::TargetUpdate
-        )
-}
-
-fn is_teams(kind: OmpDirectiveKind) -> bool {
-    use OmpDirectiveKind as D;
-    matches!(
-        kind,
-        D::Teams
-            | D::TeamsDistribute
-            | D::TeamsDistributeSimd
-            | D::TeamsDistributeParallelFor
-            | D::TeamsDistributeParallelForSimd
-            | D::TeamsDistributeParallelDo
-            | D::TeamsDistributeParallelDoSimd
-            | D::TeamsDistributeParallelLoop
-            | D::TeamsDistributeParallelLoopSimd
-            | D::TeamsLoop
-            | D::TeamsLoopSimd
-            | D::TargetTeams
-            | D::TargetTeamsDistribute
-            | D::TargetTeamsDistributeSimd
-            | D::TargetTeamsDistributeParallelFor
-            | D::TargetTeamsDistributeParallelForSimd
-            | D::TargetTeamsDistributeParallelDo
-            | D::TargetTeamsDistributeParallelDoSimd
-            | D::TargetTeamsDistributeParallelLoop
-            | D::TargetTeamsDistributeParallelLoopSimd
-            | D::TargetTeamsLoop
-            | D::TargetTeamsLoopSimd
-            | D::TargetTeamsWorkdistribute
-    )
-}
-
-fn is_atomic(kind: OmpDirectiveKind) -> bool {
-    matches!(kind, OmpDirectiveKind::Atomic)
-}
-
-fn allows_private(kind: OmpDirectiveKind) -> bool {
-    is_distribute(kind)
-        || is_for_do_loop(kind)
-        || is_generic_loop(kind)
-        || is_parallel(kind)
-        || is_simd(kind)
-        || is_task(kind)
-        || is_target_compute(kind)
-        || is_teams(kind)
-        || matches!(
-            kind,
-            OmpDirectiveKind::Scope
-                | OmpDirectiveKind::Sections
-                | OmpDirectiveKind::Single
-                | OmpDirectiveKind::TargetData
-        )
-}
-
-fn allows_firstprivate(kind: OmpDirectiveKind) -> bool {
-    is_distribute(kind)
-        || is_for_do_loop(kind)
-        || is_parallel(kind)
-        || is_task(kind)
-        || is_target_compute(kind)
-        || is_teams(kind)
-        || matches!(
-            kind,
-            OmpDirectiveKind::Scope
-                | OmpDirectiveKind::Sections
-                | OmpDirectiveKind::Single
-                | OmpDirectiveKind::TargetData
-        )
-}
-
-fn allows_lastprivate(kind: OmpDirectiveKind) -> bool {
-    is_distribute(kind)
-        || is_for_do_loop(kind)
-        || is_generic_loop(kind)
-        || is_simd(kind)
-        || is_taskloop(kind)
-        || kind == OmpDirectiveKind::Sections
-}
-
-fn allows_shared(kind: OmpDirectiveKind) -> bool {
-    is_parallel(kind) || is_task(kind) || is_teams(kind) || kind == OmpDirectiveKind::TargetData
-}
-
-fn allows_allocate(kind: OmpDirectiveKind) -> bool {
-    is_distribute(kind)
-        || is_for_do_loop(kind)
-        || is_parallel(kind)
-        || is_task(kind)
-        || is_target_compute(kind)
-        || is_teams(kind)
-        || matches!(
-            kind,
-            OmpDirectiveKind::Allocators
-                | OmpDirectiveKind::Scope
-                | OmpDirectiveKind::Sections
-                | OmpDirectiveKind::Single
-                | OmpDirectiveKind::TargetData
-                | OmpDirectiveKind::Taskgroup
-        )
-}
-
-fn allows_reduction(kind: OmpDirectiveKind) -> bool {
-    is_for_do_loop(kind)
-        || is_generic_loop(kind)
-        || is_parallel(kind)
-        || is_simd(kind)
-        || is_taskloop(kind)
-        || is_teams(kind)
-        || matches!(kind, OmpDirectiveKind::Scope | OmpDirectiveKind::Sections)
-}
-
-fn allows_induction(kind: OmpDirectiveKind) -> bool {
-    is_distribute(kind) || is_for_do_loop(kind) || is_simd(kind) || is_taskloop(kind)
-}
-
-fn allows_order(kind: OmpDirectiveKind) -> bool {
-    is_distribute(kind) || is_for_do_loop(kind) || is_generic_loop(kind) || is_simd(kind)
-}
-
-fn allows_depend(kind: OmpDirectiveKind) -> bool {
-    is_task(kind)
-        || is_target(kind)
-        || matches!(
-            kind,
-            OmpDirectiveKind::Depobj
-                | OmpDirectiveKind::Taskwait
-                | OmpDirectiveKind::TaskIteration
-                | OmpDirectiveKind::Dispatch
-                | OmpDirectiveKind::Interop
-        )
-}
-
-fn allows_nowait(kind: OmpDirectiveKind) -> bool {
-    is_for_do_loop(kind)
-        || is_distribute(kind)
-        || matches!(
-            kind,
-            OmpDirectiveKind::Sections
-                | OmpDirectiveKind::Single
-                | OmpDirectiveKind::Workshare
-                | OmpDirectiveKind::Scope
-                | OmpDirectiveKind::EndDo
-                | OmpDirectiveKind::EndDoSimd
-                | OmpDirectiveKind::EndSections
-                | OmpDirectiveKind::EndSingle
-                | OmpDirectiveKind::EndWorkshare
-                | OmpDirectiveKind::EndScope
-                | OmpDirectiveKind::Dispatch
-                | OmpDirectiveKind::Interop
-                | OmpDirectiveKind::Taskwait
-                | OmpDirectiveKind::Target
-                | OmpDirectiveKind::TargetData
-                | OmpDirectiveKind::TargetEnterData
-                | OmpDirectiveKind::TargetExitData
-                | OmpDirectiveKind::TargetUpdate
-        )
-}
-
-fn allows_if(kind: OmpDirectiveKind) -> bool {
-    is_parallel(kind)
-        || is_simd(kind)
-        || is_task(kind)
-        || is_target(kind)
-        || is_teams(kind)
-        || matches!(
-            kind,
-            OmpDirectiveKind::Cancel
-                | OmpDirectiveKind::Taskwait
-                | OmpDirectiveKind::Taskgraph
-                | OmpDirectiveKind::TaskIteration
-                | OmpDirectiveKind::Dispatch
-        )
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum OpenRegion {
     OpenMp(OmpDirectiveKind),
@@ -6597,7 +5820,7 @@ impl ContextValidator {
     }
 
     pub fn begin_openmp(&mut self, kind: OmpDirectiveKind, span: Span) -> Result<(), Diagnostic> {
-        if expected_openmp_end(kind).is_none() {
+        if paired_end_directive(kind).is_none() {
             return Err(Diagnostic::new(
                 DiagnosticCode::InvalidDirective,
                 span,
@@ -6612,7 +5835,7 @@ impl ContextValidator {
     }
 
     pub fn end_openmp(&mut self, end: OmpDirectiveKind, span: Span) -> Result<(), Diagnostic> {
-        let expected_open = openmp_opener_for_end(end).ok_or_else(|| {
+        let expected_open = ended_directive(end).ok_or_else(|| {
             Diagnostic::new(
                 DiagnosticCode::InvalidDirective,
                 span,
@@ -6688,43 +5911,6 @@ impl ContextValidator {
         self.stack.pop();
         Ok(())
     }
-}
-
-fn expected_openmp_end(kind: OmpDirectiveKind) -> Option<OmpDirectiveKind> {
-    use OmpDirectiveKind as D;
-    Some(match kind {
-        D::BeginAssumes => D::EndAssumes,
-        D::BeginDeclareTarget => D::EndDeclareTarget,
-        D::BeginDeclareVariant => D::EndDeclareVariant,
-        D::BeginMetadirective => D::EndMetadirective,
-        D::Allocators => D::EndAllocators,
-        D::Dispatch => D::EndDispatch,
-        D::Parallel => D::EndParallel,
-        D::Do => D::EndDo,
-        D::DoSimd => D::EndDoSimd,
-        D::Sections => D::EndSections,
-        D::Single => D::EndSingle,
-        D::Workshare => D::EndWorkshare,
-        D::Ordered => D::EndOrdered,
-        D::Critical => D::EndCritical,
-        D::Atomic => D::EndAtomic,
-        D::Teams => D::EndTeams,
-        D::Task => D::EndTask,
-        D::Taskgroup => D::EndTaskgroup,
-        D::Taskloop => D::EndTaskloop,
-        D::TaskloopSimd => D::EndTaskloopSimd,
-        D::Target => D::EndTarget,
-        D::TargetData => D::EndTargetData,
-        D::Scope => D::EndScope,
-        _ => return None,
-    })
-}
-
-fn openmp_opener_for_end(end: OmpDirectiveKind) -> Option<OmpDirectiveKind> {
-    OmpDirectiveKind::ALL
-        .iter()
-        .copied()
-        .find(|candidate| expected_openmp_end(*candidate) == Some(end))
 }
 
 fn openacc_is_block(kind: AccDirectiveKind) -> bool {

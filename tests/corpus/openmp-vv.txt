@@ -164,9 +164,9 @@
 #pragma omp simd
 #pragma omp target simd map(to: b[0:1024], c[0:1024]) map(tofrom: a[0:1024])
 #pragma omp target simd map(to: a[0:128 /*Array Size of 128 uses 16MB target memory and*/][0:128 /*Array Size of 128 uses 16MB target memory and*/]) map(tofrom: b[0:128 /*Array Size of 128 uses 16MB target memory and*/][0:128 /*Array Size of 128 uses 16MB target memory and*/+1]) collapse(1)
-  ! ClauseNotAllowed
+  = target simd map(to: a[0:128][0:128]) map(tofrom: b[0:128][0:128 + 1]) collapse(1)
 #pragma omp target simd map(to: a[0:128 /*Array Size of 128 uses 16MB target memory and*/][0:128 /*Array Size of 128 uses 16MB target memory and*/][0:128 /*Array Size of 128 uses 16MB target memory and*/]) map(tofrom: b[0:128 /*Array Size of 128 uses 16MB target memory and*/][0:128 /*Array Size of 128 uses 16MB target memory and*/][0:128 /*Array Size of 128 uses 16MB target memory and*/+1], num_teams) collapse(2)
-  ! ClauseNotAllowed
+  = target simd map(to: a[0:128][0:128][0:128]) map(tofrom: b[0:128][0:128][0:128 + 1], num_teams) collapse(2)
 #pragma omp target simd safelen(1) map(tofrom: A[0:1024])
 #pragma omp target simd safelen(5) map(tofrom: A[0:1024])
 #pragma omp target simd safelen(8) map(tofrom: A[0:1024])
@@ -636,9 +636,7 @@
 #pragma omp target teams loop defaultmap(tofrom:pointer)
 #pragma omp target teams loop defaultmap(alloc) map(to: device_data[0:1024])
 #pragma omp target teams loop map(tofrom: a[0:1024]) depend(out: a[0:1024]) nowait
-  ! ClauseNotAllowed
 #pragma omp target teams loop map(tofrom: a[0:1024], b[0:1024]) depend(in: a[0:1024]) depend(out: b[0:1024]) nowait
-  ! ClauseNotAllowed
 #pragma omp target teams loop map(tofrom: b[0:1024], c[0:1024]) depend(in: b[0:1024])
 #pragma omp target teams loop map(tofrom: a[0:1024]) device(dev_num)
 #pragma omp target teams loop map(tofrom: b[0:1024]) firstprivate(a)
@@ -647,7 +645,6 @@
 #pragma omp target teams loop is_device_ptr(a_d1, a_d2)
 #pragma omp target teams loop is_device_ptr(a_d1, a_d2) map(from: a_h[0:1024])
 #pragma omp target teams loop map(to: a[0:1024], b[0:1024]) map(from: c[0:1024]) nowait
-  ! ClauseNotAllowed
 #pragma omp target teams loop map(tofrom: b[0:1024]) private(a)
 #pragma omp target teams loop map(to: a[0:1024]) map(tofrom: total) reduction(+:total)
 #pragma omp allocate(x) allocator(omp_default_mem_alloc) align(64)
@@ -674,10 +671,8 @@
 #pragma omp atomic compare fail(relaxed)
 #pragma omp atomic compare acquire fail(seq_cst)
 #pragma omp begin declare variant match(construct={parallel})
-  ! ClauseNotAllowed
 #pragma omp end declare variant
 #pragma omp begin declare variant match(construct={target})
-  ! ClauseNotAllowed
 #pragma omp declare variant(add_dispatch) match(construct={dispatch}) adjust_args(need_device_ptr:arr)
 #pragma omp target parallel for
 #pragma omp target enter data map(to:arr[0:1024])
@@ -1190,7 +1185,6 @@
 !$omp             target simd map(to: b(1:1024      ), c(1:1024      ))map(tofrom: a(1:1024))
 !$omp             end target simd
 !$omp             target simd map(to: b(1:1024      ,1:1024      ), c(1:1024,1:1024)) map(tofrom: a(1:1024,1:1024)) collapse(2)
-  ! ClauseNotAllowed
 !$omp             target simd safelen(1) map(tofrom: A(1:1024      ))
 !$omp             target simd safelen(5) map(tofrom: A(1:1024      ))
 !$omp             target simd safelen(8) map(tofrom: A(1:1024      ))

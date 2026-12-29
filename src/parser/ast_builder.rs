@@ -592,9 +592,8 @@ fn split_directive_name_modifier<'a>(
         return Ok(None);
     };
     // `simd` is also a modifier of the schedule, for example.
-    let names_construct =
-        crate::validation::omp_modifier_names_directive_or_constituent(directive_kind, modifier)
-            && !(matches!(clause_name, ClauseName::Schedule) && modifier == OmpDirectiveKind::Simd);
+    let names_construct = crate::openmp_rules::is_constituent(directive_kind, modifier)
+        && !(matches!(clause_name, ClauseName::Schedule) && modifier == OmpDirectiveKind::Simd);
     Ok(names_construct.then_some((modifier, rest)))
 }
 
@@ -626,7 +625,7 @@ fn parse_firstprivate_with_universal_modifier(
         let Ok(parsed) = parse_directive_name_modifier(entry, parser_config) else {
             return Ok(None);
         };
-        if !crate::validation::omp_modifier_names_directive_or_constituent(directive_kind, parsed) {
+        if !crate::openmp_rules::is_constituent(directive_kind, parsed) {
             return Ok(None);
         }
         if directive.replace(parsed).is_some() {
@@ -675,7 +674,7 @@ fn parse_omp_clause_semantics(
     {
         let parsed = parse_directive_name_modifier(candidate, parser_config)
             .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?;
-        if !crate::validation::omp_modifier_names_directive_or_constituent(directive_kind, parsed) {
+        if !crate::openmp_rules::is_constituent(directive_kind, parsed) {
             return Err(AstBuildError::ClauseConversion(format!(
                 "directive-name modifier {} does not name {:?} or one of its constituents",
                 parsed.as_str(),
@@ -859,11 +858,7 @@ fn convert_clause_to_omp(
     let kind = OmpClauseKind::try_from(canonical_name)
         .map_err(|_| AstBuildError::UnsupportedClause(clause.name.as_ref().to_string()))?;
     if let Some(modifier) = directive_name_modifier
-        && !crate::validation::omp_clause_applies_to_named_constituent(
-            directive_kind,
-            modifier,
-            kind,
-        )
+        && !crate::openmp_rules::permits_clause(modifier, kind)
     {
         return Err(AstBuildError::ClauseConversion(format!(
             "clause {} does not apply to named constituent {} of {}",
