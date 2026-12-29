@@ -205,6 +205,19 @@ pub enum ExprKind {
     /// The C++ `this` expression. It is never represented as an identifier.
     This,
     Sizeof(TypeOrExpression),
+    /// `sizeof...(pack)`
+    SizeofPack(Identifier),
+    Alignof {
+        operator: AlignofOperator,
+        operand: TypeOrExpression,
+    },
+    /// `noexcept(operand)`
+    Noexcept(Box<Expr>),
+    /// `_Generic(controlling, T: value, default: value)`
+    GenericSelection {
+        controlling: Box<Expr>,
+        associations: Vec<GenericAssociation>,
+    },
     Parenthesized(Box<Expr>),
     /// `(T)operand` or a named cast such as `static_cast<T>(operand)`
     ///
@@ -282,6 +295,21 @@ pub enum ExprKind {
         designator: Box<Expr>,
         arguments: Vec<FortranArgument>,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AlignofOperator {
+    /// `alignof` or `_Alignof`: the alignment that the type requires
+    Required,
+    /// `__alignof__`: the alignment that the compiler prefers for the type
+    Preferred,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenericAssociation {
+    /// `None` for `default`
+    pub type_name: Option<TypeName>,
+    pub value: Expr,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

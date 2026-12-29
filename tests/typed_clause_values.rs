@@ -533,6 +533,10 @@ fn compound_literals_are_lvalues_in_c() {
         c().parse(source).expect("an object of its own");
         cpp().parse(source).expect_err("a temporary value");
     }
+    c().parse("#pragma omp task depend(in: _Generic(x, int: a, default: 1))")
+        .expect("the variable or a value");
+    c().parse("#pragma omp task depend(in: _Generic(x, int: 1, default: 2))")
+        .expect_err("a value in any case");
     cpp()
         .parse("#pragma omp task depend(in: (int[]){1, 2}[0])")
         .expect("an element is an lvalue");

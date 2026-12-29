@@ -121,6 +121,10 @@ impl From<ExpressionError> for LValueError {
 fn is_c_or_cpp_lvalue(expression: &Expr, language: HostLanguage) -> bool {
     match &expression.kind {
         ExprKind::Name(_) | ExprKind::Member { .. } | ExprKind::Subscript { .. } => true,
+        // It is what the chosen value is.
+        ExprKind::GenericSelection { associations, .. } => associations
+            .iter()
+            .any(|association| is_c_or_cpp_lvalue(&association.value, language)),
         ExprKind::Parenthesized(inner) => is_c_or_cpp_lvalue(inner, language),
         ExprKind::Cast { type_name, .. } => type_name.is_lvalue_reference(),
         // It is an object of its own in C, but a temporary value in C++.
@@ -132,6 +136,9 @@ fn is_c_or_cpp_lvalue(expression: &Expr, language: HostLanguage) -> bool {
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
+        | ExprKind::SizeofPack(_)
+        | ExprKind::Alignof { .. }
+        | ExprKind::Noexcept(_)
         | ExprKind::Construct { .. }
         | ExprKind::Unary { .. }
         | ExprKind::FortranDefinedUnary { .. }
@@ -278,6 +285,10 @@ fn is_designator(expression: &Expr) -> bool {
         ExprKind::Literal(_)
         | ExprKind::This
         | ExprKind::Sizeof(_)
+        | ExprKind::SizeofPack(_)
+        | ExprKind::Alignof { .. }
+        | ExprKind::Noexcept(_)
+        | ExprKind::GenericSelection { .. }
         | ExprKind::Cast { .. }
         | ExprKind::Construct { .. }
         | ExprKind::CompoundLiteral { .. }
@@ -327,6 +338,10 @@ fn designator_has_array_section(expression: &Expr) -> bool {
         ExprKind::Name(_) | ExprKind::This => false,
         ExprKind::Literal(_)
         | ExprKind::Sizeof(_)
+        | ExprKind::SizeofPack(_)
+        | ExprKind::Alignof { .. }
+        | ExprKind::Noexcept(_)
+        | ExprKind::GenericSelection { .. }
         | ExprKind::Cast { .. }
         | ExprKind::Construct { .. }
         | ExprKind::CompoundLiteral { .. }
