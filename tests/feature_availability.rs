@@ -388,3 +388,28 @@ fn openacc_clause_usage_additions_are_versioned() {
         assert_acc_accepted(introduced, source);
     }
 }
+
+#[test]
+fn a_comma_can_follow_the_name_since_openmp_51_and_52() {
+    use OpenMpVersion::{V5_0, V5_1, V5_2, V6_0};
+
+    for version in [V5_1, V5_2, V6_0] {
+        assert_omp_accepted(version, "#pragma omp parallel, private(x), shared(y)");
+    }
+    assert_omp_rejected(V5_0, "#pragma omp parallel, private(x)");
+    assert_omp_accepted(V5_0, "#pragma omp parallel private(x), shared(y)");
+
+    for version in [V5_2, V6_0] {
+        assert_fortran_omp_accepted(version, "!$omp parallel, private(x)");
+    }
+    assert_fortran_omp_rejected(V5_1, "!$omp parallel, private(x)");
+
+    let reduction =
+        "#pragma omp declare reduction(sum : int : omp_out += omp_in), initializer(omp_priv = 0)";
+    assert_omp_accepted(V5_1, reduction);
+    assert_omp_rejected(V5_0, reduction);
+    assert_omp_accepted(
+        V5_0,
+        "#pragma omp declare reduction(sum : int : omp_out += omp_in) initializer(omp_priv = 0)",
+    );
+}

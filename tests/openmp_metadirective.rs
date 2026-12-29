@@ -99,8 +99,26 @@ fn malformed_selector_or_nested_suffix_is_a_hard_error() {
         "#pragma omp metadirective when(device={}: parallel)",
         "#pragma omp metadirective when(device={kind(cpu)}, device={isa(avx2)}: parallel)",
         "#pragma omp metadirective when(device={kind(cpu)}: critical(lock) @junk)",
-        "#pragma omp metadirective when(user={condition(flag)}:)",
+        "#pragma omp metadirective when(user={condition(flag)})",
     ] {
         assert!(parser().parse(source).is_err(), "{source} must be rejected");
     }
+}
+
+#[test]
+fn a_when_clause_does_not_need_a_variant() {
+    let parsed = parser()
+        .parse("#pragma omp metadirective when(user={condition(flag)}:) otherwise(parallel)")
+        .expect("the variant is optional and stands for `nothing`");
+    let ClauseData::MetadirectiveSelector { selector, .. } =
+        parsed.directive().clauses()[0].payload()
+    else {
+        panic!("expected typed selector");
+    };
+    assert_eq!(selector.entries().len(), 1);
+    assert!(selector.nested_directive().is_none());
+    assert_eq!(
+        parsed.directive().to_string(),
+        "metadirective when(user={condition(flag)}:) otherwise(parallel)"
+    );
 }

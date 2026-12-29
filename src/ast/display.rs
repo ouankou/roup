@@ -147,13 +147,18 @@ impl Display for OmpDirective {
             parameter.fmt(f)?;
         }
         for clause in self.clauses() {
-            f.write_str(match clause.source_separator() {
-                OmpClauseSourceSeparator::Space => " ",
-                OmpClauseSourceSeparator::Comma => ", ",
-            })?;
-            clause.fmt(f)?;
+            write!(f, "{}{clause}", clause.source_separator())?;
         }
         Ok(())
+    }
+}
+
+impl Display for OmpClauseSourceSeparator {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Space => " ",
+            Self::Comma => ", ",
+        })
     }
 }
 
@@ -250,15 +255,17 @@ impl Display for OmpDeclareMapper {
 
 impl Display for OmpDeclareReduction {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let mut separator = self.clause_separator();
         write!(f, "({}: {}", self.identifier(), list(self.type_names()))?;
         match self.source_syntax() {
             OmpDeclareReductionSyntax::InlineCombiner => write!(f, ": {})", self.combiner())?,
             OmpDeclareReductionSyntax::CombinerClause => {
-                write!(f, ") combiner({})", self.combiner())?;
+                write!(f, "){separator}combiner({})", self.combiner())?;
+                separator = OmpClauseSourceSeparator::Space;
             }
         }
         match self.initializer() {
-            Some(initializer) => write!(f, " initializer({initializer})"),
+            Some(initializer) => write!(f, "{separator}initializer({initializer})"),
             None => Ok(()),
         }
     }
@@ -297,7 +304,7 @@ impl OmpClause {
 impl Display for OmpClause {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         if let OmpClausePayload::Requirement {
-            requirement: RequireModifier::ExtImplementationDefinedRequirement(Some(name)),
+            requirement: RequireModifier::ImplementationDefined(name),
             ..
         } = self.payload()
         {
@@ -1091,12 +1098,15 @@ impl Display for OmpSelectorExtensionProperty {
 impl Display for OmpSelectorConstruct {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let directive = self.directive();
-        if self.score().is_none() && directive.clauses().is_empty() {
+        if directive.clauses().is_empty() {
             return directive.fmt(f);
         }
-        write!(f, "{}(", directive.kind().as_str())?;
-        write_score(f, self.score())?;
-        write!(f, "{})", list(directive.clauses()))
+        write!(
+            f,
+            "{}({})",
+            directive.kind().as_str(),
+            list(directive.clauses())
+        )
     }
 }
 

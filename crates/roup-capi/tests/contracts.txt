@@ -453,7 +453,7 @@ entry"
 !$acc end WAIT
   error 2001: parse failed: OpenACC end directive cannot pair with: WAIT
 #pragma omp declare variant(base:fast<int>) match(construct={parallel})
-  error 2001: parse failed: expected `)`, found `<`
+  error 2001: expected `)`, found `<`
 #pragma omp parallel private(value, array[0:length])
   directive 115 1:13-1:21
     clause 96 1:22-1:29
@@ -463,9 +463,9 @@ entry"
           name: "value"
         node 18.2
           variable:
-            node 80.13 1:9-1:24
+            node 80.13 1:37-1:52
               base:
-                node 80.2 1:9-1:14
+                node 80.2 1:37-1:42
                   name:
                     node 90.1
                       segments:
@@ -479,7 +479,7 @@ entry"
                     node 85.1
                       semantics: 1
                       lower_bound:
-                        node 80.1 1:15-1:16
+                        node 80.1 1:43-1:44
                           literal:
                             node 81.3
                               base: 10
@@ -488,7 +488,7 @@ entry"
                               suffix:
                                 node 88.1
                       upper_or_length:
-                        node 80.2 1:17-1:23
+                        node 80.2 1:45-1:51
                           name:
                             node 90.1
                               segments:
@@ -512,7 +512,7 @@ entry"
               variable: "i"
               offset_kind: 2
               offset:
-                node 80.1 1:12-1:13
+                node 80.1 1:38-1:39
                   literal:
                     node 81.3
                       base: 10
@@ -536,7 +536,7 @@ entry"
               variable: "i"
               offset_kind: 2
               offset:
-                node 80.1 1:13-1:14
+                node 80.1 1:40-1:41
                   literal:
                     node 81.3
                       base: 10
@@ -552,7 +552,7 @@ entry"
     clause 55 1:22-1:24
       preceding_separator: 1
       condition:
-        node 80.2 1:2-1:6
+        node 80.2 1:25-1:29
           name:
             node 90.1
               segments:
@@ -571,7 +571,7 @@ entry"
         node 18.1
           name: "a"
       step:
-        node 80.1 1:5-1:6
+        node 80.1 1:28-1:29
           literal:
             node 81.3
               base: 10
@@ -589,7 +589,7 @@ entry"
         node 18.1
           name: "b"
       step:
-        node 80.1 1:5-1:6
+        node 80.1 1:41-1:42
           literal:
             node 81.3
               base: 10
@@ -612,7 +612,7 @@ entry"
           locators:
             node 31.1
               lvalue:
-                node 80.2 1:6-1:7
+                node 80.2 1:29-1:30
                   name:
                     node 90.1
                       segments:
@@ -632,7 +632,7 @@ entry"
           locators:
             node 31.1
               lvalue:
-                node 80.2 1:6-1:7
+                node 80.2 1:43-1:44
                   name:
                     node 90.1
                       segments:
@@ -663,7 +663,7 @@ entry"
     clause 70 1:18-1:27
       preceding_separator: 1
       first:
-        node 80.1 1:2-1:3
+        node 80.1 1:28-1:29
           literal:
             node 81.3
               base: 10
@@ -675,7 +675,7 @@ entry"
           host_profile: 23
           host_language: 1
       count:
-        node 80.2 1:5-1:20
+        node 80.2 1:31-1:46
           name:
             node 90.1
               segments:
@@ -703,7 +703,7 @@ entry"
       locators:
         node 31.1
           lvalue:
-            node 80.2 1:23-1:24
+            node 80.2 1:45-1:46
               name:
                 node 90.1
                   segments:
@@ -728,7 +728,7 @@ entry"
       locators:
         node 31.1
           lvalue:
-            node 80.2 1:22-1:23
+            node 80.2 1:44-1:45
               name:
                 node 90.1
                   segments:
@@ -746,7 +746,7 @@ entry"
       selector_entries:
         node 60.4
           condition:
-            node 80.2 1:1-1:8
+            node 80.2 1:48-1:55
               name:
                 node 90.1
                   segments:
@@ -794,9 +794,9 @@ entry"
     clause 7 1:37-1:45
       preceding_separator: 1
       allocator_expression:
-        node 80.12 1:2-1:26
+        node 80.12 1:46-1:70
           callee:
-            node 80.2 1:2-1:18
+            node 80.2 1:46-1:62
               name:
                 node 90.1
                   segments:
@@ -805,7 +805,7 @@ entry"
                       template_keyword: false
                   canonical_spelling: "select_allocator"
           arguments:
-            node 80.2 1:19-1:25
+            node 80.2 1:63-1:69
               name:
                 node 90.1
                   segments:
@@ -835,9 +835,9 @@ entry"
     clause 8 1:29-1:38
       preceding_separator: 1
       allocator_expression:
-        node 80.12 1:2-1:26
+        node 80.12 1:39-1:63
           callee:
-            node 80.2 1:2-1:18
+            node 80.2 1:39-1:55
               name:
                 node 90.1
                   segments:
@@ -846,7 +846,7 @@ entry"
                       template_keyword: false
                   canonical_spelling: "select_allocator"
           arguments:
-            node 80.2 1:19-1:25
+            node 80.2 1:56-1:62
               name:
                 node 90.1
                   segments:
@@ -858,26 +858,26 @@ entry"
           host_profile: 23
           host_language: 1
 #pragma omp unknown_directive
-  error 2001: parse failed: Error(Error { input: "unknown_directive", code: Tag })
+  error 3000: expected name of a directive, found identifier
 #pragma omp parallel private(value
-  error 2001: parse failed: unexpected trailing tokens: "private(value"
+  error 3002: expected `)`, found end of input
 #pragma omp parallel private(value@)
-  error 3002: clause conversion failed: Invalid clause syntax: unexpected character `@`
+  error 2001: unexpected character `@`
 #pragma omp parallel private(c/)
-  error 3002: clause conversion failed: Invalid clause syntax: expected expression, found `)`
+  error 3002: expected expression, found `)`
 #pragma omp parallel reduction(+: foo(x))
-  error 3002: clause conversion failed: Invalid clause syntax: expected variable, found identifier
+  error 3002: expected variable, found identifier
 #pragma omp parallel firstprivate(foo(x))
-  error 3002: clause conversion failed: Invalid clause syntax: expected variable, found identifier
+  error 3002: expected variable, found identifier
 #pragma omp parallel private(value),
-  error 3002: clause conversion failed: a directive clause sequence must not end with a comma
+  error 3002: expected clause, found end of input
 #pragma omp atomic read(use_it)
   directive 4 1:13-1:19
     clause 98 1:20-1:24
       preceding_separator: 1
       operation: 1
       use_semantics:
-        node 80.2 1:2-1:8
+        node 80.2 1:25-1:31
           name:
             node 90.1
               segments:
@@ -894,7 +894,7 @@ entry"
       preceding_separator: 1
       memory_order: 4
       use_semantics:
-        node 80.2 1:2-1:11
+        node 80.2 1:28-1:37
           name:
             node 90.1
               segments:
@@ -910,7 +910,7 @@ entry"
     clause 86 1:17-1:23
       preceding_separator: 1
       do_not_synchronize:
-        node 80.2 1:2-1:14
+        node 80.2 1:24-1:36
           name:
             node 90.1
               segments:
@@ -926,7 +926,7 @@ entry"
     clause 77 1:22-1:29
       preceding_separator: 1
       do_not_synchronize:
-        node 80.2 1:2-1:12
+        node 80.2 1:30-1:40
           name:
             node 90.1
               segments:
@@ -942,7 +942,7 @@ entry"
     clause 59 1:26-1:34
       preceding_separator: 1
       condition:
-        node 80.2 1:2-1:13
+        node 80.2 1:35-1:46
           name:
             node 90.1
               segments:
@@ -958,7 +958,7 @@ entry"
     clause 93 1:20-1:27
       preceding_separator: 1
       unroll_factor:
-        node 80.1 1:2-1:3
+        node 80.1 1:28-1:29
           literal:
             node 81.3
               base: 10
@@ -974,7 +974,7 @@ entry"
     clause 48 1:20-1:24
       preceding_separator: 1
       fully_unroll:
-        node 80.2 1:2-1:16
+        node 80.2 1:25-1:39
           name:
             node 90.1
               segments:
@@ -990,7 +990,7 @@ entry"
     clause 75 1:18-1:27
       preceding_separator: 1
       can_merge:
-        node 80.2 1:2-1:11
+        node 80.2 1:28-1:37
           name:
             node 90.1
               segments:
@@ -1006,7 +1006,7 @@ entry"
     clause 123 1:18-1:24
       preceding_separator: 1
       can_change_threads:
-        node 80.2 1:2-1:10
+        node 80.2 1:25-1:33
           name:
             node 90.1
               segments:
@@ -1023,7 +1023,7 @@ entry"
       preceding_separator: 1
       extended_atomic_kind: 2
       use_semantics:
-        node 80.2 1:2-1:12
+        node 80.2 1:28-1:38
           name:
             node 90.1
               segments:
@@ -1039,7 +1039,7 @@ entry"
     clause 111 1:21-1:25
       preceding_separator: 1
       apply_to_simd:
-        node 80.2 1:2-1:11
+        node 80.2 1:26-1:35
           name:
             node 90.1
               segments:
@@ -1055,7 +1055,7 @@ entry"
     clause 116 1:21-1:28
       preceding_separator: 1
       apply_to_threads:
-        node 80.2 1:2-1:13
+        node 80.2 1:29-1:40
           name:
             node 90.1
               segments:
@@ -1071,7 +1071,7 @@ entry"
     clause 76 1:22-1:31
       preceding_separator: 1
       condition:
-        node 80.2 1:2-1:14
+        node 80.2 1:32-1:44
           name:
             node 90.1
               segments:
@@ -1087,7 +1087,7 @@ entry"
     clause 84 1:22-1:32
       preceding_separator: 1
       condition:
-        node 80.2 1:2-1:15
+        node 80.2 1:33-1:46
           name:
             node 90.1
               segments:
@@ -1103,7 +1103,7 @@ entry"
     clause 81 1:20-1:34
       preceding_separator: 1
       can_assume:
-        node 80.2 1:2-1:10
+        node 80.2 1:35-1:43
           name:
             node 90.1
               segments:
@@ -1119,7 +1119,7 @@ entry"
     clause 64 1:28-1:36
       preceding_separator: 1
       invoked_by_fptr:
-        node 80.2 1:2-1:13
+        node 80.2 1:37-1:48
           name:
             node 90.1
               segments:
@@ -1135,7 +1135,7 @@ entry"
     clause 102 1:18-1:28
       preceding_separator: 1
       replayable_expression:
-        node 80.2 1:2-1:11
+        node 80.2 1:29-1:38
           name:
             node 90.1
               segments:
@@ -1151,7 +1151,7 @@ entry"
     clause 105 1:22-1:30
       preceding_separator: 1
       width:
-        node 80.1 1:2-1:3
+        node 80.1 1:31-1:32
           literal:
             node 81.3
               base: 10
@@ -1167,7 +1167,7 @@ entry"
     clause 119 1:18-1:29
       preceding_separator: 1
       impex_type:
-        node 80.2 1:2-1:12
+        node 80.2 1:30-1:40
           name:
             node 90.1
               segments:
@@ -1185,7 +1185,7 @@ entry"
       requirement:
         node 3.1
       required:
-        node 80.2 1:2-1:15
+        node 80.2 1:38-1:51
           name:
             node 90.1
               segments:
@@ -1200,7 +1200,7 @@ entry"
   directive 18 1:13-1:19
     parameter 7
       value:
-        node 80.2 1:2-1:8
+        node 80.2 1:20-1:26
           name:
             node 90.1
               segments:
@@ -1224,7 +1224,7 @@ entry"
     clause 15 1:37-1:45
       preceding_separator: 1
       count:
-        node 80.1 1:2-1:3
+        node 80.1 1:46-1:47
           literal:
             node 81.3
               base: 10
@@ -1252,17 +1252,17 @@ entry"
         node 6.115
           clauses:
 #pragma omp parallel for private(i
-  error 2001: parse failed: unexpected trailing tokens: "private(i"
+  error 3002: expected `)`, found end of input
 #pragma omp does_not_exist
-  error 2001: parse failed: Error(Error { input: "does_not_exist", code: Tag })
+  error 3000: expected name of a directive, found identifier
 #pragma omp for schedule(static
-  error 2001: parse failed: unexpected trailing tokens: "schedule(static"
+  error 3002: expected `)`, found end of input
 #pragma omp target map(to: obj.dist_data(x))
-  error 3002: clause conversion failed: Invalid clause syntax: expected lvalue, found identifier
+  error 3002: expected lvalue, found identifier
 #pragma omp target map(to: foo(a, dist_data(b)))
-  error 3002: clause conversion failed: Invalid clause syntax: expected lvalue, found identifier
+  error 3002: expected lvalue, found identifier
 #pragma omp target map(to: foo + dist_data(duplicate))
-  error 3002: clause conversion failed: Invalid clause syntax: expected lvalue, found identifier
+  error 3002: expected lvalue, found identifier
 #pragma omp allocate(::ns::value, Type::storage)
   directive 0 1:13-1:21
     parameter 1
@@ -1299,11 +1299,11 @@ entry"
       locators:
         node 31.1
           lvalue:
-            node 80.13 1:2-1:23
+            node 80.13 1:24-1:45
               base:
-                node 80.14 1:2-1:14
+                node 80.14 1:24-1:36
                   base:
-                    node 80.3 1:2-1:6
+                    node 80.3 1:24-1:28
                   access: 2
                   member:
                     node 90.1
@@ -1318,7 +1318,7 @@ entry"
                     node 85.1
                       semantics: 1
                       lower_bound:
-                        node 80.1 1:15-1:16
+                        node 80.1 1:37-1:38
                           literal:
                             node 81.3
                               base: 10
@@ -1327,7 +1327,7 @@ entry"
                               suffix:
                                 node 88.1
                       upper_or_length:
-                        node 80.2 1:17-1:22
+                        node 80.2 1:39-1:44
                           name:
                             node 90.1
                               segments:
@@ -1345,7 +1345,7 @@ entry"
       identifier:
         node 24.1
       type_names:
-        node 82.1 1:6-1:22
+        node 82.1 1:35-1:51
           type:
             node 92.5
               qualifiers:
@@ -1361,7 +1361,7 @@ entry"
                       arguments:
                         node 83.1
                           type_name:
-                            node 82.1 1:18-1:21
+                            node 82.1 1:47-1:50
                               type:
                                 node 92.1
                                   qualifiers:
@@ -1376,11 +1376,11 @@ entry"
       combiner:
         node 25.1
           expression:
-            node 80.12 1:1-1:34
+            node 80.12 1:62-1:95
               callee:
-                node 80.12 1:1-1:17
+                node 80.12 1:62-1:78
                   callee:
-                    node 80.2 1:1-1:15
+                    node 80.2 1:62-1:76
                       name:
                         node 90.1
                           segments:
@@ -1393,7 +1393,7 @@ entry"
                               arguments:
                                 node 83.1
                                   type_name:
-                                    node 82.1 1:11-1:14
+                                    node 82.1 1:72-1:75
                                       type:
                                         node 92.1
                                           qualifiers:
@@ -1404,7 +1404,7 @@ entry"
                           canonical_spelling: "std::plus<int>"
                   arguments:
               arguments:
-                node 80.2 1:18-1:25
+                node 80.2 1:79-1:86
                   name:
                     node 90.1
                       segments:
@@ -1412,7 +1412,7 @@ entry"
                           name: "omp_out"
                           template_keyword: false
                       canonical_spelling: "omp_out"
-                node 80.2 1:27-1:33
+                node 80.2 1:88-1:94
                   name:
                     node 90.1
                       segments:
@@ -1434,7 +1434,7 @@ entry"
     clause 112 1:26-1:33
       preceding_separator: 1
       length:
-        node 80.1 1:2-1:3
+        node 80.1 1:34-1:35
           literal:
             node 81.3
               base: 10
@@ -1465,7 +1465,7 @@ entry"
         node 24.19
           name: "add"
       type_names:
-        node 82.2 1:10-1:12
+        node 82.2 1:33-1:35
           type:
             node 94.8
               keyword: 1
@@ -1477,7 +1477,7 @@ entry"
       combiner:
         node 25.2
           target:
-            node 80.2 1:1-1:8
+            node 80.2 1:46-1:53
               name:
                 node 90.1
                   segments:
@@ -1489,10 +1489,10 @@ entry"
               host_profile: 2023
               host_language: 3
           value:
-            node 80.9 1:9-1:27
+            node 80.9 1:54-1:72
               operator: "add"
               left:
-                node 80.2 1:9-1:16
+                node 80.2 1:54-1:61
                   name:
                     node 90.1
                       segments:
@@ -1501,7 +1501,7 @@ entry"
                           template_keyword: false
                       canonical_spelling: "omp_out"
               right:
-                node 80.2 1:21-1:27
+                node 80.2 1:66-1:72
                   name:
                     node 90.1
                       segments:
@@ -1515,9 +1515,9 @@ entry"
       initializer:
         node 26.7
           call:
-            node 80.16 1:1-1:18
+            node 80.16 1:86-1:103
               designator:
-                node 80.2 1:1-1:8
+                node 80.2 1:86-1:93
                   name:
                     node 90.1
                       segments:
@@ -1528,7 +1528,7 @@ entry"
               arguments:
                 node 86.1
                   value:
-                    node 80.2 1:9-1:17
+                    node 80.2 1:94-1:102
                       name:
                         node 90.1
                           segments:
@@ -1540,7 +1540,7 @@ entry"
               host_profile: 2023
               host_language: 3
 !$omp omp teams num_teams(4)
-  error 3000: directive kind not supported in current dialect: Other("omp teams") not supported for OpenMP
+  error 3000: expected name of a directive, found identifier
 !$omp end allocators
   directive 32 1:7-1:21
 !$omp end dispatch
@@ -1555,7 +1555,7 @@ entry"
     clause 15 1:30-1:38
       preceding_separator: 1
       count:
-        node 80.1 1:2-1:3
+        node 80.1 1:39-1:40
           literal:
             node 81.3
               base: 10

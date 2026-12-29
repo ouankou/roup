@@ -9,10 +9,10 @@
 //!
 //! Compatibility is intersected across the directive spelling and every typed
 //! clause, modifier, argument form, historical alias, and nested directive.
-//! The parser does not yet retain token spans in its errors, so diagnostics
-//! cover the complete checked input rather than inventing a narrower location.
+//! Errors of the OpenMP parser point at the token that does not fit.  All other
+//! diagnostics cover the complete input.
 
-use crate::ast::{AccDirective, OmpDirective, RoupDirective};
+use crate::ast::{AccDirective, OmpDirective};
 use crate::availability::{
     OPENACC_NONSTANDARD_SPELLINGS, OPENMP_NONSTANDARD_SPELLINGS, openacc_compatible_versions,
     openacc_directive_availability, openmp_compatible_versions, openmp_directive_availability,
@@ -23,9 +23,10 @@ use crate::feature_availability::{
     openacc_directive_parameter_availability, openmp_clause_syntax_availability,
     openmp_directive_spelling_availability,
 };
+use crate::host::{LexErrorKind, ParseErrorKind};
 use crate::ir::ParserConfig;
 use crate::lexer::Language as LexerLanguage;
-use crate::parser::{self, AstBuildError};
+use crate::parser::{self, AstBuildError, DirectiveError, Part};
 use crate::source::Span;
 use crate::validation::{
     SemanticFactProvider, SemanticFacts, validate_openacc, validate_openacc_with_facts,
@@ -206,21 +207,8 @@ impl OpenMpParser {
         source: &str,
         facts: Option<&impl SemanticFactProvider>,
     ) -> Result<ParsedOpenMpDirective, Diagnostic> {
-        let parser =
-            parser::openmp::parser().with_language(lexer_language(self.config.source_form));
-        let parser_config =
-            parser_config(self.config.host).with_openmp_version_policy(self.config.version_policy);
-        let directive = parser
-            .parse_ast(source, &parser_config)
-            .map_err(|error| ast_error(error, source))?;
-
-        let RoupDirective::OpenMp(openmp) = directive else {
-            return Err(Diagnostic::new(
-                DiagnosticCode::InvalidDirective,
-                Span::entire(source),
-                "OpenMP parser produced an OpenACC directive body",
-            ));
-        };
+        let openmp = parser::parse_openmp(source, self.config.source_form, self.config.host)
+            .map_err(directive_error)?;
         let spelling = openmp.kind().as_str();
 
         let mut compatible_versions = match openmp_directive_availability(spelling) {
@@ -291,7 +279,7 @@ impl OpenMpParser {
         }
 
         Ok(ParsedOpenMpDirective {
-            directive: *openmp,
+            directive: openmp,
             compatible_versions,
         })
     }
@@ -346,17 +334,9 @@ impl OpenAccParser {
         let parser =
             parser::openacc::parser().with_language(lexer_language(self.config.source_form));
         let parser_config = parser_config(self.config.host);
-        let directive = parser
+        let openacc = parser
             .parse_ast(source, &parser_config)
             .map_err(|error| ast_error(error, source))?;
-
-        let RoupDirective::OpenAcc(openacc) = directive else {
-            return Err(Diagnostic::new(
-                DiagnosticCode::InvalidDirective,
-                Span::entire(source),
-                "OpenACC parser produced an OpenMP directive body",
-            ));
-        };
         let spelling = openacc.kind().as_str();
 
         let Some(availability) = openacc_directive_availability(spelling) else {
@@ -419,7 +399,7 @@ impl OpenAccParser {
         }
 
         Ok(ParsedOpenAccDirective {
-            directive: *openacc,
+            directive: openacc,
             compatible_versions,
         })
     }
@@ -498,6 +478,31 @@ const fn lexer_language(source_form: SourceForm) -> LexerLanguage {
 
 const fn parser_config(host: HostLanguageProfile) -> ParserConfig {
     ParserConfig::new(host)
+}
+
+fn directive_error(error: DirectiveError) -> Diagnostic {
+    let DirectiveError { part, error } = error;
+    let code = match (&error.kind, part) {
+        (ParseErrorKind::NoSentinel, _) => DiagnosticCode::InvalidSentinel,
+        (ParseErrorKind::LineNotContinued, _) => DiagnosticCode::InvalidContinuation,
+        (ParseErrorKind::Lexical(kind), _) => match kind {
+            LexErrorKind::UnterminatedBlockComment => DiagnosticCode::UnterminatedComment,
+            LexErrorKind::UnterminatedLiteral
+            | LexErrorKind::InvalidEscape(_)
+            | LexErrorKind::InvalidCharacterLiteral
+            | LexErrorKind::InvalidNumber(_)
+            | LexErrorKind::IntegerOverflow
+            | LexErrorKind::UnsupportedLiteral(_) => DiagnosticCode::InvalidLiteral,
+            LexErrorKind::UnexpectedCharacter(_)
+            | LexErrorKind::UnsupportedOperator(_)
+            | LexErrorKind::NotAvailableInProfile(_)
+            | LexErrorKind::InternalInvariant(_) => DiagnosticCode::UnexpectedToken,
+        },
+        (_, Part::Name) => DiagnosticCode::InvalidDirective,
+        (_, Part::Clauses) => DiagnosticCode::InvalidClause,
+        (_, Part::Line | Part::Arguments | Part::End) => DiagnosticCode::UnexpectedToken,
+    };
+    Diagnostic::new(code, error.span, error.to_string())
 }
 
 fn ast_error(error: AstBuildError, source: &str) -> Diagnostic {
@@ -771,18 +776,30 @@ mod tests {
     }
 
     #[test]
-    fn parser_known_nonstandard_directives_are_hard_errors() {
+    fn names_that_only_look_like_directives_are_refused() {
         let parser = OpenMpConfig::new(c23(), SourceForm::Pragma)
             .expect("valid configuration")
             .parser();
-        for source in [
-            "#pragma omp target data composite",
-            "#pragma omp end target enter data",
+        for (source, code, part) in [
+            (
+                "#pragma omp target data composite",
+                DiagnosticCode::InvalidClause,
+                "composite",
+            ),
+            (
+                "#pragma omp end target enter data",
+                DiagnosticCode::InvalidClause,
+                "enter",
+            ),
+            (
+                "#pragma omp end private(x)",
+                DiagnosticCode::InvalidDirective,
+                "end",
+            ),
         ] {
-            let error = parser
-                .parse(source)
-                .expect_err("parser-only directive must not reach the public typed AST");
-            assert_eq!(error.code(), DiagnosticCode::InvalidDirective, "{source}");
+            let error = parser.parse(source).expect_err("no such directive");
+            assert_eq!(error.code(), code, "{source}");
+            assert_eq!(error.primary_span().slice(source), Ok(part));
         }
     }
 
@@ -812,8 +829,11 @@ mod tests {
             .parse(source)
             .expect_err("unknown directive must be rejected");
 
-        assert_eq!(error.code(), DiagnosticCode::UnexpectedToken);
-        assert_eq!(error.primary_span().slice(source), Ok(source));
+        assert_eq!(error.code(), DiagnosticCode::InvalidDirective);
+        assert_eq!(
+            error.primary_span().slice(source),
+            Ok("definitely_not_a_directive")
+        );
         assert!(error.related_spans().is_empty());
     }
 

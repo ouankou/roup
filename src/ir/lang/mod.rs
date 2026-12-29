@@ -94,16 +94,6 @@ pub(crate) fn extract_bracket_content(
     ))
 }
 
-pub(crate) fn find_matching_delimiter(
-    input: &str,
-    open_position: usize,
-    open: char,
-    close: char,
-) -> Result<Option<usize>, ConversionError> {
-    delimiter::find_matching_delimiter(input, open_position, open, close, CommentStyle::Block)
-        .map_err(invalid_split_syntax)
-}
-
 #[cfg(test)]
 mod tests {
     use crate::host::{ExprKind, FortranArgument, SectionSemantics, Subscript};

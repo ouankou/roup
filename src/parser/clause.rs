@@ -404,10 +404,6 @@ type ClauseParserFn = for<'a> fn(Cow<'a, str>, &'a str, bool) -> IResult<&'a str
 pub(crate) enum ClauseKind<'a> {
     Bare,
     Parenthesized(Cow<'a, str>),
-    /// OpenMP 6.0 optional `use_semantics` argument on a flush memory-order
-    /// clause. Exact 5.2-and-earlier parsing rejects this token shape because
-    /// those versions forbid combining a memory order with a flush list.
-    FlushMemoryOrderArgument(Cow<'a, str>),
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -423,7 +419,6 @@ pub(crate) struct Clause<'a> {
 pub(crate) struct LocatedClause<'a> {
     syntax: Clause<'a>,
     name_source: &'a str,
-    preceded_by_comma: bool,
     followed_by_trailing_comma: bool,
 }
 
@@ -432,17 +427,12 @@ impl<'a> LocatedClause<'a> {
         Self {
             syntax,
             name_source,
-            preceded_by_comma: false,
             followed_by_trailing_comma: false,
         }
     }
 
     pub(crate) const fn name_source(&self) -> &'a str {
         self.name_source
-    }
-
-    pub(crate) const fn preceded_by_comma(&self) -> bool {
-        self.preceded_by_comma
     }
 
     pub(crate) const fn followed_by_trailing_comma(&self) -> bool {
@@ -560,14 +550,6 @@ impl ClauseRegistry {
         self
     }
 
-    pub(crate) fn keyword_eq(&self, source: &str, expected: &str) -> bool {
-        if self.case_insensitive {
-            source.eq_ignore_ascii_case(expected)
-        } else {
-            source == expected
-        }
-    }
-
     pub(crate) const fn is_case_insensitive(&self) -> bool {
         self.case_insensitive
     }
@@ -587,24 +569,21 @@ impl ClauseRegistry {
         let (mut rest, _) = self.skip_trivia(input)?;
 
         let mut clauses = Vec::new();
-        let mut preceded_by_comma = false;
         loop {
             let before = rest;
             match self.parse_clause(rest) {
-                Ok((after_clause, mut clause)) => {
+                Ok((after_clause, clause)) => {
                     // Ensure progress to avoid infinite loops
                     if after_clause.len() == before.len() {
                         break;
                     }
-                    clause.preceded_by_comma = preceded_by_comma;
                     clauses.push(clause);
                     // Prepare for the next clause: optional whitespace/comma
                     let (after_ws, _) = self.skip_trivia(after_clause)?;
                     let (after_sep, _) = nom::combinator::opt(nom::character::complete::char(','))
                         .parse(after_ws)?;
-                    preceded_by_comma = after_sep != after_ws;
                     let (after_ws2, _) = self.skip_trivia(after_sep)?;
-                    if preceded_by_comma && after_ws2.is_empty() {
+                    if after_sep != after_ws && after_ws2.is_empty() {
                         clauses
                             .last_mut()
                             .expect("a separator follows a parsed clause")

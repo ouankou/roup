@@ -4,7 +4,7 @@ use crate::host::ast::{
     RealExponentKind, RealLiteral, RealSuffix, StringLiteral,
 };
 use crate::keyword::Keyword;
-use crate::source::{Locator, Span};
+use crate::source::{Locator, Piece, Span};
 use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 use std::fmt;
 
@@ -45,6 +45,12 @@ impl Word {
     #[must_use]
     pub const fn keyword(&self) -> Option<Keyword> {
         self.keyword
+    }
+
+    /// The name of a requirement that an implementation defines: `x` in `ext_x`
+    pub(crate) fn implementation_defined_requirement(&self) -> Option<Identifier> {
+        let name = self.identifier.as_str().strip_prefix("ext_")?;
+        Identifier::new(name).ok()
     }
 
     /// Whether the host language reserves the word, so that it names nothing.
@@ -120,6 +126,8 @@ pub enum TokenKind {
     CaretEqual,
     ShiftLeftEqual,
     ShiftRightEqual,
+    /// `#`, which starts a pragma
+    Hash,
     End,
 }
 
@@ -206,6 +214,7 @@ impl TokenKind {
             TokenKind::CaretEqual => "`^=`",
             TokenKind::ShiftLeftEqual => "`<<=`",
             TokenKind::ShiftRightEqual => "`>>=`",
+            TokenKind::Hash => "`#`",
             TokenKind::End => "end of input",
         }
     }
@@ -292,6 +301,20 @@ impl<'a> Lexer<'a> {
             profile,
             language: profile.language(),
             offset: 0,
+        }
+    }
+
+    /// Reads a text that consists of parts of the source.  The tokens have
+    /// their spans in the source.
+    pub(crate) fn of_pieces(
+        text: &'a str,
+        source: &'a str,
+        pieces: &'a [Piece],
+        profile: HostLanguageProfile,
+    ) -> Self {
+        Self {
+            locator: Locator::of_pieces(source, pieces),
+            ..Self::with_profile(text, profile)
         }
     }
 
@@ -1312,6 +1335,7 @@ impl<'a> Lexer<'a> {
             symbol!("<<", TokenKind::ShiftLeft);
             symbol!(">>", TokenKind::ShiftRight);
             symbol!("...", TokenKind::Ellipsis);
+            symbol!("#", TokenKind::Hash);
         }
 
         let Some(ch) = self.advance_char() else {

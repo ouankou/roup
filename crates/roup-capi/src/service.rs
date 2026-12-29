@@ -5583,7 +5583,7 @@ fn require_modifier_node(requirement: &roup::ir::RequireModifier) -> UnrecordedR
                 omp_memory_order(*order),
             )],
         ),
-        roup::ir::RequireModifier::ExtImplementationDefinedRequirement(Some(identifier)) => (
+        roup::ir::RequireModifier::ImplementationDefined(identifier) => (
             crate::ROUP_REQUIRE_EXTENSION,
             vec![ClauseField::string(
                 crate::ROUP_FIELD_VALUE,
@@ -5591,11 +5591,6 @@ fn require_modifier_node(requirement: &roup::ir::RequireModifier) -> UnrecordedR
                 identifier,
             )],
         ),
-        roup::ir::RequireModifier::ExtImplementationDefinedRequirement(None) => {
-            return Err(internal_failure(
-                "strict OpenMP parser produced an extension requirement without an identifier",
-            ));
-        }
     };
     Ok(semantic_node(
         crate::ROUP_NODE_FAMILY_REQUIRE_MODIFIER,
@@ -6230,17 +6225,11 @@ fn selector_requirement_node(
 fn selector_construct_node(
     construct: &roup::ast::OmpSelectorConstruct,
 ) -> UnrecordedResult<NodeRecord> {
-    let mut fields = vec![ClauseField::node(
+    let fields = vec![ClauseField::node(
         crate::ROUP_FIELD_NESTED_DIRECTIVE,
         "directive",
         omp_directive_node(construct.directive())?,
     )];
-    push_optional_string(
-        &mut fields,
-        crate::ROUP_FIELD_SCORE,
-        "score",
-        construct.score(),
-    );
     Ok(semantic_node(
         crate::ROUP_NODE_FAMILY_OMP_SELECTOR_CONSTRUCT,
         crate::ROUP_SELECTOR_CONSTRUCT,

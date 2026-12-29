@@ -37,6 +37,9 @@ pub enum ClauseError {
     /// `schedule(auto)` and `schedule(runtime)` choose the chunks themselves.
     ChunkWithoutUse,
     RepeatedMapType,
+    RepeatedClause,
+    RepeatedTrait,
+    RepeatedProperty,
     MisplacedAllMemory,
     SectionOfDependObject,
     /// An interoperability object needs `target` or `targetsync`.
@@ -47,6 +50,10 @@ pub enum ClauseError {
     NoStep,
     /// Only the program's own allocators have traits and a memory space.
     TraitsOfPredefinedAllocator,
+    /// `declare reduction` needs a combiner.
+    NoCombiner,
+    /// The construct that a clause names does not permit the clause.
+    NotOnConstruct,
 }
 
 /// The integers that a clause accepts
@@ -75,6 +82,9 @@ impl std::fmt::Display for ClauseError {
             Self::LowerBoundAboveUpperBound => "the lower bound is above the upper bound",
             Self::ChunkWithoutUse => "this kind of schedule has no chunk size",
             Self::RepeatedMapType => "a clause has only one map type",
+            Self::RepeatedClause => "the clause is repeated",
+            Self::RepeatedTrait => "a trait is repeated",
+            Self::RepeatedProperty => "a trait has a property twice",
             Self::MisplacedAllMemory => {
                 "`omp_all_memory` is only allowed in `depend` clauses with `out` or `inout`"
             }
@@ -87,6 +97,8 @@ impl std::fmt::Display for ClauseError {
             Self::TraitsOfPredefinedAllocator => {
                 "a predefined allocator has its traits and memory space already"
             }
+            Self::NoCombiner => "a reduction needs a combiner",
+            Self::NotOnConstruct => "the named construct does not permit the clause",
         })
     }
 }

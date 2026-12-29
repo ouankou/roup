@@ -274,9 +274,9 @@ fn malformed_recovery_inputs_are_hard_errors() {
         "#pragma omp parallel /*",
         "#pragma omp parallel \\",
         "#pragma omp parallel,,,,",
-        "#pragma omp parallel, private(x)",
+        "#pragma omp parallel, , private(x)",
         "#pragma omp parallel private(x),",
-        "#pragma omp atomic, read",
+        "#pragma omp parallel private(x),, shared(y)",
         "!$omp omp parallel",
         "!$omp parallel &",
     ] {

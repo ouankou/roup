@@ -1,118 +1,142 @@
 //! The arguments of OpenMP clauses.
 
-use crate::ast::{OmpClauseKind, OmpClauseSourceAlias, OmpDirectiveKind};
-use crate::host::parser::{Parser, parse_tokens};
+use crate::ast::{
+    OmpClause, OmpClauseKind, OmpClauseSourceAlias, OmpClauseSourceSeparator, OmpDirectiveKind,
+};
+use crate::host::parser::Parser;
 use crate::host::{
-    Expr, ExprKind, HostLanguage, Lexer, Literal, ParseError, ParseErrorKind, TokenKind, UnaryOp,
+    Expr, ExprKind, HostLanguage, Literal, ParseError, ParseErrorKind, TokenKind, UnaryOp,
 };
 use crate::ir::{
     AllocateSourceSyntax, AtKind, AtomicOp, BindModifier, ClauseData, ClauseError, ClauseItem,
     DefaultKind, DefaultmapBehavior, DefaultmapCategory, DepobjUpdateDependence, DeviceModifier,
     DeviceType, Expression, ExtendedAtomicKind, FirstprivateModifier, GrainsizeModifier,
-    IntegerRange, LastprivateModifier, LinearModifier, LinearSourceSyntax, MemoryOrder,
-    MemscopeKind, NumTasksModifier, OmpCount, OrderKind, OrderModifier, ParserConfig, ProcBind,
-    RequireModifier, ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
-    Variable,
+    Identifier, IntegerRange, LastprivateModifier, LinearModifier, LinearSourceSyntax, MemoryOrder,
+    MemscopeKind, NumTasksModifier, OmpCount, OrderKind, OrderModifier, ProcBind, RequireModifier,
+    ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind, Variable,
 };
 use crate::keyword::Keyword;
+use crate::openmp_rules;
 
 use self::construct::named_construct;
-use super::clause::ClauseKind;
 
 mod allocator;
 mod construct;
 mod init;
 mod reduction;
+mod selector;
 mod storage;
 
-/// What the argument of a clause says
-pub(super) struct ClauseArgument {
-    pub(super) data: ClauseData,
-    /// The construct that a modifier names
-    pub(super) construct: Option<OmpDirectiveKind>,
-    pub(super) alias: Option<OmpClauseSourceAlias>,
-}
+/// What the argument of a clause says, and how it is written
+type Argument = (ClauseData, Option<OmpClauseSourceAlias>);
 
-/// Whether a clause can contain directives. [`super::semantic`] reads these.
-pub(super) const fn holds_directives(kind: OmpClauseKind, directive: OmpDirectiveKind) -> bool {
+type ArgumentRule = fn(&mut Parser<'_>) -> Result<Argument, ParseError>;
+
+/// The rule for the argument of a clause that contains directives.  They
+/// nest, and [`Parser::clause_argument`] takes much of the stack.
+fn directives_of(kind: OmpClauseKind, directive: OmpDirectiveKind) -> Option<ArgumentRule> {
+    use OmpDirectiveKind::{BeginMetadirective, Metadirective};
+
     match kind {
-        OmpClauseKind::Apply
-        | OmpClauseKind::Match
-        | OmpClauseKind::Otherwise
-        | OmpClauseKind::When => true,
-        OmpClauseKind::Default => matches!(
-            directive,
-            OmpDirectiveKind::Metadirective | OmpDirectiveKind::BeginMetadirective
-        ),
-        _ => false,
-    }
-}
-
-pub(super) fn parse_clause_argument(
-    kind: OmpClauseKind,
-    directive: OmpDirectiveKind,
-    argument: &ClauseKind<'_>,
-    config: &ParserConfig,
-) -> Result<ClauseArgument, ParseError> {
-    let source = match argument {
-        ClauseKind::Bare => String::new(),
-        ClauseKind::Parenthesized(argument) | ClauseKind::FlushMemoryOrderArgument(argument) => {
-            format!("({argument})")
+        OmpClauseKind::Apply => Some(|parser| Ok((parser.apply()?, None))),
+        OmpClauseKind::Match => Some(|parser| Ok((parser.match_clause()?, None))),
+        OmpClauseKind::Otherwise => Some(|parser| Ok((parser.otherwise()?, None))),
+        OmpClauseKind::When => Some(|parser| Ok((parser.when()?, None))),
+        OmpClauseKind::Default if matches!(directive, Metadirective | BeginMetadirective) => {
+            Some(|parser| {
+                let alias = OmpClauseSourceAlias::MetadirectiveDefault;
+                Ok((parser.otherwise()?, Some(alias)))
+            })
         }
-    };
-    let profile = config.profile();
-    let mut tokens = Lexer::with_profile(&source, profile).tokenize()?;
-    let named = named_construct(&tokens, kind, directive, profile.language());
-    let construct = named.map(|(construct, name)| {
-        tokens.drain(name);
-        construct
-    });
-    // A clause that needs no argument can still name a construct.
-    if construct.is_some() && tokens[1].kind == TokenKind::RightParen {
-        tokens.drain(..2);
+        _ => None,
     }
-    let (data, alias) = parse_tokens(&tokens, profile, |parser| {
-        if parser.at(&TokenKind::End) {
-            parser.omp_clause(kind, directive, false)
-        } else {
-            parser.parenthesized(|parser| parser.omp_clause(kind, directive, true))
-        }
-    })?;
-    Ok(ClauseArgument {
-        data,
-        construct,
-        alias,
-    })
-}
-
-/// The construct that the first modifier of a clause with directives names, and
-/// the rest of the argument
-pub(super) fn split_construct<'s>(
-    kind: OmpClauseKind,
-    directive: OmpDirectiveKind,
-    argument: &'s str,
-    config: &ParserConfig,
-) -> Result<Option<(OmpDirectiveKind, &'s str)>, ParseError> {
-    let profile = config.profile();
-    let source = format!("({argument})");
-    let tokens = Lexer::with_profile(&source, profile).tokenize()?;
-    let named = named_construct(&tokens, kind, directive, profile.language());
-    Ok(named
-        .filter(|(_, name)| name.start == 1)
-        .map(|(construct, name)| {
-            let rest = tokens[name.end].span.start_byte() - "(".len();
-            (construct, &argument[rest..])
-        }))
 }
 
 impl Parser<'_> {
+    /// `name [(argument)]`
+    pub(super) fn omp_clause(
+        &mut self,
+        directive: OmpDirectiveKind,
+        separator: OmpClauseSourceSeparator,
+    ) -> Result<OmpClause, ParseError> {
+        let start = self.span();
+        let not_on_construct = self.invalid_clause(ClauseError::NotOnConstruct);
+        let (kind, requirement) = self.clause_name(directive)?;
+        let span = self.through(start);
+
+        let length = self.length_of_parentheses();
+        let named = named_construct(&self.rest()[..length], kind, directive, self.language());
+        let (construct, hidden) = match named {
+            Some((construct, name)) => (Some(construct), name),
+            None => (None, 0..0),
+        };
+        if construct.is_some_and(|construct| !openmp_rules::permits_clause(construct, kind)) {
+            return Err(not_on_construct);
+        }
+        // A clause that needs no argument can still name a construct.
+        let is_bare = length == 0 || (construct.is_some() && length - hidden.len() == 2);
+        let argument = |parser: &mut Self| {
+            if let Some(name) = requirement {
+                // OpenMP 5.1 defines them without an argument.
+                let data = ClauseData::Requirement {
+                    requirement: RequireModifier::ImplementationDefined(name),
+                    required: None,
+                };
+                Ok((data, None))
+            } else if let Some(rule) = directives_of(kind, directive) {
+                rule(parser)
+            } else {
+                parser.clause_argument(kind, directive, !is_bare)
+            }
+        };
+        let (data, alias) = if is_bare {
+            let found = self.within(0, 0..0, argument)?;
+            self.skip(length);
+            found
+        } else {
+            self.within(length, hidden, |parser| parser.parenthesized(argument))?
+        };
+        OmpClause::new(data, construct, alias, separator, span).map_err(|error| ParseError {
+            span,
+            kind: ParseErrorKind::InvalidDirective(error.message()),
+        })
+    }
+
+    /// The name of a clause.  A requirement that an implementation defines has
+    /// a name of its own.
+    fn clause_name(
+        &mut self,
+        directive: OmpDirectiveKind,
+    ) -> Result<(OmpClauseKind, Option<Identifier>), ParseError> {
+        let error = self.unexpected("clause");
+        let Some(word) = self.word() else {
+            return Err(error);
+        };
+        self.advance();
+        if directive == OmpDirectiveKind::Requires
+            && let Some(name) = word.implementation_defined_requirement()
+        {
+            return Ok((
+                OmpClauseKind::ExtImplementationDefinedRequirement,
+                Some(name),
+            ));
+        }
+        match word.keyword().and_then(OmpClauseKind::from_keyword) {
+            Some(OmpClauseKind::Update) if directive == OmpDirectiveKind::Depobj => {
+                Ok((OmpClauseKind::DepobjUpdate, None))
+            }
+            Some(kind) => Ok((kind, None)),
+            None => Err(error),
+        }
+    }
+
     /// What stands in the parentheses of a clause, if it has any
-    fn omp_clause(
+    fn clause_argument(
         &mut self,
         kind: OmpClauseKind,
         directive: OmpDirectiveKind,
         has_argument: bool,
-    ) -> Result<(ClauseData, Option<OmpClauseSourceAlias>), ParseError> {
+    ) -> Result<Argument, ParseError> {
         use OmpClauseKind as Kind;
 
         let mut alias = None;
@@ -1072,7 +1096,7 @@ impl Parser<'_> {
         self.kind().keyword() == Some(keyword) && *self.next_kind() == TokenKind::LeftParen
     }
 
-    fn invalid_clause(&self, error: ClauseError) -> ParseError {
+    pub(super) fn invalid_clause(&self, error: ClauseError) -> ParseError {
         self.error(ParseErrorKind::InvalidClause(error))
     }
 

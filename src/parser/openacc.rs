@@ -261,7 +261,6 @@ pub(crate) fn parser() -> Parser {
         directive_registry(),
         clause_registry(),
         crate::lexer::Language::C,
-        super::Dialect::OpenAcc,
     )
 }
 

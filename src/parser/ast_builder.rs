@@ -1,9 +1,8 @@
-use super::argument::parse_directive_argument;
+use super::LocatedDirective;
 use super::clause::LocatedClause;
 use super::clause::{Clause, ClauseKind, ClauseName, lookup_clause_name};
 use super::directive::Directive;
-use super::semantic::{parse_acc_identifier_list, parse_omp_clause};
-use super::{Dialect, LocatedDirective};
+use super::semantic::parse_acc_identifier_list;
 use crate::ast::{
     AccBindTarget, AccCacheDirective, AccCacheItem, AccClause, AccClauseKind, AccClausePayload,
     AccClauseSourceAlias, AccCollapseClause, AccCopyClause, AccCopyKind, AccCreateClause,
@@ -11,13 +10,11 @@ use crate::ast::{
     AccDirective, AccDirectiveKind, AccDirectiveParameter, AccEndKind, AccGangArgument,
     AccGangClause, AccReductionClause, AccReductionOperator, AccRoutineDirective,
     AccSizeExpression, AccVectorClause, AccWaitClause, AccWaitDirective, AccWorkerClause,
-    OmpClause, OmpClauseKind, OmpDirective, OmpDirectiveKind, OmpDirectiveSourceAlias,
-    RoupDirective,
 };
 use crate::host::{ExprKind, Literal};
 use crate::ir::{ClauseItem, Expression, Identifier, ParserConfig, lang};
 use crate::lexer::{LogicalSource, LogicalSourceError};
-use crate::version::{HostLanguage, OpenMpVersion, VersionPolicy};
+use crate::version::HostLanguage;
 
 /// Error raised during AST materialization from parser structures.
 #[derive(Debug)]
@@ -81,164 +78,7 @@ impl From<LogicalSourceError> for AstBuildError {
     }
 }
 
-/// Convert a parsed directive into the enum-based ROUP AST.
-pub(crate) fn build_roup_directive(
-    directive: &LocatedDirective<'_>,
-    dialect: Dialect,
-    parser_config: &ParserConfig,
-    source: &LogicalSource<'_>,
-) -> Result<RoupDirective, AstBuildError> {
-    match dialect {
-        Dialect::OpenMp => Ok(RoupDirective::OpenMp(Box::new(build_omp_directive(
-            directive,
-            parser_config,
-            source,
-        )?))),
-        Dialect::OpenAcc => Ok(RoupDirective::OpenAcc(Box::new(build_acc_directive(
-            directive,
-            parser_config,
-            source,
-        )?))),
-    }
-}
-
-fn build_omp_directive(
-    directive: &LocatedDirective<'_>,
-    parser_config: &ParserConfig,
-    source: &LogicalSource<'_>,
-) -> Result<OmpDirective, AstBuildError> {
-    let directive_span = source.span_of(directive.name_source())?;
-    let directive_name = directive.name.clone();
-
-    let kind = OmpDirectiveKind::try_from(directive_name).map_err(|name| {
-        AstBuildError::UnsupportedDirective(format!("{name:?} not supported for OpenMP"))
-    })?;
-
-    let has_flush_memory_order_argument = directive
-        .clauses
-        .iter()
-        .any(|clause| matches!(&clause.kind, ClauseKind::FlushMemoryOrderArgument(_)));
-    if directive
-        .clauses
-        .last()
-        .is_some_and(LocatedClause::followed_by_trailing_comma)
-    {
-        return Err(AstBuildError::ClauseConversion(
-            "a directive clause sequence must not end with a comma".to_string(),
-        ));
-    }
-    if has_flush_memory_order_argument
-        && matches!(
-            parser_config.openmp_version_policy(),
-            VersionPolicy::Exact(version) if version <= OpenMpVersion::V5_2
-        )
-    {
-        return Err(AstBuildError::ClauseConversion(
-            "OpenMP 5.2 and earlier forbid a flush list when a memory-order clause is specified"
-                .to_string(),
-        ));
-    }
-
-    let clause_config = *parser_config;
-    let clauses = directive
-        .clauses
-        .iter()
-        .filter(|clause| !omp_clause_is_parameter_owned(kind, clause))
-        .map(|clause| convert_clause_to_omp(clause, &clause_config, kind, source))
-        .collect::<Result<Vec<_>, _>>()?;
-
-    validate_omp_directive(kind, &clauses)?;
-
-    let parameter = if has_flush_memory_order_argument {
-        None
-    } else {
-        parse_directive_argument(directive, &clause_config)?
-    };
-    let source_alias = omp_directive_source_alias(kind, directive.name_source());
-
-    Ok(OmpDirective::new(
-        kind,
-        parameter,
-        clauses,
-        source_alias,
-        directive_span,
-    )?)
-}
-
-fn omp_clause_is_parameter_owned(kind: OmpDirectiveKind, clause: &LocatedClause<'_>) -> bool {
-    kind == OmpDirectiveKind::DeclareReduction
-        && matches!(
-            lookup_clause_name(clause.name.as_ref()),
-            ClauseName::Combiner | ClauseName::Initializer
-        )
-}
-
-fn omp_directive_source_alias(
-    kind: OmpDirectiveKind,
-    source_name: &str,
-) -> Option<OmpDirectiveSourceAlias> {
-    let source_name = crate::lexer::collapse_line_continuations(source_name);
-    let source_name = source_name.trim();
-    if source_name.contains('_') {
-        return Some(OmpDirectiveSourceAlias::OpenMp60Underscore);
-    }
-
-    let canonical = kind.as_str();
-    if !canonical.contains(' ') {
-        return None;
-    }
-    let source_compact = source_name
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .map(|byte| byte.to_ascii_lowercase());
-    let canonical_compact = canonical
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .map(|byte| byte.to_ascii_lowercase());
-    let source_has_all_spaces = source_name
-        .split_whitespace()
-        .map(str::to_ascii_lowercase)
-        .collect::<Vec<_>>()
-        .join(" ")
-        == canonical;
-
-    (!source_has_all_spaces && source_compact.eq(canonical_compact))
-        .then_some(OmpDirectiveSourceAlias::FortranCompact)
-}
-
-fn validate_omp_directive(
-    kind: OmpDirectiveKind,
-    clauses: &[OmpClause],
-) -> Result<(), AstBuildError> {
-    let has_clause = |expected| clauses.iter().any(|clause| clause.kind() == expected);
-    if kind == OmpDirectiveKind::DeclareInduction
-        && (!has_clause(OmpClauseKind::Collector) || !has_clause(OmpClauseKind::Inductor))
-    {
-        return Err(AstBuildError::ParseFailure(
-            "declare induction requires both collector and inductor clauses".to_string(),
-        ));
-    }
-
-    if kind == OmpDirectiveKind::Scan {
-        let scan_clause_count = [
-            OmpClauseKind::Exclusive,
-            OmpClauseKind::Inclusive,
-            OmpClauseKind::InitComplete,
-        ]
-        .into_iter()
-        .filter(|expected| has_clause(*expected))
-        .count();
-        if scan_clause_count != 1 {
-            return Err(AstBuildError::ParseFailure(
-                "scan requires exactly one of exclusive, inclusive, or init_complete".to_string(),
-            ));
-        }
-    }
-
-    Ok(())
-}
-
-fn build_acc_directive(
+pub(super) fn build_acc_directive(
     directive: &LocatedDirective<'_>,
     parser_config: &ParserConfig,
     source: &LogicalSource<'_>,
@@ -494,39 +334,6 @@ fn host_keyword_eq(source: &str, keyword: &str, parser_config: &ParserConfig) ->
 
 fn acc_keyword_eq(source: &str, keyword: &str, parser_config: &ParserConfig) -> bool {
     host_keyword_eq(source, keyword, parser_config)
-}
-
-fn convert_clause_to_omp(
-    clause: &LocatedClause<'_>,
-    parser_config: &ParserConfig,
-    directive_kind: OmpDirectiveKind,
-    source: &LogicalSource<'_>,
-) -> Result<OmpClause, AstBuildError> {
-    reject_case_variant_clause_keyword(clause, parser_config)?;
-    let argument = parse_omp_clause(clause, directive_kind, parser_config, source)
-        .map_err(|error| AstBuildError::ClauseConversion(error.to_string()))?;
-    let clause = OmpClause::new(
-        argument.data,
-        argument.construct,
-        argument.alias,
-        if clause.preceded_by_comma() {
-            crate::ast::OmpClauseSourceSeparator::Comma
-        } else {
-            crate::ast::OmpClauseSourceSeparator::Space
-        },
-        source.span_of(clause.name_source())?,
-    )?;
-    if let Some(construct) = clause.directive_name_modifier()
-        && !crate::openmp_rules::permits_clause(construct, clause.kind())
-    {
-        return Err(AstBuildError::ClauseConversion(format!(
-            "clause {} does not apply to named constituent {} of {}",
-            clause.kind().as_str(),
-            construct.as_str(),
-            directive_kind.as_str()
-        )));
-    }
-    Ok(clause)
 }
 
 fn convert_clause_to_acc(
@@ -1080,11 +887,6 @@ fn build_acc_wait_clause(
                 false,
             )?));
         }
-        _ => {
-            return Err(AstBuildError::ClauseConversion(
-                "OpenACC wait clause has an invalid payload shape".to_string(),
-            ));
-        }
     };
     if content.is_empty() {
         return Err(AstBuildError::ClauseConversion(
@@ -1136,11 +938,6 @@ fn build_acc_vector_clause(
                 )?))
             }
         }
-        _ => {
-            return Err(AstBuildError::ClauseConversion(
-                "OpenACC vector clause has an invalid payload shape".to_string(),
-            ));
-        }
     };
     Ok(AccClausePayload::Vector(vector))
 }
@@ -1178,11 +975,6 @@ fn build_acc_worker_clause(
                     "OpenACC worker clause",
                 )?))
             }
-        }
-        _ => {
-            return Err(AstBuildError::ClauseConversion(
-                "OpenACC worker clause has an invalid payload shape".to_string(),
-            ));
         }
     };
     Ok(AccClausePayload::Worker(worker))
@@ -1301,11 +1093,6 @@ fn build_acc_gang_clause(
                 })
                 .collect::<Result<Vec<_>, AstBuildError>>()?
         }
-        _ => {
-            return Err(AstBuildError::ClauseConversion(
-                "OpenACC gang clause has an invalid payload shape".to_string(),
-            ));
-        }
     };
     let mut saw_num = false;
     let mut saw_dim = false;
@@ -1418,10 +1205,6 @@ fn build_acc_optional_expression_clause(
                 )?,
             })
         }
-        _ => Err(AstBuildError::ClauseConversion(format!(
-            "OpenACC {} clause has an invalid payload shape",
-            clause.name.as_ref()
-        ))),
     }
 }
 
@@ -1501,41 +1284,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builds_basic_openmp_ast() {
-        let config = ParserConfig::c();
-        let ast = crate::parser::openmp::parser()
-            .parse_ast("#pragma omp parallel nowait", &config)
-            .expect("ast conversion should succeed");
-
-        match ast {
-            RoupDirective::OpenMp(omp) => {
-                assert!(matches!(omp.kind(), OmpDirectiveKind::Parallel));
-                assert_eq!(omp.clauses().len(), 1);
-            }
-            _ => panic!("expected OpenMP directive"),
-        }
-    }
-
-    #[test]
-    fn parses_reduction_directive() {
-        let parser = crate::parser::openmp::parser();
-        let result = parser.parse_ast("#pragma omp parallel reduction(+:sum)", &ParserConfig::c());
-        assert!(result.is_ok(), "reduction parse failed: {:?}", result.err());
-    }
-
-    #[test]
     fn parses_named_openacc_device_type_as_identifier() {
         let parser = crate::parser::openacc::parser();
-        let ast = parser
+        let acc = parser
             .parse_ast(
                 "#pragma acc parallel device_type(nvidia, host)",
                 &ParserConfig::c(),
             )
             .expect("OpenACC AST conversion should succeed");
 
-        let RoupDirective::OpenAcc(acc) = ast else {
-            panic!("expected OpenACC directive");
-        };
         let AccClausePayload::DeviceType(values) = acc.clauses()[0].payload() else {
             panic!("expected device_type payload");
         };

@@ -8,9 +8,7 @@
 use std::fmt;
 
 use crate::host::{self, HostLanguage};
-use crate::version::{
-    CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, VersionPolicy,
-};
+use crate::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile};
 
 pub use crate::host::{
     BinaryOp as BinaryOperator, Expr as ExpressionAst, ExprKind as ExpressionKind,
@@ -23,8 +21,6 @@ pub use crate::host::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParserConfig {
     profile: HostLanguageProfile,
-    openmp_version_policy: VersionPolicy<OpenMpVersion>,
-    structural_nesting_depth: u16,
 }
 
 /// Maximum recursion depth for recursively nested typed directive structures.
@@ -37,34 +33,7 @@ pub const MAX_STRUCTURAL_NESTING_DEPTH: u16 = 32;
 impl ParserConfig {
     #[must_use]
     pub const fn new(profile: HostLanguageProfile) -> Self {
-        Self {
-            profile,
-            openmp_version_policy: VersionPolicy::Any,
-            structural_nesting_depth: 0,
-        }
-    }
-
-    #[must_use]
-    pub(crate) const fn with_openmp_version_policy(
-        mut self,
-        policy: VersionPolicy<OpenMpVersion>,
-    ) -> Self {
-        self.openmp_version_policy = policy;
-        self
-    }
-
-    #[must_use]
-    pub(crate) const fn openmp_version_policy(self) -> VersionPolicy<OpenMpVersion> {
-        self.openmp_version_policy
-    }
-
-    /// Enter one recursively nested typed structure.
-    pub(crate) const fn enter_nested_structure(mut self) -> Result<Self, &'static str> {
-        if self.structural_nesting_depth >= MAX_STRUCTURAL_NESTING_DEPTH {
-            return Err("typed directive structure nesting limit exceeded");
-        }
-        self.structural_nesting_depth += 1;
-        Ok(self)
+        Self { profile }
     }
 
     #[must_use]

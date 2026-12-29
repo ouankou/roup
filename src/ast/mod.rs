@@ -97,6 +97,10 @@ impl AstInvariantError {
     const fn new(message: &'static str) -> Self {
         Self { message }
     }
+
+    pub(crate) const fn message(&self) -> &'static str {
+        self.message
+    }
 }
 
 impl fmt::Display for AstInvariantError {
@@ -501,79 +505,11 @@ impl OmpSelector {
     pub(crate) fn new(
         entries: Vec<OmpSelectorEntry>,
         nested_directive: Option<Box<OmpDirective>>,
-    ) -> Result<Self, AstInvariantError> {
-        if entries.is_empty() && nested_directive.is_none() {
-            return Err(AstInvariantError::new(
-                "OpenMP selector requires a context selector or nested directive",
-            ));
-        }
-
-        let mut saw_device = false;
-        let mut saw_target_device = false;
-        let mut saw_implementation = false;
-        let mut saw_user = false;
-        let mut saw_construct = false;
-        for entry in &entries {
-            match entry {
-                OmpSelectorEntry::Device { traits } => {
-                    if traits.is_empty() || saw_device {
-                        return Err(AstInvariantError::new(
-                            "OpenMP selector device traits must be non-empty and unique",
-                        ));
-                    }
-                    validate_device_selector_traits(traits, false)?;
-                    saw_device = true;
-                }
-                OmpSelectorEntry::TargetDevice { traits } => {
-                    if traits.is_empty() || saw_target_device {
-                        return Err(AstInvariantError::new(
-                            "OpenMP selector target_device traits must be non-empty and unique",
-                        ));
-                    }
-                    validate_device_selector_traits(traits, true)?;
-                    saw_target_device = true;
-                }
-                OmpSelectorEntry::Implementation { traits } => {
-                    if traits.is_empty() || saw_implementation {
-                        return Err(AstInvariantError::new(
-                            "OpenMP selector implementation traits must be non-empty and unique",
-                        ));
-                    }
-                    validate_implementation_selector_traits(traits)?;
-                    saw_implementation = true;
-                }
-                OmpSelectorEntry::User { .. } => {
-                    if saw_user {
-                        return Err(AstInvariantError::new(
-                            "OpenMP selector user trait must be unique",
-                        ));
-                    }
-                    saw_user = true;
-                }
-                OmpSelectorEntry::Construct { constructs } => {
-                    if constructs.is_empty() || saw_construct {
-                        return Err(AstInvariantError::new(
-                            "OpenMP selector constructs must be non-empty and unique",
-                        ));
-                    }
-                    let mut kinds = std::collections::HashSet::new();
-                    if constructs
-                        .iter()
-                        .any(|construct| !kinds.insert(construct.directive().kind()))
-                    {
-                        return Err(AstInvariantError::new(
-                            "each construct trait may appear at most once in a selector set",
-                        ));
-                    }
-                    saw_construct = true;
-                }
-            }
-        }
-
-        Ok(Self {
+    ) -> Self {
+        Self {
             entries,
             nested_directive,
-        })
+        }
     }
 
     #[must_use]
@@ -618,8 +554,7 @@ pub enum OmpSelectorNameListKind {
 }
 
 /// One name-list trait with all of its properties retained as one semantic
-/// node. A repeated property is invalid even when one occurrence uses an
-/// identifier and the other uses the corresponding string literal.
+/// node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpSelectorNameListTrait {
     kind: OmpSelectorNameListKind,
@@ -630,26 +565,8 @@ impl OmpSelectorNameListTrait {
     pub(crate) fn new(
         kind: OmpSelectorNameListKind,
         properties: Vec<OmpSelectorTraitValue>,
-    ) -> Result<Self, AstInvariantError> {
-        let properties = properties
-            .into_iter()
-            .map(|property| classify_selector_name_list_property(kind, property))
-            .collect::<Vec<_>>();
-        if properties.is_empty() {
-            return Err(AstInvariantError::new(
-                "a name-list selector trait requires at least one property",
-            ));
-        }
-        let mut names = std::collections::HashSet::new();
-        if properties
-            .iter()
-            .any(|property| !names.insert(property.semantic_name()))
-        {
-            return Err(AstInvariantError::new(
-                "a name-list selector trait cannot repeat a property",
-            ));
-        }
-        Ok(Self { kind, properties })
+    ) -> Self {
+        Self { kind, properties }
     }
 
     #[must_use]
@@ -660,69 +577,6 @@ impl OmpSelectorNameListTrait {
     #[must_use]
     pub fn properties(&self) -> &[OmpSelectorTraitValue] {
         &self.properties
-    }
-}
-
-fn classify_selector_name_list_property(
-    list_kind: OmpSelectorNameListKind,
-    property: OmpSelectorTraitValue,
-) -> OmpSelectorTraitValue {
-    let name = property.semantic_name();
-    let device_kind = match name {
-        "host" => Some(OmpSelectorDeviceKind::Host),
-        "nohost" => Some(OmpSelectorDeviceKind::NoHost),
-        "any" => Some(OmpSelectorDeviceKind::Any),
-        "cpu" => Some(OmpSelectorDeviceKind::Cpu),
-        "gpu" => Some(OmpSelectorDeviceKind::Gpu),
-        "fpga" => Some(OmpSelectorDeviceKind::Fpga),
-        _ => None,
-    };
-    let vendor = match name {
-        "amd" => Some(OmpSelectorVendor::Amd),
-        "arm" => Some(OmpSelectorVendor::Arm),
-        "bsc" => Some(OmpSelectorVendor::Bsc),
-        "cray" => Some(OmpSelectorVendor::Cray),
-        "fujitsu" => Some(OmpSelectorVendor::Fujitsu),
-        "gnu" => Some(OmpSelectorVendor::Gnu),
-        "ibm" => Some(OmpSelectorVendor::Ibm),
-        "intel" => Some(OmpSelectorVendor::Intel),
-        "llvm" => Some(OmpSelectorVendor::Llvm),
-        "nvidia" => Some(OmpSelectorVendor::Nvidia),
-        "pgi" => Some(OmpSelectorVendor::Pgi),
-        "ti" => Some(OmpSelectorVendor::Ti),
-        _ => None,
-    };
-    let spelling = match property {
-        OmpSelectorTraitValue::Identifier(identifier) => {
-            OmpSelectorTraitSpelling::Identifier(identifier)
-        }
-        OmpSelectorTraitValue::StringLiteral(literal) => {
-            OmpSelectorTraitSpelling::StringLiteral(literal)
-        }
-        property @ (OmpSelectorTraitValue::DeviceKind { .. }
-        | OmpSelectorTraitValue::Vendor { .. }) => return property,
-    };
-    match list_kind {
-        OmpSelectorNameListKind::Kind => match device_kind {
-            Some(kind) => OmpSelectorTraitValue::DeviceKind { kind, spelling },
-            None => selector_spelling_value(spelling),
-        },
-        OmpSelectorNameListKind::Vendor => match vendor {
-            Some(vendor) => OmpSelectorTraitValue::Vendor { vendor, spelling },
-            None => selector_spelling_value(spelling),
-        },
-        _ => selector_spelling_value(spelling),
-    }
-}
-
-fn selector_spelling_value(spelling: OmpSelectorTraitSpelling) -> OmpSelectorTraitValue {
-    match spelling {
-        OmpSelectorTraitSpelling::Identifier(identifier) => {
-            OmpSelectorTraitValue::Identifier(identifier)
-        }
-        OmpSelectorTraitSpelling::StringLiteral(literal) => {
-            OmpSelectorTraitValue::StringLiteral(literal)
-        }
     }
 }
 
@@ -805,21 +659,8 @@ pub struct OmpSelectorExtensionTrait {
 }
 
 impl OmpSelectorExtensionTrait {
-    pub(crate) fn new(
-        name: Identifier,
-        properties: Vec<OmpSelectorExtensionProperty>,
-    ) -> Result<Self, AstInvariantError> {
-        let mut unique = Vec::new();
-        for property in &properties {
-            validate_selector_extension_property(property)?;
-            if unique.contains(property) {
-                return Err(AstInvariantError::new(
-                    "an extension selector trait cannot repeat a property",
-                ));
-            }
-            unique.push(property.clone());
-        }
-        Ok(Self { name, properties })
+    pub(crate) fn new(name: Identifier, properties: Vec<OmpSelectorExtensionProperty>) -> Self {
+        Self { name, properties }
     }
 
     #[must_use]
@@ -843,152 +684,7 @@ pub enum OmpSelectorExtensionProperty {
     ConstantInteger(Expression),
 }
 
-fn validate_device_selector_traits(
-    traits: &[OmpSelectorDeviceTrait],
-    target_device: bool,
-) -> Result<(), AstInvariantError> {
-    let mut names = std::collections::HashSet::new();
-    for selector in traits {
-        let key = match selector {
-            OmpSelectorDeviceTrait::NameList(name_list) => {
-                if !matches!(
-                    name_list.kind(),
-                    OmpSelectorNameListKind::Kind
-                        | OmpSelectorNameListKind::Isa
-                        | OmpSelectorNameListKind::Arch
-                ) {
-                    return Err(AstInvariantError::new(
-                        "device selector contains an implementation name-list trait",
-                    ));
-                }
-                format!("name-list:{:?}", name_list.kind())
-            }
-            OmpSelectorDeviceTrait::DeviceNum(_) => {
-                if !target_device {
-                    return Err(AstInvariantError::new(
-                        "device_num is only valid in a target_device selector set",
-                    ));
-                }
-                "device_num".to_string()
-            }
-            OmpSelectorDeviceTrait::Uid(_) => {
-                if !target_device {
-                    return Err(AstInvariantError::new(
-                        "uid is only valid in a target_device selector set",
-                    ));
-                }
-                "uid".to_string()
-            }
-            OmpSelectorDeviceTrait::Extension(extension) => {
-                format!("extension:{}", extension.name())
-            }
-        };
-        if !names.insert(key) {
-            return Err(AstInvariantError::new(
-                "each device trait selector may appear at most once",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_implementation_selector_traits(
-    traits: &[OmpSelectorImplementationTrait],
-) -> Result<(), AstInvariantError> {
-    let mut names = std::collections::HashSet::new();
-    for selector in traits {
-        let key = match selector.kind() {
-            OmpSelectorImplementationTraitKind::NameList(name_list) => {
-                if !matches!(
-                    name_list.kind(),
-                    OmpSelectorNameListKind::Vendor | OmpSelectorNameListKind::Extension
-                ) {
-                    return Err(AstInvariantError::new(
-                        "implementation selector contains a device name-list trait",
-                    ));
-                }
-                format!("name-list:{:?}", name_list.kind())
-            }
-            OmpSelectorImplementationTraitKind::AtomicDefaultMemOrder(_) => {
-                "atomic_default_mem_order".to_string()
-            }
-            OmpSelectorImplementationTraitKind::Requirement(requirement) => {
-                format!("requirement:{}", selector_requirement_name(requirement))
-            }
-            OmpSelectorImplementationTraitKind::Requires(requirements) => {
-                if requirements.is_empty() {
-                    return Err(AstInvariantError::new(
-                        "requires selector trait needs at least one clause property",
-                    ));
-                }
-                let mut clauses = std::collections::HashSet::new();
-                if requirements.iter().any(|requirement| {
-                    !clauses.insert(selector_requirement_name(requirement.requirement()))
-                }) {
-                    return Err(AstInvariantError::new(
-                        "a requires selector trait cannot repeat a clause property",
-                    ));
-                }
-                "requires".to_string()
-            }
-            OmpSelectorImplementationTraitKind::Extension(extension) => {
-                format!("extension:{}", extension.name())
-            }
-        };
-        if !names.insert(key) {
-            return Err(AstInvariantError::new(
-                "each implementation trait selector may appear at most once",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn selector_requirement_name(requirement: &crate::ir::RequireModifier) -> String {
-    match requirement {
-        crate::ir::RequireModifier::ReverseOffload => "reverse_offload".to_string(),
-        crate::ir::RequireModifier::UnifiedAddress => "unified_address".to_string(),
-        crate::ir::RequireModifier::UnifiedSharedMemory => "unified_shared_memory".to_string(),
-        crate::ir::RequireModifier::DynamicAllocators => "dynamic_allocators".to_string(),
-        crate::ir::RequireModifier::SelfMaps => "self_maps".to_string(),
-        crate::ir::RequireModifier::DeviceSafesync => "device_safesync".to_string(),
-        crate::ir::RequireModifier::AtomicDefaultMemOrder(_) => {
-            "atomic_default_mem_order".to_string()
-        }
-        crate::ir::RequireModifier::ExtImplementationDefinedRequirement(Some(name)) => {
-            name.to_string()
-        }
-        crate::ir::RequireModifier::ExtImplementationDefinedRequirement(None) => {
-            "ext_implementation_defined_requirement".to_string()
-        }
-    }
-}
-
-fn validate_selector_extension_property(
-    property: &OmpSelectorExtensionProperty,
-) -> Result<(), AstInvariantError> {
-    let OmpSelectorExtensionProperty::Call { properties, .. } = property else {
-        return Ok(());
-    };
-    if properties.is_empty() {
-        return Err(AstInvariantError::new(
-            "an extension property call requires at least one nested property",
-        ));
-    }
-    let mut unique = Vec::new();
-    for nested in properties {
-        validate_selector_extension_property(nested)?;
-        if unique.contains(nested) {
-            return Err(AstInvariantError::new(
-                "an extension property call cannot repeat a nested property",
-            ));
-        }
-        unique.push(nested.clone());
-    }
-    Ok(())
-}
-
-/// A validated selector trait property.
+/// A property of a selector trait
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum OmpSelectorTraitValue {
     Identifier(Identifier),
@@ -1038,14 +734,38 @@ pub enum OmpSelectorVendor {
 }
 
 impl OmpSelectorTraitValue {
-    pub(crate) fn semantic_name(&self) -> &str {
-        match self {
-            Self::Identifier(identifier) => identifier.as_str(),
-            Self::StringLiteral(literal) => literal.value.as_str(),
-            Self::DeviceKind { spelling, .. } | Self::Vendor { spelling, .. } => {
-                spelling.semantic_name()
-            }
-        }
+    /// The kind of device that the name stands for in a `kind` trait
+    pub(crate) fn of_device_kind(spelling: OmpSelectorTraitSpelling) -> Self {
+        let kind = match spelling.keyword() {
+            Some(Keyword::Host) => OmpSelectorDeviceKind::Host,
+            Some(Keyword::Nohost) => OmpSelectorDeviceKind::NoHost,
+            Some(Keyword::Any) => OmpSelectorDeviceKind::Any,
+            Some(Keyword::Cpu) => OmpSelectorDeviceKind::Cpu,
+            Some(Keyword::Gpu) => OmpSelectorDeviceKind::Gpu,
+            Some(Keyword::Fpga) => OmpSelectorDeviceKind::Fpga,
+            _ => return Self::from(spelling),
+        };
+        Self::DeviceKind { kind, spelling }
+    }
+
+    /// The vendor that the name stands for in a `vendor` trait
+    pub(crate) fn of_vendor(spelling: OmpSelectorTraitSpelling) -> Self {
+        let vendor = match spelling.keyword() {
+            Some(Keyword::Amd) => OmpSelectorVendor::Amd,
+            Some(Keyword::Arm) => OmpSelectorVendor::Arm,
+            Some(Keyword::Bsc) => OmpSelectorVendor::Bsc,
+            Some(Keyword::Cray) => OmpSelectorVendor::Cray,
+            Some(Keyword::Fujitsu) => OmpSelectorVendor::Fujitsu,
+            Some(Keyword::Gnu) => OmpSelectorVendor::Gnu,
+            Some(Keyword::Ibm) => OmpSelectorVendor::Ibm,
+            Some(Keyword::Intel) => OmpSelectorVendor::Intel,
+            Some(Keyword::Llvm) => OmpSelectorVendor::Llvm,
+            Some(Keyword::Nvidia) => OmpSelectorVendor::Nvidia,
+            Some(Keyword::Pgi) => OmpSelectorVendor::Pgi,
+            Some(Keyword::Ti) => OmpSelectorVendor::Ti,
+            _ => return Self::from(spelling),
+        };
+        Self::Vendor { vendor, spelling }
     }
 
     /// Return the closed device-kind meaning when this open property names a
@@ -1070,10 +790,24 @@ impl OmpSelectorTraitValue {
 }
 
 impl OmpSelectorTraitSpelling {
-    fn semantic_name(&self) -> &str {
+    /// The name, which can also be written as a string
+    pub(crate) fn name(&self) -> &str {
         match self {
             Self::Identifier(identifier) => identifier.as_str(),
             Self::StringLiteral(literal) => literal.value.as_str(),
+        }
+    }
+
+    fn keyword(&self) -> Option<Keyword> {
+        Keyword::from_text(self.name())
+    }
+}
+
+impl From<OmpSelectorTraitSpelling> for OmpSelectorTraitValue {
+    fn from(spelling: OmpSelectorTraitSpelling) -> Self {
+        match spelling {
+            OmpSelectorTraitSpelling::Identifier(identifier) => Self::Identifier(identifier),
+            OmpSelectorTraitSpelling::StringLiteral(literal) => Self::StringLiteral(literal),
         }
     }
 }
@@ -1097,29 +831,22 @@ impl fmt::Display for OmpSelectorTraitSpelling {
     }
 }
 
-/// Construct selector entry with optional score.
+/// A construct trait
 #[derive(Debug, Clone, PartialEq)]
 pub struct OmpSelectorConstruct {
     directive: Box<OmpDirective>,
-    score: Option<Box<Expression>>,
 }
 
 impl OmpSelectorConstruct {
-    pub(crate) fn new(directive: OmpDirective, score: Option<Expression>) -> Self {
+    pub(crate) fn new(directive: OmpDirective) -> Self {
         Self {
             directive: Box::new(directive),
-            score: score.map(Box::new),
         }
     }
 
     #[must_use]
     pub const fn directive(&self) -> &OmpDirective {
         &self.directive
-    }
-
-    #[must_use]
-    pub fn score(&self) -> Option<&Expression> {
-        self.score.as_deref()
     }
 }
 
@@ -1246,6 +973,7 @@ pub struct OmpDeclareReduction {
     combiner: OmpReductionCombiner,
     initializer: Option<OmpReductionInitializer>,
     source_syntax: OmpDeclareReductionSyntax,
+    clause_separator: OmpClauseSourceSeparator,
 }
 
 /// Source grammar used for a declare-reduction directive.
@@ -1620,6 +1348,7 @@ impl OmpDeclareReduction {
         combiner: OmpReductionCombiner,
         initializer: Option<OmpReductionInitializer>,
         source_syntax: OmpDeclareReductionSyntax,
+        clause_separator: OmpClauseSourceSeparator,
     ) -> Self {
         Self {
             identifier,
@@ -1627,6 +1356,7 @@ impl OmpDeclareReduction {
             combiner,
             initializer,
             source_syntax,
+            clause_separator,
         }
     }
 
@@ -1653,6 +1383,12 @@ impl OmpDeclareReduction {
     #[must_use]
     pub const fn source_syntax(&self) -> OmpDeclareReductionSyntax {
         self.source_syntax
+    }
+
+    /// What stands in front of the first of its clauses, a space if it has none
+    #[must_use]
+    pub const fn clause_separator(&self) -> OmpClauseSourceSeparator {
+        self.clause_separator
     }
 }
 
@@ -2815,7 +2551,7 @@ fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
         ClauseData::Requirement {
             requirement:
                 crate::ir::RequireModifier::AtomicDefaultMemOrder(_)
-                | crate::ir::RequireModifier::ExtImplementationDefinedRequirement(_),
+                | crate::ir::RequireModifier::ImplementationDefined(_),
             required,
         } => required.is_none(),
         ClauseData::Requirement { .. } => true,
@@ -2971,7 +2707,7 @@ const fn omp_payload_kind(payload: &OmpClausePayload) -> OmpClauseKind {
             crate::ir::RequireModifier::DynamicAllocators => K::DynamicAllocators,
             crate::ir::RequireModifier::SelfMaps => K::SelfMaps,
             crate::ir::RequireModifier::DeviceSafesync => K::DeviceSafesync,
-            crate::ir::RequireModifier::ExtImplementationDefinedRequirement(_) => {
+            crate::ir::RequireModifier::ImplementationDefined(_) => {
                 K::ExtImplementationDefinedRequirement
             }
         },
@@ -3087,6 +2823,17 @@ macro_rules! define_omp_clause_kind {
                 match self {
                     $( OmpClauseKind::$variant => $name, )+
                 }
+            }
+
+            /// The clause with this name.  An `update` clause is another one
+            /// on `depobj`.
+            pub(crate) fn from_keyword(keyword: Keyword) -> Option<Self> {
+                Self::ALL.iter().copied().find(|kind| {
+                    let name = match kind {
+                        $( Self::$variant => const { Keyword::find($name) }, )+
+                    };
+                    name == Some(keyword)
+                })
             }
         }
 
