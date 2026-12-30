@@ -197,6 +197,12 @@ impl Parser<'_> {
                 kind,
                 condition: self.optional(has_argument, Self::value)?,
             },
+            Kind::Parallel | Kind::Sections | Kind::For | Kind::Do | Kind::Taskgroup => {
+                OmpClausePayload::CancelledConstruct {
+                    kind,
+                    applies: self.optional(has_argument, Self::value)?,
+                }
+            }
             Kind::NoOpenmp
             | Kind::NoOpenmpConstructs
             | Kind::NoOpenmpRoutines
@@ -505,13 +511,8 @@ impl Parser<'_> {
                 directives: self.list(Self::directive_name)?,
             },
 
-            // Parts of `cancel` and `declare reduction`
-            Kind::Parallel
-            | Kind::Sections
-            | Kind::For
-            | Kind::Do
-            | Kind::Taskgroup
-            | Kind::Combiner
+            // Parts of `declare reduction`
+            Kind::Combiner
             | Kind::Initializer
             // Clauses with directives
             | Kind::Apply

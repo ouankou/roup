@@ -88,6 +88,9 @@
 #pragma omp task transparent(omp_not_impex)
 #pragma omp taskloop transparent(omp_export)
 #pragma omp target_data transparent(x > 0 ? omp_import : omp_impex) map(x)
+#pragma omp cancel if(stop) parallel
+#pragma omp cancel sections(true), if(stop)
+#pragma omp cancellation point taskgroup(false)
 [C18]
 #pragma omp parallel if(sizeof(int (*)()))
 [C++]

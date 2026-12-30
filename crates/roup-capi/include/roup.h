@@ -1476,6 +1476,11 @@ typedef enum RoupOmpClausePayloadTag {
     ROUP_OMP_CLAUSE_PAYLOAD_INIT_COMPLETE,
     /* `inbranch[(condition)]` or `notinbranch[(condition)]`. */
     ROUP_OMP_CLAUSE_PAYLOAD_BRANCH,
+    /*
+     * The construct of `cancel` and `cancellation point`, such as
+     * `parallel[(applies)]`
+     */
+    ROUP_OMP_CLAUSE_PAYLOAD_CANCELLED_CONSTRUCT,
     /* `full[(fully_unroll)]` on an unroll directive. */
     ROUP_OMP_CLAUSE_PAYLOAD_FULL,
     /* `partial[(unroll_factor)]` on an unroll directive. */
@@ -1993,17 +1998,6 @@ typedef enum RoupOmpCountTag {
     ROUP_OMP_COUNT_EXPRESSION,
 } RoupOmpCountTag;
 
-/* OpenMP constructs accepted by `cancel` / `cancellation point` parameters. */
-typedef enum RoupOmpConstructType {
-    ROUP_OMP_CONSTRUCT_TYPE_PARALLEL,
-    ROUP_OMP_CONSTRUCT_TYPE_SECTIONS,
-    /* In C and C++ */
-    ROUP_OMP_CONSTRUCT_TYPE_FOR,
-    /* In Fortran */
-    ROUP_OMP_CONSTRUCT_TYPE_DO,
-    ROUP_OMP_CONSTRUCT_TYPE_TASKGROUP,
-} RoupOmpConstructType;
-
 typedef enum RoupOmpDirectiveParameterTag {
     ROUP_OMP_DIRECTIVE_PARAMETER_ALLOCATE_LIST,
     ROUP_OMP_DIRECTIVE_PARAMETER_THREADPRIVATE_LIST,
@@ -2012,7 +2006,6 @@ typedef enum RoupOmpDirectiveParameterTag {
     ROUP_OMP_DIRECTIVE_PARAMETER_DECLARE_MAPPER,
     ROUP_OMP_DIRECTIVE_PARAMETER_DECLARE_VARIANT,
     ROUP_OMP_DIRECTIVE_PARAMETER_DEPOBJ,
-    ROUP_OMP_DIRECTIVE_PARAMETER_CONSTRUCT,
     ROUP_OMP_DIRECTIVE_PARAMETER_CRITICAL_SECTION,
     ROUP_OMP_DIRECTIVE_PARAMETER_FLUSH_LIST,
     ROUP_OMP_DIRECTIVE_PARAMETER_DECLARE_REDUCTION,
@@ -3387,6 +3380,12 @@ struct RoupOmpClausePayloadBranch {
     const RoupExpr *condition;
 };
 
+typedef struct RoupOmpClausePayloadCancelledConstruct RoupOmpClausePayloadCancelledConstruct;
+struct RoupOmpClausePayloadCancelledConstruct {
+    RoupOmpClauseKind kind;
+    const RoupExpr *applies;
+};
+
 typedef struct RoupOmpClausePayloadAssumption RoupOmpClausePayloadAssumption;
 struct RoupOmpClausePayloadAssumption {
     RoupOmpClauseKind kind;
@@ -3629,6 +3628,7 @@ struct RoupOmpClausePayload {
         RoupOmpClausePayloadScan scan;
         const RoupExpr *init_complete; /* create_init_phase */
         RoupOmpClausePayloadBranch branch;
+        RoupOmpClausePayloadCancelledConstruct cancelled_construct;
         const RoupExpr *full; /* fully_unroll */
         const RoupExpr *partial; /* unroll_factor */
         const RoupExpr *mergeable; /* can_merge */
@@ -4057,7 +4057,6 @@ struct RoupOmpDirectiveParameter {
         RoupOmpDeclareMapper declare_mapper;
         RoupOmpDeclareVariantTarget declare_variant;
         RoupExpr depobj;
-        RoupOmpConstructType construct;
         RoupString critical_section;
         RoupClauseItemList flush_list;
         const RoupOmpDeclareReduction *declare_reduction;

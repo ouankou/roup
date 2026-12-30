@@ -2834,6 +2834,10 @@ fn validate_openmp_obvious_scalar_constraints(
             condition: Some(condition),
             ..
         }
+        | OmpClausePayload::CancelledConstruct {
+            applies: Some(condition),
+            ..
+        }
         | OmpClausePayload::Full {
             fully_unroll: Some(condition),
         }
@@ -3658,6 +3662,10 @@ fn require_openmp_clause_semantic_facts(
         }
         | OmpClausePayload::Branch {
             condition: Some(condition),
+            ..
+        }
+        | OmpClausePayload::CancelledConstruct {
+            applies: Some(condition),
             ..
         }
         | OmpClausePayload::Full {
@@ -5175,33 +5183,28 @@ fn validate_openmp_required_clauses(
         directive.kind(),
         OmpDirectiveKind::Cancel | OmpDirectiveKind::CancellationPoint
     ) {
-        let parameter_count = usize::from(matches!(
-            directive.parameter(),
-            Some(OmpDirectiveParameter::Construct(_))
-        ));
-        let count = parameter_count
-            + omp_clause_count(
-                directive,
-                &[
-                    OmpClauseKind::Do,
-                    OmpClauseKind::For,
-                    OmpClauseKind::Parallel,
-                    OmpClauseKind::Sections,
-                    OmpClauseKind::Taskgroup,
-                ],
-            );
+        let count = omp_clause_count(
+            directive,
+            &[
+                OmpClauseKind::Do,
+                OmpClauseKind::For,
+                OmpClauseKind::Parallel,
+                OmpClauseKind::Sections,
+                OmpClauseKind::Taskgroup,
+            ],
+        );
         if count == 0 {
             return Err(Diagnostic::new(
                 DiagnosticCode::MissingRequiredClause,
                 span,
-                "cancel and cancellation_point require a cancellation directive name",
+                "cancel and cancellation point require the name of a construct",
             ));
         }
         if count > 1 {
             return Err(Diagnostic::new(
                 DiagnosticCode::ConflictingClauses,
                 span,
-                "cancellation directive-name clauses are mutually exclusive",
+                "cancel and cancellation point allow only one construct",
             ));
         }
     }

@@ -280,6 +280,18 @@ pub fn openmp_directive_spelling_availability(
         })),
         Some(OmpClauseSourceSeparator::Space) | None => spelling,
     };
+    // Before, the construct of `cancel` was in front of `if`.
+    let is_construct = |clause: &OmpClause| {
+        matches!(
+            clause.payload(),
+            OmpClausePayload::CancelledConstruct { .. }
+        )
+    };
+    let spelling = if directive.clauses().iter().skip(1).any(is_construct) {
+        spelling.intersect(omp(V::V6_0))
+    } else {
+        spelling
+    };
     match directive.parameter() {
         Some(OmpDirectiveParameter::DeclareReduction(reduction))
             if reduction.source_syntax() == OmpDeclareReductionSyntax::CombinerClause =>
@@ -590,6 +602,9 @@ pub fn openmp_clause_syntax_availability(
             | OmpClausePayload::Branch {
                 condition: Some(_), ..
             }
+            | OmpClausePayload::CancelledConstruct {
+                applies: Some(_), ..
+            }
             | OmpClausePayload::Full {
                 fully_unroll: Some(_),
             }
@@ -823,6 +838,21 @@ fn openmp_clause_usage_availability(
     use OmpDirectiveKind as D;
     use OpenMpVersion as V;
 
+    let is_fortran = host_language == HostLanguage::Fortran;
+    match clause {
+        C::For if is_fortran => {
+            return FeatureAvailability::Nonstandard {
+                reason: "the loop of cancel is `do` in Fortran",
+            };
+        }
+        C::Do if !is_fortran => {
+            return FeatureAvailability::Nonstandard {
+                reason: "the loop of cancel is `for` in C and C++",
+            };
+        }
+        _ => {}
+    }
+
     let ended = ended_directive(directive);
     let directive = ended.unwrap_or(directive);
     // In Fortran, clauses at the end of these constructs were on the end
@@ -834,11 +864,7 @@ fn openmp_clause_usage_availability(
     );
     let is_new_place = match ended {
         Some(_) => !has_end_clauses,
-        None => {
-            has_end_clauses
-                && host_language == HostLanguage::Fortran
-                && matches!(clause, C::Copyprivate | C::Nowait)
-        }
+        None => has_end_clauses && is_fortran && matches!(clause, C::Copyprivate | C::Nowait),
     };
 
     let introduced = match (directive, clause) {

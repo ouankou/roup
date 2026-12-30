@@ -929,24 +929,11 @@ pub enum OmpDirectiveParameter {
     DeclareMapper(OmpDeclareMapper),
     DeclareVariant(OmpDeclareVariantTarget),
     Depobj(Expression),
-    Construct(OmpConstructType),
     CriticalSection(Identifier),
     FlushList(Vec<ClauseItem>),
     DeclareReduction(Box<OmpDeclareReduction>),
     DeclareInduction(OmpDeclareInduction),
     DeclareSimd(OmpSimdTarget),
-}
-
-/// OpenMP constructs accepted by `cancel` / `cancellation point` parameters.
-#[derive(CLayout, Clone, Copy, Debug, Eq, PartialEq)]
-pub enum OmpConstructType {
-    Parallel,
-    Sections,
-    /// In C and C++
-    For,
-    /// In Fortran
-    Do,
-    Taskgroup,
 }
 
 /// Declare reduction signature.
@@ -2223,8 +2210,6 @@ fn omp_parameter_matches_kind(
                 | OmpDirectiveKind::Groupprivate
                 | OmpDirectiveKind::DeclareMapper
                 | OmpDirectiveKind::DeclareVariant
-                | OmpDirectiveKind::Cancel
-                | OmpDirectiveKind::CancellationPoint
                 | OmpDirectiveKind::DeclareReduction
                 | OmpDirectiveKind::DeclareInduction
         );
@@ -2245,10 +2230,6 @@ fn omp_parameter_matches_kind(
         OmpDirectiveParameter::DeclareMapper(_) => kind == OmpDirectiveKind::DeclareMapper,
         OmpDirectiveParameter::DeclareVariant(_) => kind == OmpDirectiveKind::DeclareVariant,
         OmpDirectiveParameter::Depobj(_) => kind == OmpDirectiveKind::Depobj,
-        OmpDirectiveParameter::Construct(_) => matches!(
-            kind,
-            OmpDirectiveKind::Cancel | OmpDirectiveKind::CancellationPoint
-        ),
         OmpDirectiveParameter::CriticalSection(_) => matches!(
             kind,
             OmpDirectiveKind::Critical | OmpDirectiveKind::EndCritical
@@ -2454,6 +2435,7 @@ fn omp_payload_has_required_contents(payload: &OmpClausePayload) -> bool {
         | OmpClausePayload::Use { .. }
         | OmpClausePayload::InitComplete { .. }
         | OmpClausePayload::Branch { .. }
+        | OmpClausePayload::CancelledConstruct { .. }
         | OmpClausePayload::Full { .. }
         | OmpClausePayload::Partial { .. }
         | OmpClausePayload::Mergeable { .. }
@@ -2543,6 +2525,7 @@ const fn omp_payload_kind(payload: &OmpClausePayload) -> OmpClauseKind {
     match payload {
         OmpClausePayload::ItemList { kind, .. }
         | OmpClausePayload::Branch { kind, .. }
+        | OmpClausePayload::CancelledConstruct { kind, .. }
         | OmpClausePayload::Assumption { kind, .. }
         | OmpClausePayload::Reduction { kind, .. }
         | OmpClausePayload::MetadirectiveSelector { kind, .. } => *kind,

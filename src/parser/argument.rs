@@ -3,7 +3,7 @@
 
 use super::shared::Commas;
 use crate::ast::{
-    OmpClauseSourceSeparator, OmpConstructType, OmpCppOperatorFunctionId, OmpCppReductionOperator,
+    OmpClauseSourceSeparator, OmpCppOperatorFunctionId, OmpCppReductionOperator,
     OmpDeclareInduction, OmpDeclareMapper, OmpDeclareReduction, OmpDeclareReductionSyntax,
     OmpDeclareTargetListItem, OmpDeclareVariantTarget, OmpDirectiveKind, OmpDirectiveParameter,
     OmpFortranAssignment, OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
@@ -56,7 +56,6 @@ impl Parser<'_> {
             return Ok(None);
         }
         Ok(Some(match kind {
-            Kind::Cancel | Kind::CancellationPoint => Argument::Construct(self.construct_type()?),
             Kind::Allocate => Argument::AllocateList(self.names(Self::clause_item)?),
             Kind::Threadprivate => Argument::ThreadprivateList(self.names(Self::clause_item)?),
             Kind::Groupprivate => Argument::GroupprivateList(self.names(Self::clause_item)?),
@@ -132,20 +131,6 @@ impl Parser<'_> {
                 first_separator.unwrap_or(OmpClauseSourceSeparator::Space),
             ),
         )))
-    }
-
-    fn construct_type(&mut self) -> Result<OmpConstructType, ParseError> {
-        let is_fortran = self.language() == HostLanguage::Fortran;
-        let construct = match self.kind().keyword() {
-            Some(Keyword::Parallel) => OmpConstructType::Parallel,
-            Some(Keyword::Sections) => OmpConstructType::Sections,
-            Some(Keyword::For) if !is_fortran => OmpConstructType::For,
-            Some(Keyword::Do) if is_fortran => OmpConstructType::Do,
-            Some(Keyword::Taskgroup) => OmpConstructType::Taskgroup,
-            _ => return Err(self.unexpected("construct that can be cancelled")),
-        };
-        self.advance();
-        Ok(construct)
     }
 
     fn declared_target(&mut self) -> Result<OmpDeclareTargetListItem, ParseError> {
