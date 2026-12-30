@@ -4,7 +4,7 @@ use roup::ast::{
     OmpReductionIdentifier,
 };
 use roup::ir::{ClauseItem, DependType, MapType, OmpClausePayload, OmpDependence, ScheduleKind};
-use roup::version::{FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
+use roup::version::{CStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn parser(form: SourceForm) -> OpenMpParser {
     OpenMpConfig::new(
@@ -179,7 +179,7 @@ fn cancellation_construct_parameters_are_typed() {
         (
             "!$OMP CANCEL DO IF(COND)",
             OmpDirectiveKind::Cancel,
-            OmpConstructType::For,
+            OmpConstructType::Do,
         ),
         (
             "!$OMP CANCELLATION POINT PARALLEL",
@@ -196,6 +196,15 @@ fn cancellation_construct_parameters_are_typed() {
             Some(OmpDirectiveParameter::Construct(construct)) if *construct == expected_construct
         ));
     }
+    // Fortran has no loop "for", and C has no loop "do".
+    for source in ["!$omp cancel for", "!$omp cancellation point for"] {
+        assert!(parser(SourceForm::FortranFree).parse(source).is_err());
+    }
+    let c = OpenMpConfig::new(HostLanguageProfile::C(CStandard::C23), SourceForm::Pragma)
+        .unwrap()
+        .parser();
+    assert!(c.parse("#pragma omp cancel for").is_ok());
+    assert!(c.parse("#pragma omp cancel do").is_err());
 }
 
 #[test]

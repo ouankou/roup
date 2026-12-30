@@ -229,6 +229,7 @@ impl Display for OmpConstructType {
             Self::Parallel => "parallel",
             Self::Sections => "sections",
             Self::For => "for",
+            Self::Do => "do",
             Self::Taskgroup => "taskgroup",
         })
     }

@@ -942,7 +942,10 @@ pub enum OmpDirectiveParameter {
 pub enum OmpConstructType {
     Parallel,
     Sections,
+    /// In C and C++
     For,
+    /// In Fortran
+    Do,
     Taskgroup,
 }
 

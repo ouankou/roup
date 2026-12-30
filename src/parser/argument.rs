@@ -135,10 +135,12 @@ impl Parser<'_> {
     }
 
     fn construct_type(&mut self) -> Result<OmpConstructType, ParseError> {
+        let is_fortran = self.language() == HostLanguage::Fortran;
         let construct = match self.kind().keyword() {
             Some(Keyword::Parallel) => OmpConstructType::Parallel,
             Some(Keyword::Sections) => OmpConstructType::Sections,
-            Some(Keyword::For | Keyword::Do) => OmpConstructType::For,
+            Some(Keyword::For) if !is_fortran => OmpConstructType::For,
+            Some(Keyword::Do) if is_fortran => OmpConstructType::Do,
             Some(Keyword::Taskgroup) => OmpConstructType::Taskgroup,
             _ => return Err(self.unexpected("construct that can be cancelled")),
         };
