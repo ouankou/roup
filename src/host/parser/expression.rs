@@ -493,6 +493,9 @@ impl Parser<'_> {
         })
     }
 
+    /// Whether an assignment can change what the expression names. In C++, the
+    /// types decide that for most expressions: a call and an operator of a
+    /// class can give a reference.
     fn is_assignable(&self, expression: &Expr) -> bool {
         match &expression.kind {
             ExprKind::Name(_)
@@ -506,17 +509,21 @@ impl Parser<'_> {
             | ExprKind::Binary {
                 op: BinaryOp::MemberPointerDot | BinaryOp::MemberPointerArrow,
                 ..
-            } => true,
-            // It is an object of its own in C.
-            ExprKind::CompoundLiteral { .. } => self.language == HostLanguage::C,
+            }
+            // It is an object of its own.
+            | ExprKind::CompoundLiteral { .. } => true,
             // It is what the chosen value is.
             ExprKind::GenericSelection { associations, .. } => associations
                 .iter()
                 .any(|association| self.is_assignable(&association.value)),
-            // They can be references in C++.
-            ExprKind::Call { .. } | ExprKind::Cast { .. } => self.language == HostLanguage::Cpp,
             ExprKind::Parenthesized(inner) => self.is_assignable(inner),
-            _ => false,
+            ExprKind::Literal(_)
+            | ExprKind::This
+            | ExprKind::Sizeof(_)
+            | ExprKind::SizeofPack(_)
+            | ExprKind::Alignof { .. }
+            | ExprKind::Noexcept(_) => false,
+            _ => self.language == HostLanguage::Cpp,
         }
     }
 
