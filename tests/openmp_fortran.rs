@@ -1,8 +1,5 @@
 use roup::api::{OpenMpConfig, OpenMpParser};
-use roup::ast::{
-    OmpClauseKind, OmpConstructType, OmpDirectiveKind, OmpDirectiveParameter,
-    OmpReductionIdentifier,
-};
+use roup::ast::{OmpClauseKind, OmpDirectiveKind, OmpReductionIdentifier};
 use roup::ir::{ClauseItem, DependType, MapType, OmpClausePayload, OmpDependence, ScheduleKind};
 use roup::version::{CStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
@@ -174,26 +171,27 @@ fn fortran_clause_payloads_are_structured() {
 }
 
 #[test]
-fn cancellation_construct_parameters_are_typed() {
-    for (source, expected_kind, expected_construct) in [
+fn cancelled_constructs_are_clauses() {
+    for (source, expected_directive, expected_construct) in [
         (
             "!$OMP CANCEL DO IF(COND)",
             OmpDirectiveKind::Cancel,
-            OmpConstructType::Do,
+            OmpClauseKind::Do,
         ),
         (
             "!$OMP CANCELLATION POINT PARALLEL",
             OmpDirectiveKind::CancellationPoint,
-            OmpConstructType::Parallel,
+            OmpClauseKind::Parallel,
         ),
     ] {
         let parsed = parser(SourceForm::FortranFree)
             .parse(source)
             .unwrap_or_else(|error| panic!("{source:?} failed: {error}"));
-        assert_eq!(parsed.directive().kind(), expected_kind);
+        assert_eq!(parsed.directive().kind(), expected_directive);
         assert!(matches!(
-            parsed.directive().parameter(),
-            Some(OmpDirectiveParameter::Construct(construct)) if *construct == expected_construct
+            parsed.directive().clauses()[0].payload(),
+            OmpClausePayload::CancelledConstruct { kind, applies: None }
+                if *kind == expected_construct
         ));
     }
     // Fortran has no loop "for", and C has no loop "do".

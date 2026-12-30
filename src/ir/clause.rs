@@ -1704,6 +1704,13 @@ pub enum OmpClausePayload {
         condition: Option<Expression>,
     },
 
+    /// The construct of `cancel` and `cancellation point`, such as
+    /// `parallel[(applies)]`
+    CancelledConstruct {
+        kind: OmpClauseKind,
+        applies: Option<Expression>,
+    },
+
     /// `full[(fully_unroll)]` on an unroll directive.
     Full { fully_unroll: Option<Expression> },
 

@@ -208,7 +208,6 @@ impl Display for OmpDirectiveParameter {
                 None => write!(f, "({})", target.variant()),
             },
             Self::Depobj(object) => write!(f, "({object})"),
-            Self::Construct(construct) => write!(f, " {construct}"),
             Self::CriticalSection(name) => write!(f, "({name})"),
             Self::FlushList(items) => write!(f, "({})", list(items)),
             Self::DeclareReduction(reduction) => reduction.fmt(f),
@@ -220,18 +219,6 @@ impl Display for OmpDirectiveParameter {
             ),
             Self::DeclareSimd(target) => write!(f, "({})", target.function()),
         }
-    }
-}
-
-impl Display for OmpConstructType {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Parallel => "parallel",
-            Self::Sections => "sections",
-            Self::For => "for",
-            Self::Do => "do",
-            Self::Taskgroup => "taskgroup",
-        })
     }
 }
 
@@ -346,6 +333,7 @@ impl OmpClause {
             | P::Branch {
                 condition: value, ..
             }
+            | P::CancelledConstruct { applies: value, .. }
             | P::Full {
                 fully_unroll: value,
             }

@@ -43,7 +43,7 @@
 #pragma omp cancel for if(a)
 #pragma omp cancel taskgroup if(a)
 #pragma omp cancel simd if(a)
-  ! UnexpectedToken
+  ? ClauseNotAllowed
 #pragma omp cancel for if(simd: a)
   ! InvalidClause
 #pragma omp cancellation point parallel
@@ -51,7 +51,7 @@
 #pragma omp cancellation point for
 #pragma omp cancellation point taskgroup
 #pragma omp cancellation point simd
-  ! UnexpectedToken
+  ? ClauseNotAllowed
 #pragma omp cancellation point for private(j,d)
   ? ClauseNotAllowed
 #pragma omp critical(test1) hint(test2)
@@ -1247,9 +1247,9 @@
 !$omp cancel do if(a)
 !$omp cancel taskgroup if(a)
 !$omp cancel simd if(a)
-  ! UnexpectedToken
+  ? ClauseNotAllowed
 !$omp cancel for if(simd: a)
-  ! UnexpectedToken
+  ! InvalidClause
 !$omp cancel for if(a) //still work
   ! UnexpectedToken
 !$omp cancellation point parallel
@@ -1257,11 +1257,11 @@
 !$omp cancellation point do
 !$omp cancellation point taskgroup
 !$omp cancellation point simd
-  ! UnexpectedToken
+  ? ClauseNotAllowed
 !$omp cancellation point for private(j,d)
-  ! UnexpectedToken
+  ? InvalidClause
 !$omp cancellation point for
-  ! UnexpectedToken
+  ? InvalidClause
 !$omp critical(test1) hint(test2)
 !$omp critical
 !$omp critical(test3)

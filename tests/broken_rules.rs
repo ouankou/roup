@@ -4,7 +4,10 @@ use roup::api::{OpenAccConfig, OpenAccParser, OpenMpConfig, ParsedOpenMpDirectiv
 use roup::ast::{OmpClauseKind, OmpDirectiveParameter};
 use roup::diagnostic::DiagnosticCode;
 use roup::ir::OmpClausePayload;
-use roup::version::{CStandard, CppStandard, HostLanguageProfile, OpenAccVersion, SourceForm};
+use roup::version::{
+    CStandard, CppStandard, HostLanguageProfile, OpenAccVersion, OpenMpVersion, SourceForm,
+    VersionSet,
+};
 
 const C: HostLanguageProfile = HostLanguageProfile::C(CStandard::C23);
 const CPP: HostLanguageProfile = HostLanguageProfile::Cpp(CppStandard::Cpp23);
@@ -186,6 +189,45 @@ fn the_simd_trait_has_the_clauses_of_declare_simd() {
         ),
     ] {
         broken(CPP, &source(properties), code, part);
+    }
+}
+
+#[test]
+fn cancel_has_one_construct() {
+    let versions = |source: &str| valid(C, source).compatible_versions();
+    let since = VersionSet::since;
+    assert_eq!(
+        versions("#pragma omp cancel parallel, if(x)"),
+        since(OpenMpVersion::V4_0)
+    );
+    // Since OpenMP 6.0, it can be anywhere and have an argument.
+    for source in [
+        "#pragma omp cancel if(x) parallel",
+        "#pragma omp cancel parallel(true)",
+        "#pragma omp cancellation point taskgroup(0)",
+    ] {
+        assert_eq!(versions(source), since(OpenMpVersion::V6_0), "{source}");
+    }
+    for (clauses, code, part) in [
+        (
+            "if(x)",
+            DiagnosticCode::MissingRequiredClause,
+            "#pragma omp cancel if(x)",
+        ),
+        (
+            "parallel sections",
+            DiagnosticCode::ConflictingClauses,
+            "#pragma omp cancel parallel sections",
+        ),
+        (
+            "parallel parallel",
+            DiagnosticCode::DuplicateClause,
+            "parallel",
+        ),
+        ("simd", DiagnosticCode::ClauseNotAllowed, "simd"),
+        ("do", DiagnosticCode::InvalidClause, "do"),
+    ] {
+        broken(C, &format!("#pragma omp cancel {clauses}"), code, part);
     }
 }
 
