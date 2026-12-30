@@ -1,61 +1,47 @@
-//! Stable structured diagnostics returned by strict parsing and validation.
+//! Structured diagnostics returned by strict parsing and validation.
 
 use crate::c_layout::CLayout;
 use crate::source::Span;
 use std::error::Error;
 use std::fmt;
 
-/// Stable machine-readable diagnostic identifiers.
-///
-/// Numeric values are part of the public interface and must never be reused.
-/// New codes should receive a new value in the appropriate category.
+/// What a diagnostic is about.
 #[derive(CLayout, Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[repr(u16)]
 pub enum DiagnosticCode {
-    InvalidConfiguration = 1000,
-    IncompatibleSourceForm = 1001,
+    InvalidConfiguration,
+    IncompatibleSourceForm,
 
-    UnexpectedEndOfInput = 2000,
-    UnexpectedToken = 2001,
-    TrailingInput = 2002,
-    UnterminatedComment = 2003,
-    InvalidContinuation = 2004,
-    InvalidSentinel = 2005,
-    InvalidEncoding = 2006,
-    InvalidIdentifier = 2100,
-    InvalidLiteral = 2101,
-    InvalidExpression = 2102,
-    InvalidTypeName = 2103,
-    InvalidLocator = 2104,
+    UnexpectedEndOfInput,
+    UnexpectedToken,
+    UnterminatedComment,
+    InvalidContinuation,
+    InvalidSentinel,
+    InvalidEncoding,
+    InvalidLiteral,
+    InvalidLocator,
 
-    InvalidDirective = 3000,
-    MissingDirectiveParameter = 3001,
-    InvalidClause = 3002,
-    ClauseNotAllowed = 3003,
-    MissingRequiredClause = 3004,
-    DuplicateClause = 3005,
-    ConflictingClauses = 3006,
-    InvalidModifier = 3007,
-    EmptyList = 3008,
-    InvalidSelector = 3009,
+    InvalidDirective,
+    InvalidClause,
+    ClauseNotAllowed,
+    MissingRequiredClause,
+    DuplicateClause,
+    ConflictingClauses,
+    InvalidModifier,
 
-    VersionAmbiguity = 4000,
-    NotAvailableInVersion = 4001,
-    NoCompatibleVersion = 4002,
-    CannotRenderForVersion = 4003,
+    NotAvailableInVersion,
+    NoCompatibleVersion,
 
-    MissingContext = 5000,
-    MissingSemanticFact = 5001,
-    InvalidNesting = 5002,
-    MismatchedEndDirective = 5003,
-    InvalidAssociation = 5004,
-    InvalidDeclarationPosition = 5005,
-    InvalidExpressionType = 5006,
-    ConstantExpressionRequired = 5007,
+    MissingContext,
+    MissingSemanticFact,
+    MismatchedEndDirective,
+    InvalidAssociation,
+    InvalidDeclarationPosition,
+    InvalidExpressionType,
+    ConstantExpressionRequired,
 }
 
 impl DiagnosticCode {
-    /// Returns the stable symbolic spelling used in logs and serialized output.
+    /// The name in messages: `unexpected-token`
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -63,45 +49,29 @@ impl DiagnosticCode {
             Self::IncompatibleSourceForm => "incompatible-source-form",
             Self::UnexpectedEndOfInput => "unexpected-end-of-input",
             Self::UnexpectedToken => "unexpected-token",
-            Self::TrailingInput => "trailing-input",
             Self::UnterminatedComment => "unterminated-comment",
             Self::InvalidContinuation => "invalid-continuation",
             Self::InvalidSentinel => "invalid-sentinel",
             Self::InvalidEncoding => "invalid-encoding",
-            Self::InvalidIdentifier => "invalid-identifier",
             Self::InvalidLiteral => "invalid-literal",
-            Self::InvalidExpression => "invalid-expression",
-            Self::InvalidTypeName => "invalid-type-name",
             Self::InvalidLocator => "invalid-locator",
             Self::InvalidDirective => "invalid-directive",
-            Self::MissingDirectiveParameter => "missing-directive-parameter",
             Self::InvalidClause => "invalid-clause",
             Self::ClauseNotAllowed => "clause-not-allowed",
             Self::MissingRequiredClause => "missing-required-clause",
             Self::DuplicateClause => "duplicate-clause",
             Self::ConflictingClauses => "conflicting-clauses",
             Self::InvalidModifier => "invalid-modifier",
-            Self::EmptyList => "empty-list",
-            Self::InvalidSelector => "invalid-selector",
-            Self::VersionAmbiguity => "version-ambiguity",
             Self::NotAvailableInVersion => "not-available-in-version",
             Self::NoCompatibleVersion => "no-compatible-version",
-            Self::CannotRenderForVersion => "cannot-render-for-version",
             Self::MissingContext => "missing-context",
             Self::MissingSemanticFact => "missing-semantic-fact",
-            Self::InvalidNesting => "invalid-nesting",
             Self::MismatchedEndDirective => "mismatched-end-directive",
             Self::InvalidAssociation => "invalid-association",
             Self::InvalidDeclarationPosition => "invalid-declaration-position",
             Self::InvalidExpressionType => "invalid-expression-type",
             Self::ConstantExpressionRequired => "constant-expression-required",
         }
-    }
-
-    /// Returns the stable numeric code used by non-Rust consumers.
-    #[must_use]
-    pub const fn number(self) -> u16 {
-        self as u16
     }
 }
 
@@ -163,7 +133,7 @@ impl Diagnostic {
         }
     }
 
-    /// Returns the stable machine-readable code.
+    /// Returns what the diagnostic is about.
     #[must_use]
     pub const fn code(&self) -> DiagnosticCode {
         self.code
@@ -204,11 +174,8 @@ impl fmt::Display for Diagnostic {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "{}[{}] at {}: {}",
-            self.code,
-            self.code.number(),
-            self.primary,
-            self.message
+            "{} at {}: {}",
+            self.code, self.primary, self.message
         )
     }
 }
@@ -224,10 +191,8 @@ mod tests {
     }
 
     #[test]
-    fn diagnostic_codes_have_stable_names_and_numbers() {
-        assert_eq!(DiagnosticCode::UnexpectedToken.number(), 2001);
+    fn diagnostic_codes_have_names() {
         assert_eq!(DiagnosticCode::UnexpectedToken.as_str(), "unexpected-token");
-        assert_eq!(DiagnosticCode::NoCompatibleVersion.number(), 4002);
         assert_eq!(
             DiagnosticCode::NoCompatibleVersion.to_string(),
             "no-compatible-version"
@@ -251,7 +216,7 @@ mod tests {
             "directive `mystery` is not standardized"
         );
         assert!(diagnostic.related_spans().is_empty());
-        assert!(diagnostic.to_string().contains("invalid-directive[3000]"));
+        assert!(diagnostic.to_string().starts_with("invalid-directive at "));
     }
 
     #[test]

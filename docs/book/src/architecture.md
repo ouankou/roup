@@ -27,7 +27,7 @@ Parsing is organized into four boundaries:
    configured specification and reject invalid clause, nesting, and association
    combinations.
 
-Diagnostics carry stable codes and checked UTF-8 byte, line, and column spans.
+Diagnostics carry a typed code and checked UTF-8 byte, line, and column spans.
 
 ## C interface
 
