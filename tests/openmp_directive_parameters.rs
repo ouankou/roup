@@ -1,6 +1,7 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
-use roup::ast::{OmpDeclareTargetListItem, OmpDirectiveParameter, OmpStorageListItem};
+use roup::ast::{OmpDeclareTargetListItem, OmpDirectiveParameter};
 use roup::diagnostic::Diagnostic;
+use roup::ir::ClauseItem;
 use roup::version::{
     CStandard, CppStandard, FortranStandard, HostLanguageProfile, OpenMpVersion, SourceForm,
 };
@@ -100,7 +101,7 @@ fn storage_directives_keep_distinct_whole_entity_lists() {
     };
     assert!(matches!(
         items.as_slice(),
-        [OmpStorageListItem::Name(_), OmpStorageListItem::Name(_)]
+        [ClauseItem::Variable(_), ClauseItem::Variable(_)]
     ));
     assert_eq!(
         items.iter().map(ToString::to_string).collect::<Vec<_>>(),
@@ -151,7 +152,7 @@ fn storage_directives_preserve_fortran_common_blocks() {
             Some(OmpDirectiveParameter::AllocateList(items))
             | Some(OmpDirectiveParameter::ThreadprivateList(items))
             | Some(OmpDirectiveParameter::GroupprivateList(items)) => match items.as_slice() {
-                [OmpStorageListItem::FortranCommonBlock(name)] => name,
+                [ClauseItem::FortranCommonBlock(name)] => name,
                 other => panic!("unexpected {expected_parameter} items: {other:?}"),
             },
             Some(OmpDirectiveParameter::DeclareTargetList(items)) => match items.as_slice() {
@@ -165,7 +166,7 @@ fn storage_directives_preserve_fortran_common_blocks() {
 }
 
 #[test]
-fn storage_lists_reject_variable_parts_instead_of_widening_the_ast() {
+fn storage_lists_reject_variable_parts() {
     for source in [
         "#pragma omp allocate(array[0])",
         "#pragma omp allocate(object.member)",

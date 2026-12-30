@@ -469,6 +469,14 @@ impl<'t> Parser<'t> {
         Ok(Err(error))
     }
 
+    /// What a rule finds here. The parser stays where it is.
+    pub(crate) fn look_ahead<T>(&mut self, rule: impl FnOnce(&mut Self) -> T) -> T {
+        let start = self.place;
+        let result = rule(self);
+        self.place = start;
+        result
+    }
+
     /// Applies a rule one level deeper.
     pub(crate) fn nested<T>(
         &mut self,

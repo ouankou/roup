@@ -826,27 +826,6 @@ impl OmpSelectorConstruct {
     }
 }
 
-/// One whole storage entity accepted by OpenMP declarative storage lists.
-///
-/// Array elements, array sections, and object members are deliberately absent:
-/// the `allocate`, `threadprivate`, and `groupprivate` restrictions only admit
-/// whole variables. C++ qualified names and Fortran named common blocks remain
-/// distinct typed cases.
-#[derive(CLayout, Clone, Debug, Eq, PartialEq)]
-pub enum OmpStorageListItem {
-    Name(QualifiedName),
-    FortranCommonBlock(Identifier),
-}
-
-impl fmt::Display for OmpStorageListItem {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Name(name) => name.fmt(formatter),
-            Self::FortranCommonBlock(name) => write!(formatter, "/{name}/"),
-        }
-    }
-}
-
 /// One item in the historical `declare target(extended-list)` form.
 ///
 /// The directive-specific type prevents that historical list from silently
@@ -895,9 +874,9 @@ impl OmpDeclareVariantTarget {
 /// parameters outside the clause stream.
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpDirectiveParameter {
-    AllocateList(Vec<OmpStorageListItem>),
-    ThreadprivateList(Vec<OmpStorageListItem>),
-    GroupprivateList(Vec<OmpStorageListItem>),
+    AllocateList(Vec<ClauseItem>),
+    ThreadprivateList(Vec<ClauseItem>),
+    GroupprivateList(Vec<ClauseItem>),
     DeclareTargetList(Vec<OmpDeclareTargetListItem>),
     DeclareMapper(OmpDeclareMapper),
     DeclareVariant(OmpDeclareVariantTarget),
@@ -2152,6 +2131,15 @@ impl AccDirectiveKind {
 }
 
 impl OmpClauseKind {
+    /// Whether the clause names a memory order, such as `acquire`.
+    #[must_use]
+    pub const fn is_memory_order(self) -> bool {
+        matches!(
+            self,
+            Self::AcqRel | Self::Acquire | Self::Relaxed | Self::Release | Self::SeqCst
+        )
+    }
+
     /// Whether the clause's modifiers stand behind its arguments, as in
     /// `aligned(pointer: 64)`.
     #[must_use]

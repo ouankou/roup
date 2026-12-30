@@ -1,6 +1,6 @@
 //! Allocators
 
-use super::{ClauseError, ParseError, Parser};
+use super::{ParseError, Parser};
 use crate::host::TokenKind;
 use crate::ir::{
     Expression, OmpAllocator, OmpClausePayload, OmpMemorySpace, PredefinedAllocator,
@@ -27,16 +27,12 @@ impl Parser<'_> {
     }
 
     fn allocator_with_traits(&mut self) -> Result<UsesAllocatorSpec, ParseError> {
-        let needless = self.invalid_clause(ClauseError::TraitsOfPredefinedAllocator);
         let allocator = self.used_allocator()?;
         let traits = if self.at(&TokenKind::LeftParen) {
             Some(self.parenthesized(Self::allocator_traits)?)
         } else {
             None
         };
-        if traits.is_some() && matches!(allocator, UsesAllocatorKind::Predefined(_)) {
-            return Err(needless);
-        }
         Ok(UsesAllocatorSpec::new(
             allocator,
             traits,
@@ -46,7 +42,6 @@ impl Parser<'_> {
     }
 
     fn modified_allocator(&mut self) -> Result<UsesAllocatorSpec, ParseError> {
-        let needless = self.invalid_clause(ClauseError::TraitsOfPredefinedAllocator);
         let mut traits = None;
         let mut memspace = None;
         if self.at_modifiers() {
@@ -68,11 +63,6 @@ impl Parser<'_> {
             self.expect(&TokenKind::Colon)?;
         }
         let allocator = self.used_allocator()?;
-        if (traits.is_some() || memspace.is_some())
-            && matches!(allocator, UsesAllocatorKind::Predefined(_))
-        {
-            return Err(needless);
-        }
         Ok(UsesAllocatorSpec::new(
             allocator,
             traits,

@@ -617,6 +617,14 @@ pub fn openmp_clause_syntax_availability(
                 modifier: Some(_), ..
             } => require(V::V5_1),
             OmpClausePayload::AdjustArgs {
+                operation: AdjustArgsModifier::NeedDeviceAddr,
+                ..
+            } if host_language == HostLanguage::C => {
+                nested_requirements.push(FeatureAvailability::Nonstandard {
+                    reason: "need_device_addr needs references, which C does not have",
+                });
+            }
+            OmpClausePayload::AdjustArgs {
                 operation,
                 parameters,
             } if *operation == AdjustArgsModifier::NeedDeviceAddr

@@ -2048,11 +2048,6 @@ typedef enum RoupOmpDeclareTargetListItemTag {
     ROUP_OMP_DECLARE_TARGET_LIST_ITEM_FORTRAN_COMMON_BLOCK,
 } RoupOmpDeclareTargetListItemTag;
 
-typedef enum RoupOmpStorageListItemTag {
-    ROUP_OMP_STORAGE_LIST_ITEM_NAME,
-    ROUP_OMP_STORAGE_LIST_ITEM_FORTRAN_COMMON_BLOCK,
-} RoupOmpStorageListItemTag;
-
 /* The language of the source around a directive. */
 typedef enum RoupHostStandard {
     ROUP_HOST_STANDARD_C89,
@@ -2203,7 +2198,6 @@ typedef struct RoupOmpReductionCombiner RoupOmpReductionCombiner;
 typedef struct RoupOmpDeclareReduction RoupOmpDeclareReduction;
 typedef struct RoupOmpReductionInitializer RoupOmpReductionInitializer;
 typedef struct RoupOmpDeclareTargetListItem RoupOmpDeclareTargetListItem;
-typedef struct RoupOmpStorageListItem RoupOmpStorageListItem;
 
 typedef struct RoupRelatedSpanList {
     const RoupRelatedSpan *items;
@@ -2434,11 +2428,6 @@ typedef struct RoupOmpInductionTypeSpecifierList {
     const RoupOmpInductionTypeSpecifier *items;
     size_t count;
 } RoupOmpInductionTypeSpecifierList;
-
-typedef struct RoupOmpStorageListItemList {
-    const RoupOmpStorageListItem *items;
-    size_t count;
-} RoupOmpStorageListItemList;
 
 typedef struct RoupOmpDeclareTargetListItemList {
     const RoupOmpDeclareTargetListItem *items;
@@ -4041,9 +4030,9 @@ struct RoupOmpDeclareInduction {
 struct RoupOmpDirectiveParameter {
     RoupOmpDirectiveParameterTag tag;
     union {
-        RoupOmpStorageListItemList allocate_list;
-        RoupOmpStorageListItemList threadprivate_list;
-        RoupOmpStorageListItemList groupprivate_list;
+        RoupClauseItemList allocate_list;
+        RoupClauseItemList threadprivate_list;
+        RoupClauseItemList groupprivate_list;
         RoupOmpDeclareTargetListItemList declare_target_list;
         RoupOmpDeclareMapper declare_mapper;
         RoupOmpDeclareVariantTarget declare_variant;
@@ -4115,15 +4104,6 @@ struct RoupOmpReductionInitializer {
 /* One item in the historical `declare target(extended-list)` form. */
 struct RoupOmpDeclareTargetListItem {
     RoupOmpDeclareTargetListItemTag tag;
-    union {
-        RoupQualifiedName name;
-        RoupString fortran_common_block;
-    };
-};
-
-/* One whole storage entity accepted by OpenMP declarative storage lists. */
-struct RoupOmpStorageListItem {
-    RoupOmpStorageListItemTag tag;
     union {
         RoupQualifiedName name;
         RoupString fortran_common_block;

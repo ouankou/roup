@@ -216,6 +216,12 @@ impl Variable {
         self.expression.ast()
     }
 
+    /// Whether this is a variable and no part of one
+    #[must_use]
+    pub const fn is_whole(&self) -> bool {
+        matches!(self.ast().kind, ExprKind::Name(_))
+    }
+
     /// Return the identifier for an unqualified, unsubscripted name.
     #[must_use]
     pub fn simple_identifier(&self) -> Option<&Identifier> {

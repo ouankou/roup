@@ -286,7 +286,8 @@
   ! InvalidClause
 #pragma omp parallel firstprivate(saved, target)
 #pragma omp flush acq_rel(x,y,z)
-  ! InvalidClause
+  = flush(x, y, z) acq_rel
+  ? ConflictingClauses
 #pragma omp for private(for,b,c)
   ! InvalidClause
 #pragma omp for firstprivate(tol,b,c)
@@ -1588,12 +1589,15 @@
 !$omp target teams distribute firstprivate(target, saved: e) firstprivate(saved, teams: f) firstprivate(target data: g)
   ! InvalidClause
 !$omp flush acq_rel(x,y,z)
-  ! InvalidClause
+  = flush(x, y, z) acq_rel
+  ? ConflictingClauses
 !$omp flush release
 !$omp flush release(x,y,z)
-  ! InvalidClause
+  = flush(x, y, z) release
+  ? ConflictingClauses
 !$omp flush acquire(x,y,z)
-  ! InvalidClause
+  = flush(x, y, z) acquire
+  ? ConflictingClauses
 !$omp flush acquire
 !$omp loop private(a,b,c)
 !$omp loop lastprivate(conditional:a,b,c)

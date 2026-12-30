@@ -1,0 +1,134 @@
+//! Directives that break a rule of the specification keep their trees.
+
+use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
+use roup::ast::{OmpClauseKind, OmpDirectiveParameter};
+use roup::diagnostic::DiagnosticCode;
+use roup::ir::OmpClausePayload;
+use roup::version::{CStandard, CppStandard, HostLanguageProfile, SourceForm};
+
+const C: HostLanguageProfile = HostLanguageProfile::C(CStandard::C23);
+const CPP: HostLanguageProfile = HostLanguageProfile::Cpp(CppStandard::Cpp23);
+
+/// Reads the directive, which breaks a rule in this part of the source.
+fn broken(
+    host: HostLanguageProfile,
+    source: &str,
+    code: DiagnosticCode,
+    part: &str,
+) -> ParsedOpenMpDirective {
+    let parser = OpenMpConfig::new(host, SourceForm::Pragma)
+        .expect("valid configuration")
+        .parser();
+    let parsed = parser
+        .parse_leniently(source)
+        .unwrap_or_else(|error| panic!("{source}: {error}"));
+    let violation = parsed
+        .violation()
+        .unwrap_or_else(|| panic!("{source} breaks no rule"));
+    assert_eq!(violation.code(), code, "{source}: {violation}");
+    assert_eq!(violation.primary_span().slice(source), Ok(part), "{source}");
+    assert_eq!(parser.parse(source).as_ref().err(), Some(violation));
+    parsed
+}
+
+fn valid(host: HostLanguageProfile, source: &str) -> ParsedOpenMpDirective {
+    OpenMpConfig::new(host, SourceForm::Pragma)
+        .expect("valid configuration")
+        .parser()
+        .parse(source)
+        .unwrap_or_else(|error| panic!("{source}: {error}"))
+}
+
+#[test]
+fn storage_directives_have_whole_variables() {
+    for (directive, item) in [
+        ("allocate", "object.member"),
+        ("allocate", "array[0]"),
+        ("threadprivate", "array[0:2]"),
+        ("groupprivate", "object.member"),
+    ] {
+        let source = format!("#pragma omp {directive}(first, {item})");
+        let parsed = broken(C, &source, DiagnosticCode::InvalidLocator, item);
+        let Some(
+            OmpDirectiveParameter::AllocateList(items)
+            | OmpDirectiveParameter::ThreadprivateList(items)
+            | OmpDirectiveParameter::GroupprivateList(items),
+        ) = parsed.directive().parameter()
+        else {
+            panic!("{source} has a list");
+        };
+        assert_eq!(items[1].to_string(), item);
+    }
+}
+
+#[test]
+fn predefined_allocators_have_their_traits() {
+    for argument in [
+        "omp_default_mem_alloc(traits)",
+        "traits(traits): omp_default_mem_alloc",
+        "memspace(omp_default_mem_space): omp_cgroup_mem_alloc",
+    ] {
+        let source = format!("#pragma omp target uses_allocators({argument})");
+        let code = DiagnosticCode::InvalidModifier;
+        let parsed = broken(C, &source, code, "uses_allocators");
+        let OmpClausePayload::UsesAllocators { allocators } =
+            parsed.directive().clauses()[0].payload()
+        else {
+            panic!("{source} has allocators");
+        };
+        assert!(allocators[0].traits().is_some() || allocators[0].memspace().is_some());
+    }
+}
+
+#[test]
+fn c_has_no_references_for_need_device_addr() {
+    let source = "#pragma omp declare variant(fast) match(construct={dispatch}) adjust_args(need_device_addr: x)";
+    let parsed = broken(C, source, DiagnosticCode::InvalidClause, "adjust_args");
+    assert_eq!(parsed.directive().clauses().len(), 2);
+    assert!(parsed.compatible_versions().is_empty());
+    assert!(!valid(CPP, source).compatible_versions().is_empty());
+}
+
+#[test]
+fn the_list_of_flush_can_stand_behind_the_memory_order() {
+    for (host, items) in [
+        (C, "first, second"),
+        (C, "array[i < n], second"),
+        (CPP, "limits<int, 3>::value, second"),
+    ] {
+        let source = format!("#pragma omp flush acq_rel ({items})");
+        let parsed = broken(host, &source, DiagnosticCode::ConflictingClauses, &source);
+        let directive = parsed.directive();
+        assert!(matches!(
+            directive.parameter(),
+            Some(OmpDirectiveParameter::FlushList(items)) if items.len() == 2
+        ));
+        assert!(matches!(
+            directive.clauses()[0].payload(),
+            OmpClausePayload::MemoryOrder {
+                use_semantics: None,
+                ..
+            }
+        ));
+    }
+
+    // Other clauses keep their arguments.
+    let source = "#pragma omp flush private(first, second)";
+    let parsed = broken(C, source, DiagnosticCode::ClauseNotAllowed, "private");
+    assert_eq!(parsed.directive().parameter(), None);
+
+    // One item is the argument that the clause has since OpenMP 6.0.
+    for argument in ["enabled", "limits<int, 3>::value", "choose(a, b)"] {
+        let parsed = valid(CPP, &format!("#pragma omp flush acq_rel({argument})"));
+        let directive = parsed.directive();
+        assert_eq!(directive.parameter(), None);
+        assert_eq!(directive.clauses()[0].kind(), OmpClauseKind::AcqRel);
+        assert!(matches!(
+            directive.clauses()[0].payload(),
+            OmpClausePayload::MemoryOrder {
+                use_semantics: Some(value),
+                ..
+            } if value.to_string() == argument
+        ));
+    }
+}
