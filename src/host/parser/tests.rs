@@ -132,9 +132,37 @@ fn rejects_unknown_syntax_instead_of_creating_opaque_node() {
 }
 
 #[test]
-fn rejects_non_lvalue_assignment() {
-    let error = parse_expression("(a + b) = c", HostLanguage::C).unwrap_err();
-    assert_eq!(error.kind, ParseErrorKind::InvalidAssignmentTarget);
+fn types_decide_in_cpp_what_can_be_assigned_to() {
+    let sources = [
+        "(flag ? a : b) = c",
+        "(a, b) = c",
+        "(a = b) = c",
+        "a + b = c",
+        "-a = c",
+        "++a = c",
+        "++(flag ? a : b)",
+        "(a + b)++",
+    ];
+    for source in sources {
+        assert!(
+            parse_expression(source, HostLanguage::Cpp).is_ok(),
+            "{source}"
+        );
+        let Err(error) = parse_expression(source, HostLanguage::C) else {
+            panic!("C accepts {source}");
+        };
+        assert!(
+            matches!(
+                error.kind,
+                ParseErrorKind::InvalidAssignmentTarget | ParseErrorKind::InvalidIncrementTarget
+            ),
+            "{source}: {error}"
+        );
+    }
+    for source in ["1 = c", "sizeof(a) = c", "(this) = c", "noexcept(a) = c"] {
+        let error = parse_expression(source, HostLanguage::Cpp).unwrap_err();
+        assert_eq!(error.kind, ParseErrorKind::InvalidAssignmentTarget);
+    }
 }
 
 #[test]
