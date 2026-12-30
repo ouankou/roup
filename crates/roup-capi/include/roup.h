@@ -1978,6 +1978,19 @@ typedef enum RoupOmpParameterListItemTag {
     ROUP_OMP_PARAMETER_LIST_ITEM_RANGE,
 } RoupOmpParameterListItemTag;
 
+/* A value of the type `omp_impex_t` that OpenMP defines */
+typedef enum RoupOmpImpexConstant {
+    ROUP_OMP_IMPEX_CONSTANT_NOT_IMPEX,
+    ROUP_OMP_IMPEX_CONSTANT_IMPORT,
+    ROUP_OMP_IMPEX_CONSTANT_EXPORT,
+    ROUP_OMP_IMPEX_CONSTANT_IMPEX,
+} RoupOmpImpexConstant;
+
+typedef enum RoupOmpImpexTypeTag {
+    ROUP_OMP_IMPEX_TYPE_CONSTANT,
+    ROUP_OMP_IMPEX_TYPE_EXPRESSION,
+} RoupOmpImpexTypeTag;
+
 typedef enum RoupOmpCountTag {
     /* The predefined `omp_fill` identifier. */
     ROUP_OMP_COUNT_FILL,
@@ -2188,6 +2201,7 @@ typedef struct RoupOmpInteropInitModifiers RoupOmpInteropInitModifiers;
 typedef struct RoupOmpAppendOperation RoupOmpAppendOperation;
 typedef struct RoupOmpParameterListItem RoupOmpParameterListItem;
 typedef struct RoupOmpParameterRange RoupOmpParameterRange;
+typedef struct RoupOmpImpexType RoupOmpImpexType;
 typedef struct RoupOmpCount RoupOmpCount;
 typedef struct RoupOmpDeclareMapper RoupOmpDeclareMapper;
 typedef struct RoupOmpDeclareVariantTarget RoupOmpDeclareVariantTarget;
@@ -3629,7 +3643,7 @@ struct RoupOmpClausePayload {
         const RoupExpr *indirect; /* invoked_by_fptr */
         const RoupExpr *replayable; /* replayable_expression */
         const RoupExpr *safesync; /* width */
-        const RoupExpr *transparent; /* impex_type */
+        const RoupOmpImpexType *transparent; /* impex_type */
         RoupOmpDirectiveKindList absent; /* directives */
         RoupOmpDirectiveKindList contains; /* directives */
         RoupOmpClausePayloadAdjustArgs adjust_args;
@@ -3995,6 +4009,15 @@ struct RoupOmpParameterListItem {
 struct RoupOmpParameterRange {
     const RoupExpr *lower;
     const RoupExpr *upper;
+};
+
+/* The argument of a `transparent` clause */
+struct RoupOmpImpexType {
+    RoupOmpImpexTypeTag tag;
+    union {
+        RoupOmpImpexConstant constant;
+        RoupExpr expression;
+    };
 };
 
 /* One entry in the OpenMP 6.0 `counts` clause. */

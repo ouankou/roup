@@ -609,6 +609,42 @@ impl fmt::Display for OmpAllocator {
     }
 }
 
+/// A value of the type `omp_impex_t` that OpenMP defines
+#[derive(CLayout, Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum OmpImpexConstant {
+    NotImpex,
+    Import,
+    Export,
+    Impex,
+}
+
+impl fmt::Display for OmpImpexConstant {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::NotImpex => "omp_not_impex",
+            Self::Import => "omp_import",
+            Self::Export => "omp_export",
+            Self::Impex => "omp_impex",
+        })
+    }
+}
+
+/// The argument of a `transparent` clause
+#[derive(CLayout, Clone, Debug, PartialEq)]
+pub enum OmpImpexType {
+    Constant(OmpImpexConstant),
+    Expression(Expression),
+}
+
+impl fmt::Display for OmpImpexType {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Constant(constant) => constant.fmt(formatter),
+            Self::Expression(expression) => expression.fmt(formatter),
+        }
+    }
+}
+
 /// Kind of allocator referenced by a `uses_allocators` clause entry.
 #[derive(CLayout, Clone, Debug, Eq, Hash, PartialEq)]
 pub enum UsesAllocatorKind {
@@ -1708,7 +1744,7 @@ pub enum OmpClausePayload {
     Safesync { width: Option<Expression> },
 
     /// `transparent[(impex_type)]` on a task-generating directive.
-    Transparent { impex_type: Option<Expression> },
+    Transparent { impex_type: Option<OmpImpexType> },
 
     // ========================================================================
     // Directive-name list clauses (OpenMP 5.1 assume/assumes)

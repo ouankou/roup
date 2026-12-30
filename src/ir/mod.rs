@@ -17,12 +17,12 @@ pub use clause::{
     MemscopeKind, NumTasksModifier, OmpAllocator, OmpAppendOperation, OmpApplyLoopKind,
     OmpApplyLoopModifier, OmpArrayShapingSubscript, OmpClausePayload, OmpCount, OmpDependence,
     OmpDistDataPolicy, OmpDistDataPolicyKind, OmpDoacrossIteration, OmpDoacrossOffset,
-    OmpDoacrossVectorItem, OmpForeignRuntimeIdentifier, OmpInductionModifier,
-    OmpInteropInitModifiers, OmpInteropType, OmpLocator, OmpMemorySpace, OmpParameterListItem,
-    OmpParameterRange, OmpPreferenceSelector, OmpPreferenceSpecification, OrderKind, OrderModifier,
-    OriginalSharing, PredefinedAllocator, ProcBind, ReductionModifier, RequireModifier,
-    ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind, UsesAllocatorKind,
-    UsesAllocatorSourceSyntax, UsesAllocatorSpec,
+    OmpDoacrossVectorItem, OmpForeignRuntimeIdentifier, OmpImpexConstant, OmpImpexType,
+    OmpInductionModifier, OmpInteropInitModifiers, OmpInteropType, OmpLocator, OmpMemorySpace,
+    OmpParameterListItem, OmpParameterRange, OmpPreferenceSelector, OmpPreferenceSpecification,
+    OrderKind, OrderModifier, OriginalSharing, PredefinedAllocator, ProcBind, ReductionModifier,
+    RequireModifier, ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
+    UsesAllocatorKind, UsesAllocatorSourceSyntax, UsesAllocatorSpec,
 };
 pub use error::{ClauseError, IntegerRange};
 pub use expression::{

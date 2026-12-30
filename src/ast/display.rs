@@ -371,7 +371,6 @@ impl OmpClause {
                 replayable_expression: value,
             }
             | P::Safesync { width: value }
-            | P::Transparent { impex_type: value }
             | P::GraphReset { condition: value }
             | P::Ordered { n: value }
             | P::MemoryOrder {
@@ -404,6 +403,7 @@ impl OmpClause {
             | P::Filter { thread_num: value } => out.value(value),
             P::Inductor { expression } => out.value(expression),
             P::Allocator { allocator } => out.value(allocator),
+            P::Transparent { impex_type } => out.value_if(impex_type.as_ref()),
             P::ItemList { items, .. }
             | P::Uniform { parameters: items }
             | P::Scan { items, .. }

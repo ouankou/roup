@@ -85,6 +85,9 @@
 #pragma omp ordered depend(source : omp_cur_iteration)
 #pragma omp ordered depend(sink : omp_cur_iteration - 1)
 #pragma omp nothing apply(identity : reverse)
+#pragma omp task transparent(omp_not_impex)
+#pragma omp taskloop transparent(omp_export)
+#pragma omp target_data transparent(x > 0 ? omp_import : omp_impex) map(x)
 [C18]
 #pragma omp parallel if(sizeof(int (*)()))
 [C++]

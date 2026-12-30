@@ -1,7 +1,10 @@
 use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{OmpDirectiveKind, OmpDirectiveParameter};
 use roup::diagnostic::DiagnosticCode;
-use roup::ir::{AtomicOp, ExtendedAtomicKind, MemoryOrder, OmpClausePayload, RequireModifier};
+use roup::ir::{
+    AtomicOp, ExtendedAtomicKind, MemoryOrder, OmpClausePayload, OmpImpexConstant, OmpImpexType,
+    RequireModifier,
+};
 use roup::version::{CStandard, HostLanguageProfile, OpenMpVersion, SourceForm};
 
 fn c23() -> HostLanguageProfile {
@@ -355,9 +358,38 @@ fn every_optional_argument_family_has_a_canonical_option_field() {
     assert!(matches!(
         payload("#pragma omp task transparent(omp_import)"),
         OmpClausePayload::Transparent {
-            impex_type: Some(expression),
-        } if expression.to_string() == "omp_import"
+            impex_type: Some(OmpImpexType::Constant(OmpImpexConstant::Import)),
+        }
     ));
+}
+
+#[test]
+fn only_the_names_of_openmp_are_impex_constants() {
+    for (argument, constant) in [
+        ("omp_not_impex", OmpImpexConstant::NotImpex),
+        ("omp_import", OmpImpexConstant::Import),
+        ("omp_export", OmpImpexConstant::Export),
+        ("omp_impex", OmpImpexConstant::Impex),
+    ] {
+        let source = format!("#pragma omp taskloop transparent({argument})");
+        let OmpClausePayload::Transparent {
+            impex_type: Some(OmpImpexType::Constant(found)),
+        } = payload(&source)
+        else {
+            panic!("{argument} is a constant");
+        };
+        assert_eq!(found, constant);
+        assert_eq!(found.to_string(), argument);
+    }
+    for argument in ["mode", "omp_import | mode", "3"] {
+        let source = format!("#pragma omp task transparent({argument})");
+        assert!(matches!(
+            payload(&source),
+            OmpClausePayload::Transparent {
+                impex_type: Some(OmpImpexType::Expression(value)),
+            } if value.to_string() == argument
+        ));
+    }
 }
 
 #[test]

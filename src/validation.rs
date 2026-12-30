@@ -17,7 +17,7 @@ use crate::ast::{
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::ir::{
     ClauseItem, DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpClausePayload,
-    OmpCount, OmpLocator, OmpParameterListItem, RequireModifier, ScheduleModifier,
+    OmpCount, OmpImpexType, OmpLocator, OmpParameterListItem, RequireModifier, ScheduleModifier,
 };
 use crate::openmp_rules::{
     ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
@@ -3847,7 +3847,7 @@ fn require_openmp_clause_semantic_facts(
             )?;
         }
         OmpClausePayload::Transparent {
-            impex_type: Some(_),
+            impex_type: Some(OmpImpexType::Expression(_)),
         } => {
             let site = expression_site(0);
             require_expression_type_fact(
