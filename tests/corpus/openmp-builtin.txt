@@ -14,7 +14,7 @@
 #pragma omp allocate(a,b,v) allocator(omp_default_mem_alloc:a,b,c)
   ! InvalidClause
 #pragma omp allocate(a,b,v) allocator(omp_default_mem_alloc) allocator(omp_allocator_handle_td)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp atomic
 #pragma omp atomic hint(abc)
 #pragma omp atomic read
@@ -53,24 +53,24 @@
 #pragma omp cancellation point simd
   ! UnexpectedToken
 #pragma omp cancellation point for private(j,d)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp critical(test1) hint(test2)
 #pragma omp critical
 #pragma omp critical(test3)
 #pragma omp declare mapper(default : const int * a)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp declare mapper(userdeID : double a)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp declare mapper(short * a)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp declare mapper(short * a) map(to :w,e,r)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp declare mapper(default : const int *a)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp declare mapper(default : const int * abc)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp declare mapper(default : const int *abc)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp declare reduction(+ : const, int : a) initializer(omp_priv=foo(c,a,d))
   ! UnexpectedToken
 #pragma omp declare reduction(&& : const, int : a) initializer(omp_priv=a)
@@ -118,11 +118,11 @@
 #pragma omp distribute lastprivate(a,b,c)
 #pragma omp distribute collapse(a)
 #pragma omp distribute allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute dist_schedule(static,2)
 #pragma omp distribute dist_schedule(static)
 #pragma omp distribute lastprivate(userde:a,b,c)
@@ -140,25 +140,25 @@
   ! InvalidClause
 #pragma omp distribute parallel for collapse(a)
 #pragma omp distribute parallel for ordered(a)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp distribute parallel for nowait
 #pragma omp distribute parallel for shared (a, b, c[1:10])
 #pragma omp distribute parallel for copyin (a[foo(goo(x)):20],a,y)
 #pragma omp distribute parallel for default (shared)
 #pragma omp distribute parallel for default (none)
 #pragma omp distribute parallel for if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp distribute parallel for proc_bind (master)
 #pragma omp distribute parallel for proc_bind (close) default (private)
 #pragma omp distribute parallel for proc_bind (spread)
 #pragma omp distribute parallel for reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp distribute parallel for allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute parallel for dist_schedule(static,2)
 #pragma omp distribute parallel for dist_schedule(static)
 #pragma omp distribute parallel for private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute parallel for private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10])
   ! InvalidClause
 #pragma omp distribute parallel for private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -187,21 +187,21 @@
   ! InvalidClause
 #pragma omp distribute parallel for simd collapse(a)
 #pragma omp distribute parallel for simd ordered(a)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp distribute parallel for simd nowait
 #pragma omp distribute parallel for simd shared (a, b, c[1:10])
 #pragma omp distribute parallel for simd copyin (a[foo(goo(x)):20],a,y)
 #pragma omp distribute parallel for simd default (shared)
 #pragma omp distribute parallel for simd default (none)
 #pragma omp distribute parallel for simd if (a) if (parallel : b) default (firstprivate) if (simd : b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp distribute parallel for simd proc_bind (master)
 #pragma omp distribute parallel for simd proc_bind (close) default (private)
 #pragma omp distribute parallel for simd proc_bind (spread)
 #pragma omp distribute parallel for simd reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp distribute parallel for simd allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute parallel for simd dist_schedule(static,2)
 #pragma omp distribute parallel for simd dist_schedule(static)
 #pragma omp distribute parallel for simd safelen(4)
@@ -210,7 +210,7 @@
   ! InvalidClause
 #pragma omp distribute parallel for simd nontemporal(a)
 #pragma omp distribute parallel for simd private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute parallel for simd private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10])
   ! InvalidClause
 #pragma omp distribute parallel for simd private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -245,11 +245,11 @@
 #pragma omp distribute simd lastprivate(conditional:a,b,c)
 #pragma omp distribute simd collapse(a)
 #pragma omp distribute simd allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute simd allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute simd allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp distribute simd dist_schedule(static,2)
 #pragma omp distribute simd dist_schedule(static)
 #pragma omp distribute simd linear(a,b,c:2)
@@ -303,11 +303,11 @@
 #pragma omp for ordered(tol)
 #pragma omp for nowait
 #pragma omp for allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp for allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp for allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp for order(concurrent)
 #pragma omp for lastprivate(userde:a,b,c)
   ! InvalidClause
@@ -321,9 +321,9 @@
 #pragma omp for schedule(simd,simd:runtime,2)
   ! InvalidClause
 #pragma omp for linear(uval(a,b,c):2)
-  ! InvalidModifier
+  ? InvalidModifier
 #pragma omp for linear(ref(a,b,c):2)
-  ! InvalidModifier
+  ? InvalidModifier
 #pragma omp for simd private(a,b,c)
 #pragma omp for simd firstprivate(a,b,c)
 #pragma omp for simd lastprivate(conditional:a,b,c)
@@ -335,11 +335,11 @@
 #pragma omp for simd ordered(a)
 #pragma omp for simd nowait
 #pragma omp for simd allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp for simd allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp for simd allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp for simd order(concurrent)
 #pragma omp for simd if(a)
 #pragma omp for simd if(simd:a)
@@ -390,7 +390,7 @@
 #pragma omp loop schedule(task,max:a,b,c)
   ! InvalidClause
 #pragma omp master taskloop if (a) if (taskloop : b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp master taskloop shared (a, b, c[1:10])
 #pragma omp master taskloop private (a, b) private (a, c)
 #pragma omp master taskloop firstprivate (x, y)
@@ -410,7 +410,7 @@
 #pragma omp master taskloop mergeable
 #pragma omp master taskloop nogroup
 #pragma omp master taskloop allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp master taskloop if (a) if (simd : b)
   ! InvalidClause
 #pragma omp master taskloop shared
@@ -441,7 +441,7 @@
 #pragma omp master taskloop mergeable (23)
 #pragma omp master taskloop nogroup (23)
 #pragma omp master taskloop simd if (a) if (taskloop : b) if (simd : a)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp master taskloop simd shared (a, b, c[1:10])
 #pragma omp master taskloop simd private (a, b) private (a, c)
 #pragma omp master taskloop simd firstprivate (x, y)
@@ -461,7 +461,7 @@
 #pragma omp master taskloop simd mergeable
 #pragma omp master taskloop simd nogroup
 #pragma omp master taskloop simd allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp master taskloop simd safelen(4)
 #pragma omp master taskloop simd simdlen(4)
 #pragma omp master taskloop simd linear(a,b,c:2)
@@ -533,16 +533,16 @@
 #pragma omp parallel default (shared)
 #pragma omp parallel default (none)
 #pragma omp parallel if (a) if (parallel : b) default (none)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel proc_bind (master)
 #pragma omp parallel proc_bind (close) default (shared)
 #pragma omp parallel proc_bind (spread)
 #pragma omp parallel reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10]) // invalid test without paired validation.
   ! InvalidClause
 #pragma omp parallel  private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -550,7 +550,7 @@
 #pragma omp parallel reduction (tasktest : x11, y, z) allocate (user_defined_test : m, n[1:5]) allocate (omp_high_bw_mem_alloc : m, n[1:5]) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel if (a) if (parallel : b) default (private) if(b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel if (a) if (parallel : b) default (copyprivate)
   ! InvalidClause
 #pragma omp parallel for private (a, b) private (a, c)
@@ -570,16 +570,16 @@
 #pragma omp parallel for default (shared)
 #pragma omp parallel for default (none)
 #pragma omp parallel for if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel for proc_bind (master)
 #pragma omp parallel for proc_bind (close) default (private)
 #pragma omp parallel for proc_bind (spread)
 #pragma omp parallel for reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel for allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel for private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel for private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10])
   ! InvalidClause
 #pragma omp parallel for private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -598,7 +598,7 @@
 #pragma omp parallel for schedule(simd,simd:runtime,2)
   ! InvalidClause
 #pragma omp parallel for dist_schedule(static,2)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp parallel for if (simd:a)
   ! InvalidClause
 #pragma omp parallel for simd private (a, b) private (a, c)
@@ -615,21 +615,21 @@
 #pragma omp parallel for simd default (shared)
 #pragma omp parallel for simd default (none)
 #pragma omp parallel for simd if (a) if (parallel : b) default (shared) if (simd : b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel for simd proc_bind (master)
 #pragma omp parallel for simd proc_bind (close) default (none)
 #pragma omp parallel for simd proc_bind (spread)
 #pragma omp parallel for simd reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel for simd allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel for simd safelen(4)
 #pragma omp parallel for simd simdlen(4)
 #pragma omp parallel for simd aligned(*a,&b,c:2)
   ! InvalidClause
 #pragma omp parallel for simd nontemporal(a)
 #pragma omp  parallel for simd private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp  parallel for simd private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10])
   ! InvalidClause
 #pragma omp  parallel for simd private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -656,7 +656,7 @@
 #pragma omp parallel for simd simdlen
   ! InvalidClause
 #pragma omp parallel for simd if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel loop private (a, b) private (a, c)
 #pragma omp parallel loop num_threads (3*5+4/(7+10))
 #pragma omp parallel loop firstprivate (x, y)
@@ -667,19 +667,19 @@
 #pragma omp parallel loop default (shared)
 #pragma omp parallel loop default (none)
 #pragma omp parallel loop if (a) if (parallel : b) default (shared)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel loop proc_bind (master)
 #pragma omp parallel loop proc_bind (close) default (none)
 #pragma omp parallel loop proc_bind (spread)
 #pragma omp parallel loop reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel loop allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel loop bind(thread)
 #pragma omp parallel loop bind(teams)
 #pragma omp parallel loop bind(parallel)
 #pragma omp parallel loop private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel loop private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10])
   ! InvalidClause
 #pragma omp parallel loop private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -691,7 +691,7 @@
 #pragma omp parallel loop collapse
   ! InvalidClause
 #pragma omp parallel loop nowait(dsfasf)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp parallel loop order
   ! InvalidClause
 #pragma omp parallel loop if (simd:a)
@@ -706,16 +706,16 @@
 #pragma omp parallel master default (shared)
 #pragma omp parallel master default (none)
 #pragma omp parallel master if (a) if (parallel : b) default (shared)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel master proc_bind (master)
 #pragma omp parallel master proc_bind (close) default (none)
 #pragma omp parallel master proc_bind (spread)
 #pragma omp parallel master reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel master allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel master private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel master private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10]) // invalid test without paired validation.
   ! InvalidClause
 #pragma omp parallel master private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -723,7 +723,7 @@
 #pragma omp parallel master reduction (tasktest : x11, y, z) allocate (user_defined_test : m, n[1:5]) allocate (omp_high_bw_mem_alloc : m, n[1:5]) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel master if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel master proc_bind (close) default (private)
 #pragma omp parallel master taskloop private (a, b) private (a, c)
 #pragma omp parallel master taskloop num_threads (3*5+4/(7+10))
@@ -733,14 +733,14 @@
 #pragma omp parallel master taskloop default (shared)
 #pragma omp parallel master taskloop default (none)
 #pragma omp parallel master taskloop if (a) if (parallel : b) if (taskloop : b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel master taskloop proc_bind (master)
 #pragma omp parallel master taskloop proc_bind (close) default (none)
 #pragma omp parallel master taskloop proc_bind (spread)
 #pragma omp parallel master taskloop reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel master taskloop allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel master taskloop lastprivate(conditional:a,b,c)
 #pragma omp parallel master taskloop grainsize (3)
 #pragma omp parallel master taskloop num_tasks (3*5+4/(7+10))
@@ -751,7 +751,7 @@
 #pragma omp parallel master taskloop mergeable
 #pragma omp parallel master taskloop nogroup
 #pragma omp parallel master taskloop private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel master taskloop private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10]) // invalid test without paired validation.
   ! InvalidClause
 #pragma omp parallel master taskloop private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -798,14 +798,14 @@
 #pragma omp parallel master taskloop simd default (shared)
 #pragma omp parallel master taskloop simd default (none)
 #pragma omp parallel master taskloop simd if (a) if (parallel : b) if (taskloop : b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel master taskloop simd proc_bind (master)
 #pragma omp parallel master taskloop simd proc_bind (close) default (shared)
 #pragma omp parallel master taskloop simd proc_bind (spread)
 #pragma omp parallel master taskloop simd reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel master taskloop simd allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel master taskloop simd lastprivate(conditional:a,b,c)
 #pragma omp parallel master taskloop simd grainsize (3)
 #pragma omp parallel master taskloop simd num_tasks (3*5+4/(7+10))
@@ -823,7 +823,7 @@
 #pragma omp parallel master taskloop simd nontemporal(a)
 #pragma omp parallel master taskloop simd order(concurrent)
 #pragma omp parallel master taskloop simd private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel master taskloop simd private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10]) // invalid test without paired validation.
   ! InvalidClause
 #pragma omp parallel master taskloop simd private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -833,7 +833,7 @@
 #pragma omp parallel master taskloop simd in_reduction (+ : a, foo(x)) in_reduction (abc : x, y, z) in_reduction (user_defined_value : x, y, z) in_reduction (max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel master taskloop simd if (a) if (simd : b)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel master taskloop simd shared
   ! InvalidClause
 #pragma omp parallel master taskloop simd private (a, b) private
@@ -883,16 +883,16 @@
 #pragma omp parallel sections default (shared)
 #pragma omp parallel sections default (none)
 #pragma omp parallel sections if (a) if (parallel : b) default (shared)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel sections proc_bind (master)
 #pragma omp parallel sections proc_bind (close) default (none)
 #pragma omp parallel sections proc_bind (spread)
 #pragma omp parallel sections reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel sections allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel sections private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp parallel sections private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10])
   ! InvalidClause
 #pragma omp parallel sections private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -904,41 +904,41 @@
 #pragma omp parallel sections schedule(simd,simd:runtime,2)
   ! InvalidClause
 #pragma omp parallel sections dist_schedule(static,2)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp parallel sections if (simd:a)
   ! InvalidClause
 #pragma omp parallel sections nowait
 #pragma omp parallel sections if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 #pragma omp parallel sections proc_bind (close) default (private)
 #pragma omp parallel workshare private (a, b) private (a, c)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare num_threads (3*5+4/(7+10))
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare firstprivate (x, y)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare shared (a, b, c[1:10])
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare copyin (a[foo(goo(x)):20],a,y)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare default (shared)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare default (none)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare if (a) if (parallel : b) default (firstprivate)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare proc_bind (master)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare proc_bind (close) default (private)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare proc_bind (spread)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
   ! InvalidClause
 #pragma omp parallel workshare allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare private (a[foo(x, goo(x, y)):100], b[1:30], c) num_threads (3*5+4/(7+10)) allocate (omp_user_defined_mem_alloc : m, n[1:5]) allocate (no, allo, cator)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp parallel workshare private (a, b, c) private (a, b, e) firstprivate (foo(x), y), shared (a, b, c[1:10]) // invalid test without paired validation.
   ! InvalidClause
 #pragma omp parallel workshare private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y), shared (a, b, c[1:10]) num_threads (4)
@@ -949,7 +949,7 @@
 #pragma omp scan inclusive(a,b,c)
 #pragma omp scan exclusive(a,b,c)
 #pragma omp scan inclusive(a,b,c) exclusive(a,b,c)
-  ! ConflictingClauses
+  ? ConflictingClauses
 #pragma omp sections private(a,b,c)
 #pragma omp sections firstprivate(a,b,c)
 #pragma omp sections firstprivate( ection_count )
@@ -957,16 +957,16 @@
 #pragma omp sections reduction(task,max:a,b,c)
 #pragma omp sections nowait
 #pragma omp sections allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp sections allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp sections allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp section
 #pragma omp section lastprivate(userde:a,b,c)
   ! InvalidClause
 #pragma omp section nowait(dsfasf)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp simd if (a)
 #pragma omp simd if (simd:a)
 #pragma omp simd safelen (4)
@@ -1007,11 +1007,11 @@
 #pragma omp single copyprivate(a,b,c)
 #pragma omp single nowait
 #pragma omp single allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp single allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp single allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 #pragma omp single lastprivate(userde:a,b,c)
   ! InvalidClause
 #pragma omp single nowait(dsfasf)
@@ -1037,13 +1037,13 @@
 #pragma omp target data if(target data:3456) device(5) use_device_ptr(*p,*pt,*ptr) use_device_addr(5) map(always,to :w,e,r)
   ! InvalidClause
 #pragma omp target enter data if(target enter data:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp target enter data if(target enter data:3456) device(5) depend(iterator(int bba=4:120:2,double b = 2:600:7), inout:m, n) nowait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp target exit data if(target exit data:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp target exit data if(target exit data:3456) device(5) depend(iterator(int bba=4:120:2,double b = 2:600:7), in:m, n) nowait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp target parallel
 #pragma omp target parallel if(target:3456) device(ancestor:5) private (x, n[1:5]) firstprivate (foo(x), y) in_reduction (test_identifier : x11, y, z) is_device_ptr(m,n,j) defaultmap(alloc:pointer) nowait depend(iterator(int bba=4:120:2), in:m, n) allocate (omp_default_mem_alloc : m, n[1:5]) uses_allocators(omp_default_mem_alloc(1234567), omp_const_mem_alloc(234))
   ! InvalidClause
@@ -1135,11 +1135,11 @@
 #pragma omp target teams loop if(target:3456) device(ancestor:5) private (x, n[1:5]) firstprivate (foo(x), y) in_reduction (test_identifier : x11, y, z) is_device_ptr(m,n,j) defaultmap(alloc:pointer) nowait depend(iterator(int bba=4:120:2,char huj = 2:677), inout:m, n) allocate (omp_default_mem_alloc : m, n[1:5]) uses_allocators(omp_default_mem_alloc(1234567), omp_const_mem_alloc(234)) num_teams (4) thread_limit (4+5) private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y) shared (a, b, c[1:10]) allocate (user_defined_test : m, n[1:5]) reduction (tasktest : x11, y, z) default (none) lastprivate(conditional:a,b,c) collapse(a) order(concurrent) bind(teams)
   ! InvalidClause
 #pragma omp target teams workdistribute collapse(2) lastprivate(x) order(concurrent)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp target teams workdistribute dist_schedule(static) induction(step(i + 1), j : k)
-  ! NotAvailableInVersion
+  ? NotAvailableInVersion
 #pragma omp target update if(target update:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma omp target update to(mapper(default):m,i,o) from(m,i,o)
 #pragma omp target update to(mapper(default):m,i,o) from(mapper(default):m,i,o)
 #pragma omp task if(task: 5858*5) final (5) affinity(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9):b, c) in_reduction (test_identifier : x11, y, z) untied mergeable priority(5) detach(abc) depend(iterator(int bba=4:120:2, b=1:220:3, int c=2:57:9),in:m, n) private (a[foo(x, goo(x, y)):100], b[1:30], c) firstprivate (foo(x), y) shared (a, b, c[1:10]) allocate (user_defined_test : m, n[1:5]) default (none)
@@ -1213,7 +1213,7 @@
 #pragma omp threadprivate
   ! UnexpectedToken
 #pragma omp threadprivate (c,b,d) if(a)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 #pragma omp tile sizes(1,2,3)
 #pragma omp unroll
 #pragma omp unroll full
@@ -1231,7 +1231,7 @@
 !$omp allocate(a,b,v) allocator(omp_default_mem_alloc:a,b,c)
   ! InvalidClause
 !$omp allocate(a,b,v) allocator(omp_default_mem_alloc) allocator(omp_allocator_handle_td)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp atomic
 !$omp atomic hint(abc)
 !$omp atomic read
@@ -1260,7 +1260,7 @@
 !$omp cancellation point simd
   ! UnexpectedToken
 !$omp cancellation point for private(j,d)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp cancellation point for
 !$omp critical(test1) hint(test2)
 !$omp critical
@@ -1268,9 +1268,9 @@
 !$omp end critical
 !$omp end critical(test3)
 !$omp declare mapper(myvec_t :: v)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$omp declare mapper( left_id: dzmat_t :: v)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$omp declare simd simdlen(4)
 !$omp declare simd linear(a,b,c:2)
 !$omp declare simd aligned(*a,&b,c:2)
@@ -1314,11 +1314,11 @@
 !$omp distribute lastprivate(a,b,c)
 !$omp distribute collapse(a)
 !$omp distribute allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp distribute allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp distribute allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp distribute dist_schedule(static,2)
 !$omp distribute dist_schedule(static)
 !$omp end distribute
@@ -1329,7 +1329,7 @@
 !$omp distribute dist_schedule(user,2)
   ! InvalidClause
 !$omp end distribute private(a,b,c)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp distribute parallel do private (a, b) private (a, c)
 !$omp distribute parallel do num_threads (3*5+4/(7+10))
 !$omp distribute parallel do firstprivate (x, y)
@@ -1339,7 +1339,7 @@
   ! InvalidClause
 !$omp distribute parallel do collapse(a)
 !$omp distribute parallel do ordered(a)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp distribute parallel do shared (a, b, c[1:10])
   ! InvalidClause
 !$omp distribute parallel do copyin (a[foo(goo(x)):20],a,y)
@@ -1347,7 +1347,7 @@
 !$omp distribute parallel do default (shared)
 !$omp distribute parallel do default (none)
 !$omp distribute parallel do if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp distribute parallel do proc_bind (master)
 !$omp distribute parallel do proc_bind (close) default (private)
 !$omp distribute parallel do proc_bind (spread)
@@ -1379,7 +1379,7 @@
 !$omp distribute parallel do dist_schedule(user,2)
   ! InvalidClause
 !$omp end distribute parallel do dist_schedule(static)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp distribute parallel do simd private (a, b) private (a, c)
 !$omp distribute parallel do simd num_threads (3*5+4/(7+10))
 !$omp distribute parallel do simd firstprivate (x, y)
@@ -1389,7 +1389,7 @@
   ! InvalidClause
 !$omp distribute parallel do simd collapse(a)
 !$omp distribute parallel do simd ordered(a)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp distribute parallel do simd shared (a, b, c[1:10])
   ! InvalidClause
 !$omp distribute parallel do simd copyin (a[foo(goo(x)):20],a,y)
@@ -1397,7 +1397,7 @@
 !$omp distribute parallel do simd default (shared)
 !$omp distribute parallel do simd default (none)
 !$omp distribute parallel do simd if (a) if (parallel : b) default (firstprivate) if (simd : b)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp distribute parallel do simd proc_bind (master)
 !$omp distribute parallel do simd proc_bind (close) default (private)
 !$omp distribute parallel do simd proc_bind (spread)
@@ -1450,11 +1450,11 @@
 !$omp distribute simd lastprivate(conditional:a,b,c)
 !$omp distribute simd collapse(a)
 !$omp distribute simd allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp distribute simd allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp distribute simd allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp distribute simd dist_schedule(static,2)
 !$omp distribute simd dist_schedule(static)
 !$omp distribute simd linear(a,b,c:2)
@@ -1487,16 +1487,16 @@
 !$omp distribute simd private(conditional:a,b,c)
   ! InvalidClause
 !$omp end simd order(concurrent)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp do private(for,b,c)
 !$omp do firstprivate(tol,b,c)
 !$omp do lastprivate(conditional:a,b,c)
 !$omp do linear(a,b,c:2)
 !$omp do linear(val(a,b,c):2)
 !$omp do linear(uval(a,b,c):2)
-  ! InvalidModifier
+  ? InvalidModifier
 !$omp do linear(ref(a,b,c):2)
-  ! InvalidModifier
+  ? InvalidModifier
 !$omp do linear(a)
 !$omp do reduction(task,max:a,b,c)
 !$omp do schedule(monotonic,simd:runtime,2)
@@ -1506,11 +1506,11 @@
 !$omp do collapse(tol)
 !$omp do ordered(tol)
 !$omp do allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp do allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp do allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp do order(concurrent)
 !$omp end do
 !$omp end do nowait
@@ -1527,7 +1527,7 @@
   ! InvalidClause
 !$omp do nowait
 !$omp end do order(concurrent)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp do simd private(a,b,c)
 !$omp do simd firstprivate(a,b,c)
 !$omp do simd lastprivate(conditional:a,b,c)
@@ -1538,11 +1538,11 @@
 !$omp do simd collapse(a)
 !$omp do simd ordered(a)
 !$omp do simd allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp do simd allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp do simd allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp do simd order(concurrent)
 !$omp do simd if(a)
 !$omp do simd if(simd:a)
@@ -1583,7 +1583,7 @@
   ! InvalidClause
 !$omp do simd nowait
 !$omp end do simd order(concurrent)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp target teams distribute firstprivate(a) firstprivate(target: b) firstprivate(teams: c) firstprivate(d)
 !$omp target teams distribute firstprivate(target, saved: e) firstprivate(saved, teams: f) firstprivate(target data: g)
   ! InvalidClause
@@ -1613,9 +1613,9 @@
 !$omp loop schedule(task,max:a,b,c)
   ! InvalidClause
 !$omp end loop bind(thread)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp master taskloop if (a) if (taskloop : b)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp master taskloop shared (a, b, c[1:10])
   ! InvalidClause
 !$omp master taskloop private (a, b) private (a, c)
@@ -1661,13 +1661,13 @@
 !$omp master taskloop final
   ! InvalidClause
 !$omp master taskloop untied (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp master taskloop mergeable (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp master taskloop nogroup (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp master taskloop simd if (a) if (taskloop : b) if (simd : a)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp master taskloop simd shared (a, b, c[1:10])
   ! InvalidClause
 !$omp master taskloop simd private (a, b) private (a, c)
@@ -1720,11 +1720,11 @@
 !$omp master taskloop simd final
   ! InvalidClause
 !$omp master taskloop simd untied (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp master taskloop simd mergeable (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp master taskloop simd nogroup (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp master taskloop simd safelen
   ! InvalidClause
 !$omp master taskloop simd simdlen
@@ -1767,7 +1767,7 @@
 !$omp parallel do default (shared)
 !$omp parallel do default (none)
 !$omp parallel do if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel do proc_bind (master)
 !$omp parallel do proc_bind (close) default (private)
 !$omp parallel do proc_bind (spread)
@@ -1794,7 +1794,7 @@
 !$omp parallel do schedule(simd,simd:runtime,2)
   ! InvalidClause
 !$omp parallel do dist_schedule(static,2)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp parallel do if (simd:a)
   ! InvalidClause
 !$omp parallel do nowait
@@ -1816,7 +1816,7 @@
 !$omp parallel do simd default (shared)
 !$omp parallel do simd default (none)
 !$omp parallel do simd if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel do simd proc_bind (master)
 !$omp parallel do simd proc_bind (close) default (private)
 !$omp parallel do simd proc_bind (spread)
@@ -1848,7 +1848,7 @@
 !$omp parallel do simd schedule(simd,simd:runtime,2)
   ! InvalidClause
 !$omp parallel do simd dist_schedule(static,2)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp parallel do simd if (simd:a)
 !$omp parallel do simd nowait
 !$omp  parallel do simd order
@@ -1878,7 +1878,7 @@
 !$omp parallel loop default (none)
 !$omp parallel loop default (firstprivate)
 !$omp parallel loop if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel loop proc_bind (master)
 !$omp parallel loop proc_bind (close) default (private)
 !$omp parallel loop proc_bind (spread)
@@ -1901,7 +1901,7 @@
 !$omp parallel loop collapse
   ! InvalidClause
 !$omp parallel loop nowait(dsfasf)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp parallel loop order
   ! InvalidClause
 !$omp parallel loop if (simd:a)
@@ -1917,7 +1917,7 @@
 !$omp parallel master default (shared)
 !$omp parallel master default (none)
 !$omp parallel master if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel master proc_bind (master)
 !$omp parallel master proc_bind (close) default (private)
 !$omp parallel master proc_bind (spread)
@@ -1942,12 +1942,12 @@
 !$omp parallel master taskloop default (shared)
 !$omp parallel master taskloop default (none)
 !$omp parallel master taskloop if (a) if (parallel : b) if (taskloop : b)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel master taskloop proc_bind (master)
 !$omp parallel master taskloop proc_bind (close) default (private)
 !$omp parallel master taskloop proc_bind (spread)
 !$omp parallel master taskloop reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
-  ! ConflictingClauses
+  ? ConflictingClauses
 !$omp parallel master taskloop allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
   ! InvalidClause
 !$omp parallel master taskloop lastprivate(conditional:a,b,c)
@@ -1994,11 +1994,11 @@
 !$omp parallel master taskloop final
   ! InvalidClause
 !$omp parallel master taskloop untied (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp parallel master taskloop mergeable (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp parallel master taskloop nogroup (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp parallel master taskloop simd private (a, b) private (a, c)
 !$omp parallel master taskloop simd num_threads (3*5+4/(7+10))
 !$omp parallel master taskloop simd firstprivate (x, y)
@@ -2009,12 +2009,12 @@
 !$omp parallel master taskloop simd default (shared)
 !$omp parallel master taskloop simd default (none)
 !$omp parallel master taskloop simd if (a) if (parallel : b) if (taskloop : b)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel master taskloop simd proc_bind (master)
 !$omp parallel master taskloop simd proc_bind (close) default (private)
 !$omp parallel master taskloop simd proc_bind (spread)
 !$omp parallel master taskloop simd reduction (inscan, + : a, foo(x)) reduction (abc : x, y, z) reduction (task, user_defined_value : x, y, z) reduction (inscan, max : a, foo(x))
-  ! ConflictingClauses
+  ? ConflictingClauses
 !$omp parallel master taskloop simd allocate (omp_high_bw_mem_alloc : m, n[1:5]) allocate (no, allo, cator) allocate (user_defined_test : m, n[1:5])
   ! InvalidClause
 !$omp parallel master taskloop simd lastprivate(conditional:a,b,c)
@@ -2043,7 +2043,7 @@
   ! InvalidClause
 !$omp parallel master taskloop simd in_reduction (+ : a, foo(x)) in_reduction (abc : x, y, z) in_reduction (user_defined_value : x, y, z) in_reduction (max : a, foo(x))
 !$omp parallel master taskloop simd if (a) if (simd : b)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel master taskloop simd shared
   ! InvalidClause
 !$omp parallel master taskloop simd private (a, b) private
@@ -2068,11 +2068,11 @@
 !$omp parallel master taskloop simd final
   ! InvalidClause
 !$omp parallel master taskloop simd untied (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp parallel master taskloop simd mergeable (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp parallel master taskloop simd nogroup (23)
-  ! InvalidExpressionType
+  ? InvalidExpressionType
 !$omp parallel master taskloop simd safelen
   ! InvalidClause
 !$omp parallel master taskloop simd simdlen
@@ -2096,7 +2096,7 @@
 !$omp parallel sections default (shared)
 !$omp parallel sections default (none)
 !$omp parallel sections if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel sections proc_bind (master)
 !$omp parallel sections proc_bind (close) default (private)
 !$omp parallel sections proc_bind (spread)
@@ -2116,7 +2116,7 @@
 !$omp parallel sections schedule(simd,simd:runtime,2)
   ! InvalidClause
 !$omp parallel sections dist_schedule(static,2)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp parallel sections if (simd:a)
   ! InvalidClause
 !$omp parallel sections nowait
@@ -2130,7 +2130,7 @@
 !$omp parallel workshare default (shared)
 !$omp parallel workshare default (none)
 !$omp parallel workshare if (a) if (parallel : b) default (firstprivate)
-  ! DuplicateClause
+  ? DuplicateClause
 !$omp parallel workshare proc_bind (master)
 !$omp parallel workshare proc_bind (close) default (private)
 !$omp parallel workshare proc_bind (spread)
@@ -2149,18 +2149,18 @@
 !$omp scan inclusive(a,b,c)
 !$omp scan exclusive(a,b,c)
 !$omp scan inclusive(a,b,c) exclusive(a,b,c)
-  ! ConflictingClauses
+  ? ConflictingClauses
 !$omp sections private(a,b,c)
 !$omp sections firstprivate(a,b,c)
 !$omp sections firstprivate( ection_count )
 !$omp sections lastprivate(conditional:a,b,c)
 !$omp sections reduction(task,max:a,b,c)
 !$omp sections allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp sections allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp sections allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp section
 !$omp end section
   ! InvalidDirective
@@ -2169,12 +2169,12 @@
 !$omp section lastprivate(userde:a,b,c)
   ! InvalidClause
 !$omp section nowait(dsfasf)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp sections nowait
 !$omp end sections nowaite
   ! InvalidClause
 !$omp end sections allocate(omp_default_mem_alloc:a,b,c)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp simd if(a)
 !$omp simd if(simd:a)
 !$omp simd safelen(4)
@@ -2213,16 +2213,16 @@
 !$omp single private(a,b,c)
 !$omp single firstprivate(a,b,c)
 !$omp single allocate(a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp single allocate(omp_allocator_handle_t:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp single allocate(omp_default_mem_alloc:a,b,c)
-  ! InvalidClause
+  ? InvalidClause
 !$omp end single
 !$omp end single nowait
 !$omp end single copyprivate(to,b,c)
 !$omp end single copyprivate(single,b,c) nowait
-  ! ConflictingClauses
+  ? ConflictingClauses
 !$omp single lastprivate(userde:a,b,c)
   ! InvalidClause
 !$omp single nowait(dsfasf)
@@ -2231,7 +2231,7 @@
 !$omp single nowait
 !$omp single copyprivate(a,b,c)
 !$omp end single allocate(a,b,c)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp target data if(target data:3456) device(5) use_device_ptr(*p,*pt,*ptr) use_device_addr(5) map(mapper(test),to :w,e,r)
   ! InvalidClause
 !$omp target data map(to :w,e,r)
@@ -2360,9 +2360,9 @@
 !$omp target teams loop
 !$omp end target teams loop
 !$omp target teams workdistribute collapse(2) lastprivate(x) order(concurrent)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp target teams workdistribute dist_schedule(static) induction(step(i + 1), j : k)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp target update if(target update:3456) device(5) depend(iterator(int bba=4:120:2), in:m, n) nowait
   ! InvalidClause
 !$omp target update to(mapper(default):m,i,o) from(m,i,o)
@@ -2438,7 +2438,7 @@
 !$omp threadprivate
   ! UnexpectedToken
 !$omp threadprivate (c,b,d) if(a)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp tile sizes(1,2,3)
 !$omp unroll
 !$omp unroll full
@@ -2449,6 +2449,6 @@
 !$omp end workshare
 !$omp end workshare nowait
 !$omp workshare allocate(omp_default_mem_alloc:a,b,c)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 !$omp end workshare allocate(omp_default_mem_alloc:a,b,c)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed

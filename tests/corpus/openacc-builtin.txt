@@ -904,26 +904,26 @@
 #pragma acc set default_async(3) default_async(3) default_async(4)
 #pragma acc set device_type(a, b, c)
 #pragma acc set if(5)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc set if(x==3)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc set device_num(3) device_num(3) device_num(4)
 #pragma acc shutdown device_type(a, b, c)
 #pragma acc shutdown if(5)
 #pragma acc shutdown if(x==3)
 #pragma acc shutdown device_num(3)
 #pragma acc update async(5)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update async( expression1) async( expression2) async( expression3)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update async( expression1) async( expression2) async( expression1)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update async(expression1) async
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update async async(expression1) async
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update device_type(x, y, z)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait(queues::a, devnum::b, devnum::queues::c)
   ! InvalidClause
 #pragma acc update wait(queues::a, devnum::b, devnum::queues::c) wait(queues::b, devnum::b, devnum::queues::c)
@@ -931,25 +931,25 @@
 #pragma acc update wait(queues::a, devnum::b, devnum::queues::c) wait(queues::a, devnum::b, devnum::queues::c)
   ! InvalidClause
 #pragma acc update wait(queues :12, 23, 34)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait(queues :12, 23, 34) wait(queues :12, 23, 34) wait(queues :12, 23, 35)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait(devnum:12: queues : 23, 34)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait(devnum:12: queues : 23, 34) wait(devnum:13: queues : 23, 34)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait(devnum:12: queues : 23, 34) wait(devnum:12: queues : 23, 38)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait(devnum : devnum::devnum::z : 23, 34)
   ! InvalidClause
 #pragma acc update wait(23, 34) wait(23, 34, 35)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update wait wait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update if(5)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update if(x==3)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 #pragma acc update host( x, y )
 #pragma acc update device( x, y ) device( x, y )
 #pragma acc update device( x, y )  device( x, y )  device( x, y )
@@ -1909,26 +1909,26 @@
 !$acc set default_async(3) default_async(3) default_async(4)
 !$acc set device_type(a, b, c)
 !$acc set if(5)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc set if(x==3)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc set device_num(3) device_num(3) device_num(4)
 !$acc shutdown device_type(a, b, c)
 !$acc shutdown if(5)
 !$acc shutdown if(x==3)
 !$acc shutdown device_num(3)
 !$acc update async(5)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update async( expression1) async( expression2) async( expression3)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update async( expression1) async( expression2) async( expression1)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update async(expression1) async
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update async async(expression1) async
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update device_type(x, y, z)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait(queues::a, devnum::b, devnum::queues::c)
   ! InvalidClause
 !$acc update wait(queues::a, devnum::b, devnum::queues::c) wait(queues::b, devnum::b, devnum::queues::c)
@@ -1936,25 +1936,25 @@
 !$acc update wait(queues::a, devnum::b, devnum::queues::c) wait(queues::a, devnum::b, devnum::queues::c)
   ! InvalidClause
 !$acc update wait(queues :12, 23, 34)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait(queues :12, 23, 34) wait(queues :12, 23, 34) wait(queues :12, 23, 35)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait(devnum:12: queues : 23, 34)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait(devnum:12: queues : 23, 34) wait(devnum:13: queues : 23, 34)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait(devnum:12: queues : 23, 34) wait(devnum:12: queues : 23, 38)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait(devnum : devnum::devnum::z : 23, 34)
   ! InvalidClause
 !$acc update wait(23, 34) wait(23, 34, 35)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update wait wait
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update if(5)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update if(x==3)
-  ! MissingRequiredClause
+  ? MissingRequiredClause
 !$acc update host( x, y )
 !$acc update device( x, y ) device( x, y )
 !$acc update device( x, y )  device( x, y )  device( x, y )

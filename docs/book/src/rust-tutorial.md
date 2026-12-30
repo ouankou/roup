@@ -57,6 +57,22 @@ Canonical formatting walks that tree; source text is retained only as backing
 for checked locations. Directive and clause `span()` values always refer to the
 original physical directive, including across line continuations.
 
+## Directives that break rules
+
+`parse` refuses a directive that breaks a rule of the specification, such as
+`target` with a `shared` clause. `parse_leniently` returns the tree of such a
+directive, and `violation()` tells the first broken rule:
+
+```rust,ignore
+let parsed = parser.parse_leniently("#pragma omp target shared(x)")?;
+if let Some(violation) = parsed.violation() {
+    eprintln!("{violation}");
+}
+```
+
+A text that is no directive stays an error, and so does an argument that means
+nothing, such as `collapse(0)`.
+
 ## Context supplied by a compiler
 
 Plain `parse` performs syntax, version, and context-independent semantic

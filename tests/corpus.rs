@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use roup::api::{OpenAccConfig, OpenMpConfig};
 use roup::ast::RoupDirective;
-use roup::diagnostic::Diagnostic;
+use roup::diagnostic::{Diagnostic, DiagnosticCode};
 use roup::version::{CStandard, CppStandard, FortranStandard, HostLanguageProfile, SourceForm};
 
 #[derive(Clone, Copy)]
@@ -47,17 +47,26 @@ impl Language {
     }
 }
 
-fn parse(dialect: Dialect, language: Language, source: &str) -> Result<RoupDirective, Diagnostic> {
+/// The directive, and the rule that it breaks
+fn parse(
+    dialect: Dialect,
+    language: Language,
+    source: &str,
+) -> Result<(RoupDirective, Option<DiagnosticCode>), Diagnostic> {
     match dialect {
         Dialect::OpenMp => {
             let config = OpenMpConfig::new(language.profile, language.form)?;
-            let directive = config.parser().parse(source)?;
-            Ok(RoupDirective::OpenMp(Box::new(directive.into_directive())))
+            let parsed = config.parser().parse_leniently(source)?;
+            let broken = parsed.violation().map(Diagnostic::code);
+            let directive = RoupDirective::OpenMp(Box::new(parsed.into_directive()));
+            Ok((directive, broken))
         }
         Dialect::OpenAcc => {
             let config = OpenAccConfig::new(language.profile, language.form)?;
-            let directive = config.parser().parse(source)?;
-            Ok(RoupDirective::OpenAcc(Box::new(directive.into_directive())))
+            let parsed = config.parser().parse_leniently(source)?;
+            let broken = parsed.violation().map(Diagnostic::code);
+            let directive = RoupDirective::OpenAcc(Box::new(parsed.into_directive()));
+            Ok((directive, broken))
         }
     }
 }
@@ -120,25 +129,31 @@ fn describe(
     source: &str,
     failures: &mut Vec<String>,
 ) -> String {
-    let directive = match parse(dialect, language, source) {
-        Ok(directive) => directive,
+    let (directive, broken) = match parse(dialect, language, source) {
+        Ok(parsed) => parsed,
         Err(error) => return format!("  ! {:?}\n", error.code()),
     };
     let (sentinel, body) = split_sentinel(source);
     let written = text(&directive);
     match parse(dialect, language, &format!("{sentinel} {written}")) {
-        Ok(again) if same_tree(&directive, &again) && text(&again) == written => {}
-        Ok(again) => failures.push(format!(
+        Ok((again, broken_again))
+            if same_tree(&directive, &again)
+                && text(&again) == written
+                && broken_again == broken => {}
+        Ok((again, _)) => failures.push(format!(
             "{source}\n  written as {written}\n  read again as {}",
             text(&again)
         )),
         Err(error) => failures.push(format!("{source}\n  written as {written}\n  {error}")),
     }
-    if without_spaces(&written, language) == without_spaces(body, language) {
-        String::new()
-    } else {
-        format!("  = {written}\n")
+    let mut description = String::new();
+    if without_spaces(&written, language) != without_spaces(body, language) {
+        writeln!(description, "  = {written}").unwrap();
     }
+    if let Some(code) = broken {
+        writeln!(description, "  ? {code:?}").unwrap();
+    }
+    description
 }
 
 fn check(dialect: Dialect, name: &str, count: usize) {
