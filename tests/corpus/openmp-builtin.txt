@@ -1245,24 +1245,23 @@
 !$omp cancel parallel if(cancel: a)
 !$omp cancel sections if(cancel: a)
 !$omp cancel do if(a)
-  = cancel for if(a)
 !$omp cancel taskgroup if(a)
 !$omp cancel simd if(a)
   ! UnexpectedToken
 !$omp cancel for if(simd: a)
-  ! InvalidClause
+  ! UnexpectedToken
 !$omp cancel for if(a) //still work
   ! UnexpectedToken
 !$omp cancellation point parallel
 !$omp cancellation point sections
 !$omp cancellation point do
-  = cancellation point for
 !$omp cancellation point taskgroup
 !$omp cancellation point simd
   ! UnexpectedToken
 !$omp cancellation point for private(j,d)
-  ? ClauseNotAllowed
+  ! UnexpectedToken
 !$omp cancellation point for
+  ! UnexpectedToken
 !$omp critical(test1) hint(test2)
 !$omp critical
 !$omp critical(test3)

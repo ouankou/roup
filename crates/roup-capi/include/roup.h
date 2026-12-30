@@ -2007,7 +2007,10 @@ typedef enum RoupOmpCountTag {
 typedef enum RoupOmpConstructType {
     ROUP_OMP_CONSTRUCT_TYPE_PARALLEL,
     ROUP_OMP_CONSTRUCT_TYPE_SECTIONS,
+    /* In C and C++ */
     ROUP_OMP_CONSTRUCT_TYPE_FOR,
+    /* In Fortran */
+    ROUP_OMP_CONSTRUCT_TYPE_DO,
     ROUP_OMP_CONSTRUCT_TYPE_TASKGROUP,
 } RoupOmpConstructType;
 

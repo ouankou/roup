@@ -1086,10 +1086,8 @@
 !$omp parallel shared(err)
 !$omp do private(s, B)
 !$omp cancellation point do
-  = cancellation point for
 !$omp atomic write
 !$omp cancel do
-  = cancel for
 !$omp task shared(found) if(level<10)
 !$omp end atomic
 !$omp cancel taskgroup
