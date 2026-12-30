@@ -57,6 +57,15 @@ impl Parser<'_> {
         self.rest().len()
     }
 
+    /// Whether the parentheses that follow have a list of several variables.
+    pub(super) fn at_list(&mut self) -> bool {
+        self.look_ahead(|parser| {
+            parser.eat(&TokenKind::LeftParen)
+                && parser.clause_item().is_ok()
+                && parser.at(&TokenKind::Comma)
+        })
+    }
+
     /// The argument of a clause that does not need one
     pub(super) fn optional<T>(
         &mut self,

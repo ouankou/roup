@@ -26,8 +26,6 @@ pub enum ClauseError {
     NotPreferenceAttribute,
     /// `induction` needs a step.
     NoStep,
-    /// Only the program's own allocators have traits and a memory space.
-    TraitsOfPredefinedAllocator,
     /// `declare reduction` needs a combiner.
     NoCombiner,
     /// The construct that a clause names does not permit the clause.
@@ -72,9 +70,6 @@ impl std::fmt::Display for ClauseError {
                 "expected a string that starts with `ompx_` and has no comma"
             }
             Self::NoStep => "expected `step(…)`",
-            Self::TraitsOfPredefinedAllocator => {
-                "a predefined allocator has its traits and memory space already"
-            }
             Self::NoCombiner => "a reduction needs a combiner",
             Self::NotOnConstruct => "the named construct does not permit the clause",
         })

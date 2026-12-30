@@ -62,6 +62,12 @@ impl Parser<'_> {
                     parser.omp_clause(kind, separator)
                 })
                 .map_err(|error| DirectiveError::new(Part::Clauses, error))?;
+            let parameter = if kind == OmpDirectiveKind::Flush && parameter.is_none() {
+                self.omp_directive_arguments(kind)
+                    .map_err(|error| DirectiveError::new(Part::Arguments, error))?
+            } else {
+                parameter
+            };
             (parameter, clauses)
         };
         OmpDirective::new(kind, parameter, clauses, alias, span)

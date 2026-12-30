@@ -65,7 +65,14 @@ impl Parser<'_> {
         let (kind, requirement) = self.clause_name(directive)?;
         let span = self.through(start);
 
-        let length = self.length_of_parentheses();
+        let is_flush_list =
+            directive == OmpDirectiveKind::Flush && kind.is_memory_order() && self.at_list();
+        let length = if is_flush_list {
+            // In OpenMP 5.0 the list of `flush` stands behind the clause.
+            0
+        } else {
+            self.length_of_parentheses()
+        };
         let named = named_construct(&self.rest()[..length], kind, directive, self.language());
         let (construct, hidden) = match named {
             Some((construct, name)) => (Some(construct), name),

@@ -8,7 +8,7 @@ use crate::ast::{
     OmpDeclareTargetListItem, OmpDeclareVariantTarget, OmpDirectiveKind, OmpDirectiveParameter,
     OmpFortranAssignment, OmpFortranReductionIntrinsic, OmpIdExpression, OmpInductionIdentifier,
     OmpInductionTypeSpecifier, OmpInductorExpression, OmpMapperId, OmpReductionCombiner,
-    OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget, OmpStorageListItem,
+    OmpReductionIdentifier, OmpReductionInitializer, OmpSimdTarget,
 };
 use crate::host::parser::Parser;
 use crate::host::{
@@ -57,9 +57,9 @@ impl Parser<'_> {
         }
         Ok(Some(match kind {
             Kind::Cancel | Kind::CancellationPoint => Argument::Construct(self.construct_type()?),
-            Kind::Allocate => Argument::AllocateList(self.names(Self::storage)?),
-            Kind::Threadprivate => Argument::ThreadprivateList(self.names(Self::storage)?),
-            Kind::Groupprivate => Argument::GroupprivateList(self.names(Self::storage)?),
+            Kind::Allocate => Argument::AllocateList(self.names(Self::clause_item)?),
+            Kind::Threadprivate => Argument::ThreadprivateList(self.names(Self::clause_item)?),
+            Kind::Groupprivate => Argument::GroupprivateList(self.names(Self::clause_item)?),
             Kind::DeclareTarget => Argument::DeclareTargetList(self.names(Self::declared_target)?),
             Kind::Flush => Argument::FlushList(self.names(Self::clause_item)?),
             Kind::Depobj => Argument::Depobj(self.parenthesized(Self::depend_object)?),
@@ -144,13 +144,6 @@ impl Parser<'_> {
         };
         self.advance();
         Ok(construct)
-    }
-
-    fn storage(&mut self) -> Result<OmpStorageListItem, ParseError> {
-        Ok(match self.common_block()? {
-            Some(name) => OmpStorageListItem::FortranCommonBlock(name),
-            None => OmpStorageListItem::Name(self.name()?),
-        })
     }
 
     fn declared_target(&mut self) -> Result<OmpDeclareTargetListItem, ParseError> {

@@ -16,8 +16,8 @@ use crate::ast::{
 };
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::ir::{
-    DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpClausePayload, OmpCount,
-    OmpLocator, OmpParameterListItem, RequireModifier, ScheduleModifier,
+    ClauseItem, DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpClausePayload,
+    OmpCount, OmpLocator, OmpParameterListItem, RequireModifier, ScheduleModifier,
 };
 use crate::openmp_rules::{
     ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
@@ -1074,6 +1074,7 @@ pub fn validate_openmp(
     _policy: VersionPolicy<OpenMpVersion>,
     span: Span,
 ) -> Result<(), Diagnostic> {
+    validate_openmp_storage_list(directive)?;
     for (index, clause) in directive.clauses().iter().enumerate() {
         let span = clause.span();
         if let Some(modifier) = clause.directive_name_modifier() {
@@ -1195,6 +1196,33 @@ pub fn validate_openmp(
     validate_openmp_obvious_apply_index_sets(directive, span)?;
     validate_openmp_conflicts(directive, span)?;
     validate_openmp_required_clauses(directive, span)
+}
+
+/// A storage directive is about whole variables.
+fn validate_openmp_storage_list(directive: &OmpDirective) -> Result<(), Diagnostic> {
+    let Some(
+        OmpDirectiveParameter::AllocateList(items)
+        | OmpDirectiveParameter::ThreadprivateList(items)
+        | OmpDirectiveParameter::GroupprivateList(items),
+    ) = directive.parameter()
+    else {
+        return Ok(());
+    };
+    for item in items {
+        if let ClauseItem::Variable(variable) = item
+            && !variable.is_whole()
+        {
+            return Err(Diagnostic::new(
+                DiagnosticCode::InvalidLocator,
+                variable.ast().span,
+                format!(
+                    "the part {variable} of a variable cannot be an item of {}",
+                    directive.kind().as_str()
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_openmp_directive_specific_clause(
@@ -4675,16 +4703,10 @@ fn validate_openmp_conflicts(directive: &OmpDirective, span: Span) -> Result<(),
             directive.parameter(),
             Some(OmpDirectiveParameter::FlushList(_))
         )
-        && directive.clauses().iter().any(|clause| {
-            matches!(
-                clause.kind(),
-                OmpClauseKind::AcqRel
-                    | OmpClauseKind::Acquire
-                    | OmpClauseKind::Relaxed
-                    | OmpClauseKind::Release
-                    | OmpClauseKind::SeqCst
-            )
-        })
+        && directive
+            .clauses()
+            .iter()
+            .any(|clause| clause.kind().is_memory_order())
     {
         return Err(Diagnostic::new(
             DiagnosticCode::ConflictingClauses,

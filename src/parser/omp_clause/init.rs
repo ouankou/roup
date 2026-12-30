@@ -4,7 +4,7 @@
 use std::num::NonZeroU64;
 
 use super::{ClauseError, IntegerRange, KnownInteger, ParseError, Parser, known_integer};
-use crate::host::{ExprKind, HostLanguage, Literal, ParseErrorKind, StringLiteral, TokenKind};
+use crate::host::{ExprKind, Literal, StringLiteral, TokenKind};
 use crate::ir::{
     AdjustArgsModifier, DepobjUpdateDependence, OmpAppendOperation, OmpClausePayload,
     OmpForeignRuntimeIdentifier, OmpInteropInitModifiers, OmpInteropType, OmpParameterListItem,
@@ -150,12 +150,6 @@ impl Parser<'_> {
 
     /// `operation : list of parameters`
     pub(super) fn adjust_args(&mut self) -> Result<OmpClausePayload, ParseError> {
-        // C has no references.
-        if self.language() == HostLanguage::C
-            && self.kind().keyword() == Some(Keyword::NeedDeviceAddr)
-        {
-            return Err(self.error(ParseErrorKind::NotAvailableInProfile("`need_device_addr`")));
-        }
         let operation = self.choice(
             "`nothing`, `need_device_ptr` or `need_device_addr`",
             &[
