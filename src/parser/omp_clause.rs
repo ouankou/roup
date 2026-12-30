@@ -324,9 +324,10 @@ impl Parser<'_> {
             Kind::Uniform => OmpClausePayload::Uniform {
                 parameters: self.list(|parser| {
                     let error = parser.unexpected("name of a parameter");
-                    match parser.clause_item()? {
+                    match parser.clause_item_of(directive)? {
                         ClauseItem::Variable(variable)
-                            if variable.simple_identifier().is_some() =>
+                            if variable.simple_identifier().is_some()
+                                || matches!(variable.ast().kind, ExprKind::This) =>
                         {
                             Ok(ClauseItem::Variable(variable))
                         }
@@ -400,8 +401,8 @@ impl Parser<'_> {
                 OmpClausePayload::Lastprivate { modifier, items }
             }
             Kind::Allocate => self.allocate()?,
-            Kind::Aligned => self.aligned()?,
-            Kind::Linear => self.linear()?,
+            Kind::Aligned => self.aligned(directive)?,
+            Kind::Linear => self.linear(directive)?,
             Kind::Schedule => self.schedule()?,
             Kind::DistSchedule => self.dist_schedule()?,
             Kind::Defaultmap => self.defaultmap()?,
@@ -750,8 +751,8 @@ impl Parser<'_> {
     }
 
     /// `(list [: alignment])`
-    fn aligned(&mut self) -> Result<OmpClausePayload, ParseError> {
-        let items = self.variables()?;
+    fn aligned(&mut self, directive: OmpDirectiveKind) -> Result<OmpClausePayload, ParseError> {
+        let items = self.list(|parser| parser.clause_item_of(directive))?;
         let alignment = if self.eat(&TokenKind::Colon) {
             Some(self.integer(IntegerRange::PowerOfTwo)?)
         } else {
@@ -762,12 +763,12 @@ impl Parser<'_> {
 
     /// `(list : val, step(2))`, `(list : 2)` or, up to OpenMP 5.1,
     /// `(val(list) : 2)`
-    fn linear(&mut self) -> Result<OmpClausePayload, ParseError> {
+    fn linear(&mut self, directive: OmpDirectiveKind) -> Result<OmpClausePayload, ParseError> {
         if let Some(modifier) = self.linear_modifier()
             && *self.next_kind() == TokenKind::LeftParen
         {
             self.advance();
-            let items = self.parenthesized(Self::linear_items)?;
+            let items = self.parenthesized(|parser| parser.linear_items(directive))?;
             let step = if self.eat(&TokenKind::Colon) {
                 Some(self.value()?)
             } else {
@@ -780,7 +781,7 @@ impl Parser<'_> {
                 source_syntax: LinearSourceSyntax::ModifierPrefix,
             });
         }
-        let items = self.linear_items()?;
+        let items = self.linear_items(directive)?;
         let mut modifier = None;
         let mut step = None;
         let mut source_syntax = LinearSourceSyntax::Historical;
@@ -810,14 +811,23 @@ impl Parser<'_> {
         })
     }
 
-    fn linear_items(&mut self) -> Result<Vec<ClauseItem>, ParseError> {
+    fn linear_items(&mut self, directive: OmpDirectiveKind) -> Result<Vec<ClauseItem>, ParseError> {
         self.list(|parser| {
             let error = parser.unexpected("variable");
-            match parser.clause_item()? {
+            match parser.clause_item_of(directive)? {
                 ClauseItem::FortranCommonBlock(_) => Err(error),
                 item => Ok(item),
             }
         })
+    }
+
+    /// An item of a clause that `declare simd` has, too
+    fn clause_item_of(&mut self, directive: OmpDirectiveKind) -> Result<ClauseItem, ParseError> {
+        if directive != OmpDirectiveKind::DeclareSimd || *self.kind() == TokenKind::Slash {
+            return self.clause_item();
+        }
+        let error = self.unexpected("parameter");
+        ClauseItem::from_argument(self.value()?).ok_or(error)
     }
 
     fn linear_modifier(&self) -> Option<LinearModifier> {

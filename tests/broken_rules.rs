@@ -132,3 +132,59 @@ fn the_list_of_flush_can_stand_behind_the_memory_order() {
         ));
     }
 }
+
+#[test]
+fn only_declare_simd_has_this_as_an_argument() {
+    for clause in [
+        "uniform(this)",
+        "linear(this: 1)",
+        "linear(this: val, step(2))",
+        "aligned(this: 64)",
+    ] {
+        let source = format!("#pragma omp declare simd {clause}");
+        let parsed = valid(CPP, &source);
+        let clause = &parsed.directive().clauses()[0];
+        let (OmpClausePayload::Uniform { parameters: items }
+        | OmpClausePayload::Linear { items, .. }
+        | OmpClausePayload::Aligned { items, .. }) = clause.payload()
+        else {
+            panic!("{source} has a list");
+        };
+        assert_eq!(items[0].to_string(), "this");
+    }
+    let parser = OpenMpConfig::new(CPP, SourceForm::Pragma)
+        .expect("valid configuration")
+        .parser();
+    for source in [
+        "#pragma omp declare simd uniform(*this)",
+        "#pragma omp simd linear(this: 1)",
+        "#pragma omp simd aligned(this: 64)",
+        "#pragma omp simd private(this)",
+    ] {
+        parser.parse_leniently(source).expect_err(source);
+    }
+}
+
+#[test]
+fn the_simd_trait_has_the_clauses_of_declare_simd() {
+    let source = |properties: &str| {
+        format!("#pragma omp declare variant(fast) match(construct={{simd({properties})}})")
+    };
+    for properties in [
+        "simdlen(8), inbranch",
+        "notinbranch uniform(this) linear(x: 1)",
+        "aligned(x: 64), linear(ref(x))",
+    ] {
+        valid(CPP, &source(properties));
+    }
+    for (properties, code, part) in [
+        ("private(x)", DiagnosticCode::ClauseNotAllowed, "private"),
+        (
+            "inbranch, notinbranch",
+            DiagnosticCode::ConflictingClauses,
+            "simd",
+        ),
+    ] {
+        broken(CPP, &source(properties), code, part);
+    }
+}

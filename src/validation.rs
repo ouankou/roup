@@ -1183,9 +1183,8 @@ pub fn validate_openmp(
                     continue;
                 };
                 for construct in constructs {
-                    let nested = construct.directive();
-                    if !nested.clauses().is_empty() {
-                        validate_openmp(nested, _policy, nested.span())?;
+                    if let Some(properties) = construct.simd_properties() {
+                        validate_openmp(&properties, _policy, properties.span())?;
                     }
                 }
             }

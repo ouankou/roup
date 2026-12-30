@@ -297,7 +297,8 @@ impl Parser<'_> {
         })
     }
 
-    /// The name of a construct.  Only `simd` has properties: clauses.
+    /// The name of a construct.  Only `simd` has properties: the clauses of
+    /// `declare simd`.
     fn construct_trait(&mut self) -> Result<OmpDirective, ParseError> {
         let start = self.span();
         let (kind, alias) = self.omp_directive_name()?;
@@ -306,7 +307,7 @@ impl Parser<'_> {
             self.parenthesized(|parser| {
                 let missing = parser.unexpected("clause");
                 let clauses = parser.clauses(Commas::Clauses, |parser, separator| {
-                    parser.omp_clause(kind, separator)
+                    parser.omp_clause(OmpDirectiveKind::DeclareSimd, separator)
                 })?;
                 if clauses.is_empty() {
                     Err(missing)
