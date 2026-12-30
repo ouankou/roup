@@ -26,6 +26,10 @@ mod boundary;
 pub use boundary::{roup_free, roup_parse_openacc, roup_parse_openmp};
 
 /// What the parser found. Exactly one of the pointers is not null.
+///
+/// A directive that breaks a rule of the specification is no error: its
+/// `violation` tells the first one. An argument that means nothing, such as
+/// `collapse(0)`, is an error.
 #[derive(CLayout, Debug)]
 pub struct ParseResult {
     openmp: Option<ParsedOpenMpDirective>,
@@ -127,7 +131,7 @@ impl<'source> Request<'source> {
         OpenMpConfig::new(request.host, request.source_form)?
             .with_version_policy(request.versions)
             .parser()
-            .parse(request.source)
+            .parse_leniently(request.source)
     }
 
     fn parse_openacc(&self) -> Result<ParsedOpenAccDirective, Diagnostic> {
@@ -135,7 +139,7 @@ impl<'source> Request<'source> {
         OpenAccConfig::new(request.host, request.source_form)?
             .with_version_policy(request.versions)
             .parser()
-            .parse(request.source)
+            .parse_leniently(request.source)
     }
 }
 

@@ -9,8 +9,9 @@
 //!
 //! Compatibility is intersected across the directive spelling and every typed
 //! clause, modifier, argument form, historical alias, and nested directive.
-//! Errors of the parser point at the token that does not fit.  All other
-//! diagnostics cover the complete input.
+//! Errors of the parser point at the token that does not fit.  Broken rules of
+//! the specification point at the name of the clause that breaks them, or cover
+//! the complete input.
 
 use crate::ast::{AccDirective, OmpDirective};
 use crate::availability::{
@@ -180,6 +181,15 @@ impl OpenMpParser {
     /// constant-expression classification. Use [`Self::parse_with_facts`] when
     /// those semantic checks are required.
     pub fn parse(&self, source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
+        self.parse_leniently(source)?.strictly()
+    }
+
+    /// Parse a directive that may break rules of the specification.
+    ///
+    /// A text that is no directive is an error, and so is an argument that means
+    /// nothing, such as `collapse(0)`.
+    /// [`ParsedOpenMpDirective::violation`] tells which rule the directive breaks.
+    pub fn parse_leniently(&self, source: &str) -> Result<ParsedOpenMpDirective, Diagnostic> {
         self.parse_impl(source, None::<&SemanticFacts>)
     }
 
@@ -190,7 +200,7 @@ impl OpenMpParser {
         source: &str,
         facts: &SemanticFacts,
     ) -> Result<ParsedOpenMpDirective, Diagnostic> {
-        self.parse_impl(source, Some(facts))
+        self.parse_impl(source, Some(facts))?.strictly()
     }
 
     /// Parse and validate using compiler-owned on-demand semantic queries.
@@ -199,7 +209,7 @@ impl OpenMpParser {
         source: &str,
         facts: &impl SemanticFactProvider,
     ) -> Result<ParsedOpenMpDirective, Diagnostic> {
-        self.parse_impl(source, Some(facts))
+        self.parse_impl(source, Some(facts))?.strictly()
     }
 
     fn parse_impl(
@@ -215,28 +225,28 @@ impl OpenMpParser {
             directive: kind.as_str(),
             versions: openmp_compatible_versions(openmp_directive_availability(kind), language),
             source: Span::entire(source),
+            nonstandard: None,
         };
-        versions.permit_directive(openmp_directive_spelling_availability(&openmp, language))?;
+        versions.permit_directive(openmp_directive_spelling_availability(&openmp, language));
         for clause in openmp.clauses() {
             versions.permit_clause(
                 clause.kind().as_str(),
+                clause.span(),
                 openmp_clause_syntax_availability(kind, clause, language),
-            )?;
+            );
         }
-        let compatible_versions = versions.enforce(self.config.version_policy)?;
-        match facts {
-            Some(facts) => validate_openmp_with_facts(
-                &openmp,
-                self.config.version_policy,
-                Span::entire(source),
-                facts,
-            )?,
-            None => validate_openmp(&openmp, self.config.version_policy, Span::entire(source))?,
-        }
+        let (compatible_versions, unavailable) = versions.enforce(self.config.version_policy);
+        let policy = self.config.version_policy;
+        let span = Span::entire(source);
+        let validity = match facts {
+            Some(facts) => validate_openmp_with_facts(&openmp, policy, span, facts),
+            None => validate_openmp(&openmp, policy, span),
+        };
 
         Ok(ParsedOpenMpDirective {
             directive: openmp,
             compatible_versions,
+            violation: unavailable.or(validity.err()),
         })
     }
 }
@@ -260,6 +270,15 @@ impl OpenAccParser {
 
     /// Parse and apply every context-independent structural and clause rule.
     pub fn parse(&self, source: &str) -> Result<ParsedOpenAccDirective, Diagnostic> {
+        self.parse_leniently(source)?.strictly()
+    }
+
+    /// Parse a directive that may break rules of the specification.
+    ///
+    /// A text that is no directive is an error, and so is an argument that means
+    /// nothing, such as `collapse(0)`.
+    /// [`ParsedOpenAccDirective::violation`] tells which rule the directive breaks.
+    pub fn parse_leniently(&self, source: &str) -> Result<ParsedOpenAccDirective, Diagnostic> {
         self.parse_impl(source, None::<&SemanticFacts>)
     }
 
@@ -270,7 +289,7 @@ impl OpenAccParser {
         source: &str,
         facts: &SemanticFacts,
     ) -> Result<ParsedOpenAccDirective, Diagnostic> {
-        self.parse_impl(source, Some(facts))
+        self.parse_impl(source, Some(facts))?.strictly()
     }
 
     /// Parse and validate using compiler-owned on-demand semantic queries.
@@ -279,7 +298,7 @@ impl OpenAccParser {
         source: &str,
         facts: &impl SemanticFactProvider,
     ) -> Result<ParsedOpenAccDirective, Diagnostic> {
-        self.parse_impl(source, Some(facts))
+        self.parse_impl(source, Some(facts))?.strictly()
     }
 
     fn parse_impl(
@@ -295,28 +314,28 @@ impl OpenAccParser {
             directive: kind.as_str(),
             versions: openacc_compatible_versions(openacc_directive_availability(kind), language),
             source: Span::entire(source),
+            nonstandard: None,
         };
-        versions.permit_directive(openacc_directive_parameter_availability(&openacc))?;
+        versions.permit_directive(openacc_directive_parameter_availability(&openacc));
         for clause in openacc.clauses() {
             versions.permit_clause(
                 clause.kind().as_str(),
+                clause.span(),
                 openacc_clause_syntax_availability(kind, clause),
-            )?;
+            );
         }
-        let compatible_versions = versions.enforce(self.config.version_policy)?;
-        match facts {
-            Some(facts) => validate_openacc_with_facts(
-                &openacc,
-                self.config.version_policy,
-                Span::entire(source),
-                facts,
-            )?,
-            None => validate_openacc(&openacc, self.config.version_policy, Span::entire(source))?,
-        }
+        let (compatible_versions, unavailable) = versions.enforce(self.config.version_policy);
+        let policy = self.config.version_policy;
+        let span = Span::entire(source);
+        let validity = match facts {
+            Some(facts) => validate_openacc_with_facts(&openacc, policy, span, facts),
+            None => validate_openacc(&openacc, policy, span),
+        };
 
         Ok(ParsedOpenAccDirective {
             directive: openacc,
             compatible_versions,
+            violation: unavailable.or(validity.err()),
         })
     }
 }
@@ -327,6 +346,8 @@ impl OpenAccParser {
 pub struct ParsedOpenMpDirective {
     directive: OmpDirective,
     compatible_versions: VersionSet<OpenMpVersion>,
+    /// The first rule of the specification that the directive breaks
+    violation: Option<Diagnostic>,
 }
 
 impl ParsedOpenMpDirective {
@@ -340,9 +361,23 @@ impl ParsedOpenMpDirective {
         self.compatible_versions
     }
 
+    /// The first rule of the specification that the directive breaks. Only
+    /// `parse_leniently` returns a directive that breaks one.
+    #[must_use]
+    pub const fn violation(&self) -> Option<&Diagnostic> {
+        self.violation.as_ref()
+    }
+
     #[must_use]
     pub fn into_directive(self) -> OmpDirective {
         self.directive
+    }
+
+    fn strictly(mut self) -> Result<Self, Diagnostic> {
+        match self.violation.take() {
+            Some(violation) => Err(violation),
+            None => Ok(self),
+        }
     }
 }
 
@@ -352,6 +387,8 @@ impl ParsedOpenMpDirective {
 pub struct ParsedOpenAccDirective {
     directive: AccDirective,
     compatible_versions: VersionSet<OpenAccVersion>,
+    /// The first rule of the specification that the directive breaks
+    violation: Option<Diagnostic>,
 }
 
 impl ParsedOpenAccDirective {
@@ -365,9 +402,23 @@ impl ParsedOpenAccDirective {
         self.compatible_versions
     }
 
+    /// The first rule of the specification that the directive breaks. Only
+    /// `parse_leniently` returns a directive that breaks one.
+    #[must_use]
+    pub const fn violation(&self) -> Option<&Diagnostic> {
+        self.violation.as_ref()
+    }
+
     #[must_use]
     pub fn into_directive(self) -> AccDirective {
         self.directive
+    }
+
+    fn strictly(mut self) -> Result<Self, Diagnostic> {
+        match self.violation.take() {
+            Some(violation) => Err(violation),
+            None => Ok(self),
+        }
     }
 }
 
@@ -414,70 +465,75 @@ struct CompatibleVersions<V: DirectiveVersion> {
     directive: &'static str,
     versions: VersionSet<V>,
     source: Span,
+    /// The first part that no version has
+    nonstandard: Option<Diagnostic>,
 }
 
 impl<V: DirectiveVersion> CompatibleVersions<V> {
-    fn permit_directive(&mut self, part: FeatureAvailability<V>) -> Result<(), Diagnostic> {
+    fn permit_directive(&mut self, part: FeatureAvailability<V>) {
         self.permit(
             part,
             DiagnosticCode::InvalidDirective,
+            self.source,
             "directive",
             self.directive,
-        )
+        );
     }
 
-    fn permit_clause(
-        &mut self,
-        clause: &'static str,
-        part: FeatureAvailability<V>,
-    ) -> Result<(), Diagnostic> {
-        self.permit(part, DiagnosticCode::InvalidClause, "clause", clause)
+    fn permit_clause(&mut self, clause: &'static str, span: Span, part: FeatureAvailability<V>) {
+        self.permit(part, DiagnosticCode::InvalidClause, span, "clause", clause);
     }
 
     fn permit(
         &mut self,
         part: FeatureAvailability<V>,
         code: DiagnosticCode,
+        span: Span,
         noun: &str,
         name: &str,
-    ) -> Result<(), Diagnostic> {
+    ) {
         match part {
             FeatureAvailability::Standardized { introduced } => {
                 self.versions = self.versions.intersection(VersionSet::since(introduced));
-                Ok(())
             }
-            FeatureAvailability::Nonstandard { reason } => Err(Diagnostic::new(
-                code,
-                self.source,
-                format!(
-                    "{} {noun} {name:?} is not standardized: {reason}",
-                    V::DIALECT
-                ),
-            )),
+            FeatureAvailability::Nonstandard { reason } => {
+                self.versions = VersionSet::empty();
+                self.nonstandard.get_or_insert_with(|| {
+                    Diagnostic::new(
+                        code,
+                        span,
+                        format!(
+                            "{} {noun} {name:?} is not standardized: {reason}",
+                            V::DIALECT
+                        ),
+                    )
+                });
+            }
         }
     }
 
-    fn enforce(self, policy: VersionPolicy<V>) -> Result<VersionSet<V>, Diagnostic> {
+    /// The versions, and what is wrong with them for the policy
+    fn enforce(self, policy: VersionPolicy<V>) -> (VersionSet<V>, Option<Diagnostic>) {
         let Self {
             directive,
             versions,
             source,
+            nonstandard,
         } = self;
         let dialect = V::DIALECT;
-        let message = match policy {
+        let unavailable = match policy {
             VersionPolicy::Any if versions.is_empty() => format!(
                 "{dialect} directive {directive:?} is not available for the configured host language"
             ),
             VersionPolicy::Exact(version) if !versions.contains(version) => format!(
                 "{dialect} directive {directive:?} is not standardized in version {version}; compatible versions are {versions}"
             ),
-            VersionPolicy::Any | VersionPolicy::Exact(_) => return Ok(versions),
+            VersionPolicy::Any | VersionPolicy::Exact(_) => return (versions, nonstandard),
         };
-        Err(Diagnostic::new(
-            DiagnosticCode::NotAvailableInVersion,
-            source,
-            message,
-        ))
+        let unavailable = nonstandard.unwrap_or_else(|| {
+            Diagnostic::new(DiagnosticCode::NotAvailableInVersion, source, unavailable)
+        });
+        (versions, Some(unavailable))
     }
 }
 
@@ -694,6 +750,68 @@ mod tests {
             Ok("definitely_not_a_directive")
         );
         assert!(error.related_spans().is_empty());
+    }
+
+    #[test]
+    fn a_broken_rule_does_not_hide_the_directive() {
+        let parser = OpenMpConfig::new(c23(), SourceForm::Pragma)
+            .expect("valid configuration")
+            .parser();
+        let source = "#pragma omp target map(x) shared(y)";
+        let parsed = parser.parse_leniently(source).expect("two clauses");
+        assert_eq!(parsed.directive().clauses().len(), 2);
+        let violation = parsed.violation().expect("target has no shared clause");
+        assert_eq!(violation.code(), DiagnosticCode::ClauseNotAllowed);
+        assert_eq!(violation.primary_span().slice(source), Ok("shared"));
+        assert_eq!(parser.parse(source).as_ref().err(), Some(violation));
+
+        let parsed = parser
+            .parse_leniently("#pragma omp target map(x)")
+            .expect("a clause");
+        assert_eq!(parsed.violation(), None);
+        parser
+            .parse_leniently("#pragma omp target map(")
+            .expect_err("no list");
+    }
+
+    #[test]
+    fn a_missing_version_does_not_hide_the_directive() {
+        let source = "#pragma omp taskwait nowait";
+        let parser = OpenMpConfig::new(c23(), SourceForm::Pragma)
+            .expect("valid configuration")
+            .with_version_policy(VersionPolicy::Exact(OpenMpVersion::V4_5))
+            .parser();
+        let parsed = parser.parse_leniently(source).expect("a clause");
+        assert_eq!(parsed.directive().clauses().len(), 1);
+        assert!(parsed.compatible_versions().contains(OpenMpVersion::V5_1));
+        let violation = parsed.violation().expect("OpenMP 4.5 lacks the clause");
+        assert_eq!(violation.code(), DiagnosticCode::NotAvailableInVersion);
+        assert_eq!(parser.parse(source).as_ref().err(), Some(violation));
+
+        let source = "#pragma acc init if(x)";
+        let parser = OpenAccConfig::new(c23(), SourceForm::Pragma)
+            .expect("valid configuration")
+            .with_version_policy(VersionPolicy::Exact(OpenAccVersion::V2_0))
+            .parser();
+        let parsed = parser.parse_leniently(source).expect("a clause");
+        assert_eq!(parsed.directive().clauses().len(), 1);
+        let violation = parsed.violation().expect("OpenACC 2.0 lacks the clause");
+        assert_eq!(violation.code(), DiagnosticCode::NotAvailableInVersion);
+        assert_eq!(parser.parse(source).as_ref().err(), Some(violation));
+    }
+
+    #[test]
+    fn a_broken_rule_of_openacc_does_not_hide_the_directive() {
+        let parser = OpenAccConfig::new(c23(), SourceForm::Pragma)
+            .expect("valid configuration")
+            .parser();
+        let source = "#pragma acc data copy(x) seq";
+        let parsed = parser.parse_leniently(source).expect("two clauses");
+        assert_eq!(parsed.directive().clauses().len(), 2);
+        let violation = parsed.violation().expect("data has no seq clause");
+        assert_eq!(violation.code(), DiagnosticCode::ClauseNotAllowed);
+        assert_eq!(violation.primary_span().slice(source), Ok("seq"));
+        assert_eq!(parser.parse(source).as_ref().err(), Some(violation));
     }
 
     #[test]

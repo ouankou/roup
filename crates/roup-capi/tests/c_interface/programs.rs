@@ -46,11 +46,11 @@ impl Directive {
         let source = self.text.as_str();
         let result: ParseResult = if self.is_openacc {
             OpenAccConfig::new(profile, self.form)
-                .and_then(|config| config.parser().parse(source))
+                .and_then(|config| config.parser().parse_leniently(source))
                 .into()
         } else {
             OpenMpConfig::new(profile, self.form)
-                .and_then(|config| config.parser().parse(source))
+                .and_then(|config| config.parser().parse_leniently(source))
                 .into()
         };
         without_skipped_fields(&format!("{:?}", result), profile)

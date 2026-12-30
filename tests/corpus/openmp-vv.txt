@@ -923,7 +923,7 @@
 #pragma omp taskgraph nogroup
 #pragma omp taskgraph graph_reset(i % 2 == 0)
 #pragma omp target nowait map(tofrom: y) depend(out: y) shared(y)
-  ! ClauseNotAllowed
+  ? ClauseNotAllowed
 [C++]
 #pragma omp target map (from: _ompvv_isOffloadingOn)
 #pragma omp target map (from: _ompvv_isOffloadingOn) map(to: _ompvv_isSharedEnv)

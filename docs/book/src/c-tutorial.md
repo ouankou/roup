@@ -49,6 +49,12 @@ result, and `roup_free` frees it with everything that it points to. The last
 argument of the first two is a version of the specification, or null to accept
 the syntax of all versions.
 
+A directive can have the right syntax and still break a rule, such as `target`
+with a `shared` clause, or need a newer version than the requested one. That is
+no error: the member `violation` next to `directive` points to a diagnostic for
+the first broken rule. It is null for a valid directive. An argument that means
+nothing, such as `collapse(0)`, is an error.
+
 ## The tree
 
 A result is a tree of constant structs, the same as in the Rust crate:

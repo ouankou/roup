@@ -1075,6 +1075,7 @@ pub fn validate_openmp(
     span: Span,
 ) -> Result<(), Diagnostic> {
     for (index, clause) in directive.clauses().iter().enumerate() {
+        let span = clause.span();
         if let Some(modifier) = clause.directive_name_modifier() {
             if !is_constituent(directive.kind(), modifier) {
                 return Err(Diagnostic::new(
@@ -1773,6 +1774,7 @@ pub fn validate_openacc(
     span: Span,
 ) -> Result<(), Diagnostic> {
     for clause in directive.clauses() {
+        let span = clause.span();
         let Some(allowed) = openacc_clause_allowed(directive.kind(), clause.kind()) else {
             return Err(Diagnostic::new(
                 DiagnosticCode::InvalidClause,
@@ -1898,7 +1900,14 @@ fn require_openmp_semantic_facts_at(
         let occurrence = occurrences.entry(clause.kind()).or_insert(0usize);
         let site = OmpClauseSite::at(path, clause.kind(), *occurrence);
         *occurrence += 1;
-        require_openmp_clause_semantic_facts(directive, clause, site, policy, span, facts)?;
+        require_openmp_clause_semantic_facts(
+            directive,
+            clause,
+            site,
+            policy,
+            clause.span(),
+            facts,
+        )?;
     }
     validate_interop_depend_semantic_context(directive, span, facts, path)?;
     validate_openmp_atomic_semantic_facts(directive, span, facts, path)?;
@@ -4798,9 +4807,9 @@ fn validate_openmp_conflicts(directive: &OmpDirective, span: Span) -> Result<(),
         }
     }
 
-    validate_default_categories(directive, span)?;
-    validate_defaultmap_categories(directive, span)?;
-    validate_allocate_item_relationships(directive, span)?;
+    validate_default_categories(directive)?;
+    validate_defaultmap_categories(directive)?;
+    validate_allocate_item_relationships(directive)?;
     validate_detach_item_relationships(directive, span)?;
     validate_interop_action_variables(directive, span)?;
 
@@ -4923,10 +4932,7 @@ fn reject_omp_exclusive_set(
     }
 }
 
-fn validate_allocate_item_relationships(
-    directive: &OmpDirective,
-    span: Span,
-) -> Result<(), Diagnostic> {
+fn validate_allocate_item_relationships(directive: &OmpDirective) -> Result<(), Diagnostic> {
     if directive.kind() == OmpDirectiveKind::Allocators {
         return Ok(());
     }
@@ -4949,7 +4955,7 @@ fn validate_allocate_item_relationships(
         if let Some(item) = items.iter().find(|item| !privatized.contains(item)) {
             return Err(Diagnostic::new(
                 DiagnosticCode::InvalidClause,
-                span,
+                clause.span(),
                 format!(
                     "allocate list item {item} must also appear in a privatizing data-sharing clause on the directive"
                 ),
@@ -4959,7 +4965,7 @@ fn validate_allocate_item_relationships(
     Ok(())
 }
 
-fn validate_default_categories(directive: &OmpDirective, span: Span) -> Result<(), Diagnostic> {
+fn validate_default_categories(directive: &OmpDirective) -> Result<(), Diagnostic> {
     let mut seen = Vec::new();
     for clause in directive.clauses() {
         let OmpClausePayload::Default { category, .. } = clause.payload() else {
@@ -4969,7 +4975,7 @@ fn validate_default_categories(directive: &OmpDirective, span: Span) -> Result<(
         if seen.contains(&category) {
             return Err(Diagnostic::new(
                 DiagnosticCode::DuplicateClause,
-                span,
+                clause.span(),
                 format!("default category {category} may be specified at most once"),
             ));
         }
@@ -4978,7 +4984,7 @@ fn validate_default_categories(directive: &OmpDirective, span: Span) -> Result<(
         {
             return Err(Diagnostic::new(
                 DiagnosticCode::ConflictingClauses,
-                span,
+                clause.span(),
                 "default(all) conflicts with every other default clause",
             ));
         }
@@ -4987,7 +4993,7 @@ fn validate_default_categories(directive: &OmpDirective, span: Span) -> Result<(
     Ok(())
 }
 
-fn validate_defaultmap_categories(directive: &OmpDirective, span: Span) -> Result<(), Diagnostic> {
+fn validate_defaultmap_categories(directive: &OmpDirective) -> Result<(), Diagnostic> {
     let mut seen = Vec::new();
     for clause in directive.clauses() {
         let OmpClausePayload::Defaultmap { category, .. } = clause.payload() else {
@@ -4997,7 +5003,7 @@ fn validate_defaultmap_categories(directive: &OmpDirective, span: Span) -> Resul
         if seen.contains(&category) {
             return Err(Diagnostic::new(
                 DiagnosticCode::DuplicateClause,
-                span,
+                clause.span(),
                 format!("defaultmap category {category} may be specified at most once"),
             ));
         }
@@ -5006,7 +5012,7 @@ fn validate_defaultmap_categories(directive: &OmpDirective, span: Span) -> Resul
         {
             return Err(Diagnostic::new(
                 DiagnosticCode::ConflictingClauses,
-                span,
+                clause.span(),
                 "defaultmap(all) conflicts with every other defaultmap clause",
             ));
         }
@@ -5279,7 +5285,7 @@ fn validate_depobj_action_form(directive: &OmpDirective, span: Span) -> Result<(
             if missing_variable {
                 return Err(Diagnostic::new(
                     DiagnosticCode::MissingRequiredClause,
-                    span,
+                    clause.span(),
                     "parameterless depobj update and destroy actions require an explicit variable",
                 ));
             }
@@ -5326,7 +5332,7 @@ fn validate_depobj_action_form(directive: &OmpDirective, span: Span) -> Result<(
         if explicit_variable.is_some_and(|variable| target != variable.expression()) {
             return Err(Diagnostic::new(
                 DiagnosticCode::InvalidClause,
-                span,
+                clause.span(),
                 "an explicit depobj action variable must match the historical directive argument",
             ));
         }

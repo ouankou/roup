@@ -2498,6 +2498,8 @@ struct RoupAccDirective {
 struct RoupParsedOpenAccDirective {
     RoupAccDirective directive;
     RoupOpenAccVersionList compatible_versions;
+    /* The first rule of the specification that the directive breaks */
+    const RoupDiagnostic *violation;
 };
 
 struct RoupCIntegerSuffix {
@@ -3224,6 +3226,8 @@ struct RoupOmpDirective {
 struct RoupParsedOpenMpDirective {
     RoupOmpDirective directive;
     RoupOpenMpVersionList compatible_versions;
+    /* The first rule of the specification that the directive breaks */
+    const RoupDiagnostic *violation;
 };
 
 /*

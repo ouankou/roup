@@ -38,6 +38,7 @@ int main(void) {
     CHECK(result->openmp->directive.clauses.count == 0);
     CHECK(result->openmp->directive.clauses.items == NULL);
     CHECK(result->openmp->directive.parameter == NULL);
+    CHECK(result->openmp->violation == NULL);
     roup_free(result);
     CHECK_ERROR(roup_parse_openmp(text, strlen(text), c, pragma, NULL),
                 ROUP_DIAGNOSTIC_CODE_INVALID_CLAUSE, 23);
@@ -51,16 +52,37 @@ int main(void) {
     CHECK(result->openacc->directive.kind == ROUP_ACC_DIRECTIVE_KIND_LOOP);
     roup_free(result);
 
-    /* A version refuses what only newer ones have. */
+    /* It breaks a rule to use what only newer versions have. */
     const char scope[] = "#pragma omp scope";
     RoupOpenMpVersion version = ROUP_OPEN_MP_VERSION_V5_1;
     result = roup_parse_openmp(scope, strlen(scope), c, pragma, &version);
-    CHECK(result->error == NULL);
+    CHECK(result->error == NULL && result->openmp->violation == NULL);
     CHECK(result->openmp->compatible_versions.items[0] == version);
     roup_free(result);
     version = ROUP_OPEN_MP_VERSION_V5_0;
-    CHECK_ERROR(roup_parse_openmp(scope, strlen(scope), c, pragma, &version),
-                ROUP_DIAGNOSTIC_CODE_NOT_AVAILABLE_IN_VERSION, 1);
+    result = roup_parse_openmp(scope, strlen(scope), c, pragma, &version);
+    CHECK(result->error == NULL);
+    CHECK(result->openmp->directive.kind == ROUP_OMP_DIRECTIVE_KIND_SCOPE);
+    CHECK(result->openmp->violation->code ==
+          ROUP_DIAGNOSTIC_CODE_NOT_AVAILABLE_IN_VERSION);
+    roup_free(result);
+
+    /* A directive that breaks a rule still has its tree. */
+    const char shared[] = "#pragma omp target shared(x)";
+    result = roup_parse_openmp(shared, strlen(shared), c, pragma, NULL);
+    CHECK(result->error == NULL);
+    CHECK(result->openmp->directive.clauses.count == 1);
+    const RoupDiagnostic *violation = result->openmp->violation;
+    CHECK(violation != NULL);
+    CHECK(violation->code == ROUP_DIAGNOSTIC_CODE_CLAUSE_NOT_ALLOWED);
+    CHECK(violation->primary.start.column == 20);
+    roup_free(result);
+    const char seq[] = "#pragma acc data copy(x) seq";
+    result = roup_parse_openacc(seq, strlen(seq), c, pragma, NULL);
+    CHECK(result->error == NULL);
+    CHECK(result->openacc->directive.clauses.count == 2);
+    CHECK(result->openacc->violation->primary.start.column == 26);
+    roup_free(result);
 
     /* Numbers that are no values of the enums */
     version = (RoupOpenMpVersion)99;

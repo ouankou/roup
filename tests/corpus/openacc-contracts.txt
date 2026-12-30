@@ -36,15 +36,15 @@
 #pragma acc loop device_type(host, host)
   ! InvalidClause
 #pragma acc routine gang(4)
-  ! InvalidClause
+  ? InvalidClause
 #pragma acc routine gang(num: 4)
-  ! InvalidClause
+  ? InvalidClause
 #pragma acc routine gang(static: 4)
-  ! InvalidClause
+  ? InvalidClause
 #pragma acc routine worker(4)
-  ! InvalidClause
+  ? InvalidClause
 #pragma acc routine vector(4)
-  ! InvalidClause
+  ? InvalidClause
 #pragma acc routine bind(a + b)
   ! InvalidClause
 #pragma acc routine bind(u8"device_entry")

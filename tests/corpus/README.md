@@ -27,7 +27,8 @@ An indented line behind a directive is what the parser makes of it:
 
 - `= text`: the text of the tree, if it differs from the directive in more than
   spaces.
-- `! code`: the parser rejects the directive.
+- `? code`: the directive breaks a rule of the specification.
+- `! code`: the text is no directive.
 
 To add a directive, write it below its heading and run
 
