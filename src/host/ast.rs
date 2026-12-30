@@ -535,6 +535,8 @@ pub enum BinaryOp {
     LessEqual,
     Greater,
     GreaterEqual,
+    /// `<=>`
+    ThreeWay,
     Equal,
     NotEqual,
     BitwiseAnd,

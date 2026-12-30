@@ -126,6 +126,35 @@ fn parses_fortran_component_and_section_triplet() {
 }
 
 #[test]
+fn three_way_comparison_binds_tighter_than_an_order() {
+    for (source, operator) in [
+        ("a <=> b < 0", BinaryOp::Less),
+        ("a < b <=> c", BinaryOp::Less),
+        ("a <=> b == c", BinaryOp::Equal),
+        ("a << 1 <=> b + 1", BinaryOp::ThreeWay),
+        ("a <=> b <=> c", BinaryOp::ThreeWay),
+        ("f<a <=> b> <=> c", BinaryOp::ThreeWay),
+    ] {
+        let expression = cpp(source);
+        assert_eq!(
+            expression.canonical(HostLanguage::Cpp).to_string(),
+            source,
+            "in {source}"
+        );
+        assert!(
+            matches!(expression.kind, ExprKind::Binary { op, .. } if op == operator),
+            "in {source}"
+        );
+    }
+    let is_accepted = |standard| {
+        parse_expression_with_profile("a <=> b", HostLanguageProfile::Cpp(standard)).is_ok()
+    };
+    assert!(is_accepted(CppStandard::Cpp20));
+    assert!(!is_accepted(CppStandard::Cpp17));
+    assert_rejected(HostLanguage::C, &["a <=> b"]);
+}
+
+#[test]
 fn rejects_unknown_syntax_instead_of_creating_opaque_node() {
     let error = parse_expression("a @ b", HostLanguage::Cpp).unwrap_err();
     assert!(matches!(error.kind, ParseErrorKind::Lexical(_)));

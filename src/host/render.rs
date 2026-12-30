@@ -462,6 +462,7 @@ impl Renderer {
                 | BinaryOp::LessEqual
                 | BinaryOp::Greater
                 | BinaryOp::GreaterEqual => 16,
+                BinaryOp::ThreeWay => 17,
                 BinaryOp::ShiftLeft | BinaryOp::ShiftRight => 18,
                 BinaryOp::Add | BinaryOp::Subtract => 20,
                 BinaryOp::Multiply | BinaryOp::Divide | BinaryOp::Remainder => 22,
@@ -488,6 +489,7 @@ impl Renderer {
                 BinaryOp::MemberPointerDot
                 | BinaryOp::MemberPointerArrow
                 | BinaryOp::Remainder
+                | BinaryOp::ThreeWay
                 | BinaryOp::ShiftLeft
                 | BinaryOp::ShiftRight
                 | BinaryOp::BitwiseAnd
@@ -529,6 +531,7 @@ impl Renderer {
             BinaryOp::LessEqual => "<=",
             BinaryOp::Greater => ">",
             BinaryOp::GreaterEqual => ">=",
+            BinaryOp::ThreeWay => "<=>",
             BinaryOp::Equal => "==",
             BinaryOp::NotEqual if self.language == HostLanguage::Fortran => "/=",
             BinaryOp::NotEqual => "!=",

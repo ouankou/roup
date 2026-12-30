@@ -112,6 +112,7 @@ pub enum TokenKind {
     LessEqual,
     Greater,
     GreaterEqual,
+    ThreeWay,
     ShiftLeft,
     ShiftRight,
     PlusPlus,
@@ -200,6 +201,7 @@ impl TokenKind {
             TokenKind::LessEqual => "`<=`",
             TokenKind::Greater => "`>`",
             TokenKind::GreaterEqual => "`>=`",
+            TokenKind::ThreeWay => "`<=>`",
             TokenKind::ShiftLeft => "`<<`",
             TokenKind::ShiftRight => "`>>`",
             TokenKind::PlusPlus => "`++`",
@@ -359,6 +361,10 @@ impl<'a> Lexer<'a> {
                         | CppStandard::Cpp23
                 )
         )
+    }
+
+    fn supports_three_way_comparison(&self) -> bool {
+        matches!(self.profile, HostLanguageProfile::Cpp(standard) if standard >= CppStandard::Cpp20)
     }
 
     fn supports_long_long_suffix(&self) -> bool {
@@ -1313,6 +1319,9 @@ impl<'a> Lexer<'a> {
         if self.language == HostLanguage::Fortran {
             symbol!("**", TokenKind::Power);
             symbol!("//", TokenKind::Concat);
+        }
+        if self.supports_three_way_comparison() {
+            symbol!("<=>", TokenKind::ThreeWay);
         }
         symbol!("<=", TokenKind::LessEqual);
         symbol!(">=", TokenKind::GreaterEqual);
