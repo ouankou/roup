@@ -282,7 +282,6 @@ fn openacc_local_unique_and_atomic_clause_sets_are_enforced() {
 fn openacc_required_forms_respect_historical_optional_clause_lists() {
     for source in [
         "#pragma acc data",
-        "#pragma acc host_data",
         "#pragma acc routine",
         "#pragma acc enter data if(enabled)",
         "#pragma acc exit data if(enabled)",
@@ -298,6 +297,8 @@ fn openacc_required_forms_respect_historical_optional_clause_lists() {
         "#pragma acc declare",
         "#pragma acc enter data",
         "#pragma acc exit data",
+        "#pragma acc host_data",
+        "#pragma acc host_data if_present",
         "#pragma acc set",
         "#pragma acc update",
     ] {

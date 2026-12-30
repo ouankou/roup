@@ -24,6 +24,7 @@ pub mod feature_availability;
 pub mod host;
 pub mod ir;
 pub mod keyword;
+mod openacc_rules;
 mod openmp_rules;
 mod parser;
 pub mod source;

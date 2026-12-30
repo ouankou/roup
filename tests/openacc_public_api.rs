@@ -135,7 +135,10 @@ fn standardized_clause_families_build_expected_typed_kinds() {
             "#pragma acc host_data use_device(ptr)",
             AccClauseKind::UseDevice,
         ),
-        ("#pragma acc host_data if_present", AccClauseKind::IfPresent),
+        (
+            "#pragma acc host_data use_device(p) if_present",
+            AccClauseKind::IfPresent,
+        ),
         ("#pragma acc atomic read", AccClauseKind::Read),
         ("#pragma acc atomic write", AccClauseKind::Write),
         ("#pragma acc atomic capture", AccClauseKind::Capture),
@@ -184,13 +187,13 @@ fn modifiers_are_typed_and_follow_c_case_rules() {
     };
     assert_eq!(copy.modifiers(), &[AccDataModifier::Zero]);
 
-    let parsed = parse("#pragma acc parallel loop gang(num: 4)").unwrap();
+    let parsed = parse("#pragma acc kernels loop gang(num: 4)").unwrap();
     let AccClausePayload::Gang(gang) = parsed.directive().clauses()[0].payload() else {
         panic!("expected gang payload");
     };
     assert!(matches!(gang.arguments(), [AccGangArgument::Num(_)]));
 
-    let parsed = parse("#pragma acc parallel loop vector(length: 32)").unwrap();
+    let parsed = parse("#pragma acc kernels loop vector(length: 32)").unwrap();
     let AccClausePayload::Vector(vector) = parsed.directive().clauses()[0].payload() else {
         panic!("expected vector payload");
     };
@@ -204,7 +207,7 @@ fn modifiers_are_typed_and_follow_c_case_rules() {
 
     for malformed in [
         "#pragma acc parallel copyin(ReadOnly: a)",
-        "#pragma acc parallel loop gang(NUM: 4)",
+        "#pragma acc kernels loop gang(NUM: 4)",
         "#pragma acc loop reduction(MIN: x)",
     ] {
         assert!(parse(malformed).is_err(), "accepted {malformed:?}");

@@ -19,6 +19,7 @@ use crate::ir::{
     ClauseItem, DefaultmapCategory, Expression, Identifier, OmpApplyLoopKind, OmpClausePayload,
     OmpCount, OmpImpexType, OmpLocator, OmpParameterListItem, RequireModifier, ScheduleModifier,
 };
+use crate::openacc_rules::{self, second_clause};
 use crate::openmp_rules::{
     ended_directive, has_leaf, is_constituent, is_loop_nest_associated, paired_end_directive,
     permits_clause,
@@ -1833,7 +1834,8 @@ pub fn validate_openacc(
 
     validate_openacc_clause_sets(directive)?;
     validate_openacc_device_type_segments(directive)?;
-    validate_openacc_required_clauses(directive, span)
+    validate_openacc_required_clauses(directive, span)?;
+    openacc_rules::validate(directive)
 }
 
 fn validate_openacc_directive_specific_shape(
@@ -4410,7 +4412,7 @@ fn require_integer_expression(
     }
 }
 
-fn obvious_integer_evaluation(expression: &Expression) -> Option<IntegerEvaluation> {
+pub(crate) fn obvious_integer_evaluation(expression: &Expression) -> Option<IntegerEvaluation> {
     use crate::host::{ExprKind, Literal, UnaryOp};
 
     fn classify(expression: &crate::host::Expr) -> Option<IntegerEvaluation> {
@@ -5547,8 +5549,7 @@ fn validate_openacc_clause_sets(directive: &AccDirective) -> Result<(), Diagnost
             | AccDirectiveKind::Atomic
             | AccDirectiveKind::Update
     );
-    if if_is_unique
-        && let Some(repeated) = second_acc_clause(directive.clauses(), &[AccClauseKind::If])
+    if if_is_unique && let Some(repeated) = second_clause(directive.clauses(), &[AccClauseKind::If])
     {
         return Err(Diagnostic::new(
             DiagnosticCode::DuplicateClause,
@@ -5568,7 +5569,7 @@ fn validate_openacc_clause_sets(directive: &AccDirective) -> Result<(), Diagnost
             | AccDirectiveKind::Data
     );
     if default_is_unique
-        && let Some(repeated) = second_acc_clause(directive.clauses(), &[AccClauseKind::Default])
+        && let Some(repeated) = second_clause(directive.clauses(), &[AccClauseKind::Default])
     {
         return Err(Diagnostic::new(
             DiagnosticCode::DuplicateClause,
@@ -5584,7 +5585,7 @@ fn validate_openacc_clause_sets(directive: &AccDirective) -> Result<(), Diagnost
         AccClauseKind::Write,
     ];
     if directive.kind() == AccDirectiveKind::Atomic
-        && let Some(other) = second_acc_clause(directive.clauses(), &actions)
+        && let Some(other) = second_clause(directive.clauses(), &actions)
     {
         return Err(Diagnostic::new(
             DiagnosticCode::ConflictingClauses,
@@ -5601,9 +5602,6 @@ fn validate_openacc_device_type_segments(directive: &AccDirective) -> Result<(),
         return Ok(());
     }
 
-    let mut defaults = Vec::new();
-    let mut segments: Vec<Vec<&AccClause>> = Vec::new();
-    let mut current_segment = None;
     let mut seen_device_types = Vec::<AccDeviceType>::new();
     for clause in directive.clauses() {
         if clause.kind() == AccClauseKind::DeviceType {
@@ -5626,32 +5624,18 @@ fn validate_openacc_device_type_segments(directive: &AccDirective) -> Result<(),
                 }
                 seen_device_types.push(device_type.clone());
             }
-            segments.push(Vec::new());
-            current_segment = Some(segments.len() - 1);
-            continue;
-        }
-        if let Some(index) = current_segment {
-            if !openacc_clause_may_follow_device_type(directive.kind(), clause.kind()) {
-                return Err(Diagnostic::new(
-                    DiagnosticCode::ClauseNotAllowed,
-                    clause.span(),
-                    format!(
-                        "OpenACC clause {:?} may not follow device_type on {:?}",
-                        clause.kind(),
-                        directive.kind()
-                    ),
-                ));
-            }
-            segments[index].push(clause);
-        } else {
-            defaults.push(clause);
-        }
-    }
-
-    if directive.kind() == AccDirectiveKind::Routine {
-        validate_openacc_routine_parallelism(&defaults)?;
-        for segment in &segments {
-            validate_openacc_effective_routine_parallelism(&defaults, segment)?;
+        } else if !seen_device_types.is_empty()
+            && !openacc_clause_may_follow_device_type(directive.kind(), clause.kind())
+        {
+            return Err(Diagnostic::new(
+                DiagnosticCode::ClauseNotAllowed,
+                clause.span(),
+                format!(
+                    "OpenACC clause {:?} may not follow device_type on {:?}",
+                    clause.kind(),
+                    directive.kind()
+                ),
+            ));
         }
     }
     Ok(())
@@ -5704,60 +5688,6 @@ fn openacc_clause_may_follow_device_type(
     }
 }
 
-const ROUTINE_PARALLELISM: [AccClauseKind; 4] = [
-    AccClauseKind::Gang,
-    AccClauseKind::Worker,
-    AccClauseKind::Vector,
-    AccClauseKind::Seq,
-];
-
-fn validate_openacc_routine_parallelism(clauses: &[&AccClause]) -> Result<(), Diagnostic> {
-    match second_acc_clause(clauses.iter().copied(), &ROUTINE_PARALLELISM) {
-        Some(other) => Err(Diagnostic::new(
-            DiagnosticCode::ConflictingClauses,
-            other.span(),
-            "OpenACC routine permits only one of gang, worker, vector, or seq per device type",
-        )),
-        None => Ok(()),
-    }
-}
-
-fn validate_openacc_effective_routine_parallelism(
-    defaults: &[&AccClause],
-    specific: &[&AccClause],
-) -> Result<(), Diagnostic> {
-    // A clause for the device type replaces the default one of its kind.
-    let effective = defaults
-        .iter()
-        .filter(|default| {
-            specific
-                .iter()
-                .all(|clause| clause.kind() != default.kind())
-        })
-        .chain(specific)
-        .copied();
-    match second_acc_clause(effective, &ROUTINE_PARALLELISM) {
-        Some(other) => Err(Diagnostic::new(
-            DiagnosticCode::ConflictingClauses,
-            other.span(),
-            "OpenACC routine has conflicting effective parallelism clauses for a device type",
-        )),
-        None => Ok(()),
-    }
-}
-
-/// The second clause of these kinds, which breaks the rule that only one is
-/// allowed.
-fn second_acc_clause<'a>(
-    clauses: impl IntoIterator<Item = &'a AccClause>,
-    kinds: &[AccClauseKind],
-) -> Option<&'a AccClause> {
-    clauses
-        .into_iter()
-        .filter(|clause| kinds.contains(&clause.kind()))
-        .nth(1)
-}
-
 fn validate_openacc_required_clauses(
     directive: &AccDirective,
     span: Span,
@@ -5768,9 +5698,9 @@ fn validate_openacc_required_clauses(
             .iter()
             .any(|clause| kinds.contains(&clause.kind()))
     };
-    // Cumulative acceptance deliberately retains bare `data`, `host_data`,
-    // and `routine`: their earlier standardized grammars made the relevant
-    // clause list optional. The directives below never had a bare form.
+    // Cumulative acceptance deliberately retains `data`, `enter data`, `exit
+    // data` and `routine` with other clauses than the ones that later versions
+    // require.
     if directive.kind() == AccDirectiveKind::Declare && directive.clauses().is_empty() {
         return Err(Diagnostic::new(
             DiagnosticCode::MissingRequiredClause,
@@ -5787,6 +5717,13 @@ fn validate_openacc_required_clauses(
             DiagnosticCode::MissingRequiredClause,
             span,
             "OpenACC enter data and exit data require a nonempty clause list",
+        ));
+    }
+    if directive.kind() == AccDirectiveKind::HostData && !has_any(&[AccClauseKind::UseDevice]) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::MissingRequiredClause,
+            span,
+            "OpenACC host_data requires use_device",
         ));
     }
     if directive.kind() == AccDirectiveKind::Update

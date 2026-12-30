@@ -131,11 +131,16 @@
 #pragma acc exit data wait(queues: devnum::b, devnum::queues::c)
   ! InvalidClause
 #pragma acc parallel loop gang(num: 1)
+  ? InvalidClause
 #pragma acc parallel loop gang(num : 1)
+  ? InvalidClause
 #pragma acc parallel loop gang( dim :  2 )
 #pragma acc host_data if(5)
+  ? MissingRequiredClause
 #pragma acc host_data if(x==3)
+  ? MissingRequiredClause
 #pragma acc host_data if(5) if_present
+  ? MissingRequiredClause
 #pragma acc host_data use_device(a, b, c)
 #pragma acc host_data use_device(a, b, c) if(5) if_present
 #pragma acc host_data use_device(a, b, c) use_device(a, b, c, d) if(5) if_present if_present
@@ -529,7 +534,9 @@
 #pragma acc parallel wait wait(a, b, c) wait wait(d) wait wait(d) wait(a, c, d)
 #pragma acc parallel loop gang worker private(a, b, c)
 #pragma acc parallel loop gang worker(num : 6)
+  ? InvalidClause
 #pragma acc parallel loop gang worker( 16 )
+  ? InvalidClause
 #pragma acc parallel loop private(a, b, c) num_gangs(6)
 #pragma acc parallel loop async(5)
 #pragma acc parallel loop attach(a, b, c)
@@ -652,21 +659,34 @@
 #pragma acc parallel loop independent independent
 #pragma acc parallel loop seq
 #pragma acc parallel loop vector(length : a)
+  ? InvalidClause
 #pragma acc parallel loop vector(length : a) vector(length : b)
+  ? InvalidClause
 #pragma acc parallel loop vector(length : a) vector(length : a)
+  ? InvalidClause
 #pragma acc parallel loop vector(c) vector(length : c)
+  ? InvalidClause
 #pragma acc parallel loop vector(c) vector(b)
+  ? InvalidClause
 #pragma acc parallel loop vector(c) vector(c)
+  ? InvalidClause
 #pragma acc parallel loop worker(num : a)
+  ? InvalidClause
 #pragma acc parallel loop worker(num : a) worker(num : b)
+  ? InvalidClause
 #pragma acc parallel loop worker(num : a) worker(num : a)
+  ? InvalidClause
 #pragma acc parallel loop worker(c) worker(num: c)
+  ? InvalidClause
 #pragma acc parallel loop worker(c) worker(b)
+  ? InvalidClause
 #pragma acc parallel loop worker(c) worker(c)
+  ? InvalidClause
 #pragma acc parallel loop tile(1)
 #pragma acc parallel loop tile(1) tile(2)
 #pragma acc parallel loop tile(1) tile(1) tile(2)
 #pragma acc parallel loop tile(1) tile(1) tile(2) worker(num: a) worker(num : 5) independent collapse(1)
+  ? InvalidClause
 #pragma acc routine gang
 #pragma acc routine gang ( dim: 2 )
 #pragma acc routine worker
@@ -885,29 +905,44 @@
 #pragma acc serial loop independent independent
 #pragma acc serial loop seq
 #pragma acc serial loop vector(length : a)
+  ? InvalidClause
 #pragma acc serial loop vector(length : a) vector(length : b)
+  ? InvalidClause
 #pragma acc serial loop vector(length : a) vector(length : a)
+  ? InvalidClause
 #pragma acc serial loop vector(c) vector(length : c)
+  ? InvalidClause
 #pragma acc serial loop vector(c) vector(b)
+  ? InvalidClause
 #pragma acc serial loop vector(c) vector(c)
+  ? InvalidClause
 #pragma acc serial loop worker(num : a)
+  ? InvalidClause
 #pragma acc serial loop worker(num : a) worker(num : b)
+  ? InvalidClause
 #pragma acc serial loop worker(num : a) worker(num : a)
+  ? InvalidClause
 #pragma acc serial loop worker(c) worker(num: c)
+  ? InvalidClause
 #pragma acc serial loop worker(c) worker(b)
+  ? InvalidClause
 #pragma acc serial loop worker(c) worker(c)
+  ? InvalidClause
 #pragma acc serial loop tile(1)
 #pragma acc serial loop tile(1) tile(2)
 #pragma acc serial loop tile(1) tile(1) tile(2)
 #pragma acc serial loop tile(1) tile(1) tile(2) worker(num: a) worker(num : 5) independent collapse(1)
+  ? InvalidClause
 #pragma acc set default_async(3)
 #pragma acc set default_async(3) default_async(3) default_async(4)
+  ? DuplicateClause
 #pragma acc set device_type(a, b, c)
 #pragma acc set if(5)
   ? MissingRequiredClause
 #pragma acc set if(x==3)
   ? MissingRequiredClause
 #pragma acc set device_num(3) device_num(3) device_num(4)
+  ? DuplicateClause
 #pragma acc shutdown device_type(a, b, c)
 #pragma acc shutdown if(5)
 #pragma acc shutdown if(x==3)
@@ -1095,9 +1130,12 @@
 !$acc exit data wait(queues: devnum::b, devnum::queues::c)
   ! InvalidClause
 !$acc host_data if(5)
+  ? MissingRequiredClause
 !$acc end host_data
 !$acc host_data if(x==3)
+  ? MissingRequiredClause
 !$acc host_data if(5) if_present
+  ? MissingRequiredClause
 !$acc host_data use_device(a, b, c)
 !$acc host_data use_device(a, b, c) if(5) if_present
 !$acc host_data use_device(a, b, c) use_device(a, b, c, d) if(5) if_present if_present
@@ -1504,7 +1542,9 @@
 !$acc end parallel
 !$acc parallel loop gang worker private(a, b, c)
 !$acc parallel loop gang worker(num : 6)
+  ? InvalidClause
 !$acc parallel loop gang worker( 16 )
+  ? InvalidClause
 !$acc parallel loop private(a, b, c) num_gangs(6)
 !$acc parallel loop async(5)
 !$acc parallel loop attach(a, b, c)
@@ -1636,21 +1676,34 @@
 !$acc parallel loop independent independent
 !$acc parallel loop seq
 !$acc parallel loop vector(length : a)
+  ? InvalidClause
 !$acc parallel loop vector(length : a) vector(length : b)
+  ? InvalidClause
 !$acc parallel loop vector(length : a) vector(length : a)
+  ? InvalidClause
 !$acc parallel loop vector(c) vector(length : c)
+  ? InvalidClause
 !$acc parallel loop vector(c) vector(b)
+  ? InvalidClause
 !$acc parallel loop vector(c) vector(c)
+  ? InvalidClause
 !$acc parallel loop worker(num : a)
+  ? InvalidClause
 !$acc parallel loop worker(num : a) worker(num : b)
+  ? InvalidClause
 !$acc parallel loop worker(num : a) worker(num : a)
+  ? InvalidClause
 !$acc parallel loop worker(c) worker(num: c)
+  ? InvalidClause
 !$acc parallel loop worker(c) worker(b)
+  ? InvalidClause
 !$acc parallel loop worker(c) worker(c)
+  ? InvalidClause
 !$acc parallel loop tile(1)
 !$acc parallel loop tile(1) tile(2)
 !$acc parallel loop tile(1) tile(1) tile(2)
 !$acc parallel loop tile(1) tile(1) tile(2) worker(num: a) worker(num : 5) independent collapse(1)
+  ? InvalidClause
 !$acc end parallel loop
 !$acc routine gang
 !$acc routine gang ( dim: 2 )
@@ -1889,30 +1942,45 @@
 !$acc serial loop independent independent
 !$acc serial loop seq
 !$acc serial loop vector(length : a)
+  ? InvalidClause
 !$acc serial loop vector(length : a) vector(length : b)
+  ? InvalidClause
 !$acc serial loop vector(length : a) vector(length : a)
+  ? InvalidClause
 !$acc serial loop vector(c) vector(length : c)
+  ? InvalidClause
 !$acc serial loop vector(c) vector(b)
+  ? InvalidClause
 !$acc serial loop vector(c) vector(c)
+  ? InvalidClause
 !$acc serial loop worker(num : a)
+  ? InvalidClause
 !$acc serial loop worker(num : a) worker(num : b)
+  ? InvalidClause
 !$acc serial loop worker(num : a) worker(num : a)
+  ? InvalidClause
 !$acc serial loop worker(c) worker(num: c)
+  ? InvalidClause
 !$acc serial loop worker(c) worker(b)
+  ? InvalidClause
 !$acc serial loop worker(c) worker(c)
+  ? InvalidClause
 !$acc serial loop tile(1)
 !$acc serial loop tile(1) tile(2)
 !$acc serial loop tile(1) tile(1) tile(2)
 !$acc serial loop tile(1) tile(1) tile(2) worker(num: a) worker(num : 5) independent collapse(1)
+  ? InvalidClause
 !$acc end serial loop
 !$acc set default_async(3)
 !$acc set default_async(3) default_async(3) default_async(4)
+  ? DuplicateClause
 !$acc set device_type(a, b, c)
 !$acc set if(5)
   ? MissingRequiredClause
 !$acc set if(x==3)
   ? MissingRequiredClause
 !$acc set device_num(3) device_num(3) device_num(4)
+  ? DuplicateClause
 !$acc shutdown device_type(a, b, c)
 !$acc shutdown if(5)
 !$acc shutdown if(x==3)
