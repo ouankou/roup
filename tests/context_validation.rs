@@ -319,15 +319,18 @@ fn openacc_exact_policy_intersects_clause_introductions() {
         .expect("OpenACC 2.5 accepts finalize");
     let error = acc_two_five
         .parse("#pragma acc data no_create(a)")
-        .expect_err("no_create was introduced in OpenACC 2.7");
+        .expect_err("no_create was introduced in OpenACC 2.6");
     assert_eq!(error.code(), DiagnosticCode::NotAvailableInVersion);
 
     let acc_two_six = OpenAccConfig::exact(OpenAccVersion::V2_6, c23(), SourceForm::Pragma)
         .unwrap()
         .parser();
-    let error = acc_two_six
+    acc_two_six
         .parse("#pragma acc data no_create(a)")
-        .expect_err("OpenACC 2.6 predates no_create");
+        .expect("OpenACC 2.6 accepts no_create");
+    let error = acc_two_six
+        .parse("#pragma acc parallel self(a)")
+        .expect_err("self was added to compute constructs in OpenACC 2.7");
     assert_eq!(error.code(), DiagnosticCode::NotAvailableInVersion);
 
     let acc_two_seven = OpenAccConfig::exact(OpenAccVersion::V2_7, c23(), SourceForm::Pragma)
