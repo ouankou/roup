@@ -12,8 +12,9 @@ use crate::ir::{
     DefaultmapBehavior, DefaultmapCategory, DepobjUpdateDependence, DeviceModifier, DeviceType,
     Expression, ExtendedAtomicKind, FirstprivateModifier, GrainsizeModifier, Identifier,
     IntegerRange, LastprivateModifier, LinearModifier, LinearSourceSyntax, MemoryOrder,
-    MemscopeKind, NumTasksModifier, OmpClausePayload, OmpCount, OrderKind, OrderModifier, ProcBind,
-    RequireModifier, ScanClauseMode, ScheduleKind, ScheduleModifier, SeverityKind, ThreadsetKind,
+    MemscopeKind, NumTasksModifier, OmpClausePayload, OmpCount, OmpImpexConstant, OmpImpexType,
+    OrderKind, OrderModifier, ProcBind, RequireModifier, ScanClauseMode, ScheduleKind,
+    ScheduleModifier, SeverityKind, ThreadsetKind,
 };
 use crate::keyword::Keyword;
 use crate::openmp_rules;
@@ -184,7 +185,7 @@ impl Parser<'_> {
                 width: self.optional(has_argument, Self::value)?,
             },
             Kind::Transparent => OmpClausePayload::Transparent {
-                impex_type: self.optional(has_argument, Self::value)?,
+                impex_type: self.optional(has_argument, Self::impex_type)?,
             },
             Kind::GraphReset => OmpClausePayload::GraphReset {
                 condition: self.optional(has_argument, Self::value)?,
@@ -531,6 +532,23 @@ impl Parser<'_> {
             return Err(error);
         }
         Ok(value)
+    }
+
+    fn impex_type(&mut self) -> Result<OmpImpexType, ParseError> {
+        let constant = match self.kind().keyword() {
+            Some(Keyword::OmpNotImpex) => Some(OmpImpexConstant::NotImpex),
+            Some(Keyword::OmpImport) => Some(OmpImpexConstant::Import),
+            Some(Keyword::OmpExport) => Some(OmpImpexConstant::Export),
+            Some(Keyword::OmpImpex) => Some(OmpImpexConstant::Impex),
+            _ => None,
+        };
+        let value = self.value()?;
+        Ok(match constant {
+            Some(constant) if value.ast().simple_identifier().is_some() => {
+                OmpImpexType::Constant(constant)
+            }
+            _ => OmpImpexType::Expression(value),
+        })
     }
 
     fn memory_order_name(&mut self) -> Result<MemoryOrder, ParseError> {
