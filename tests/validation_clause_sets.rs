@@ -179,6 +179,31 @@ fn openmp_if_targets_and_defaultmap_categories_cannot_overlap() {
 }
 
 #[test]
+fn openmp_if_clauses_for_different_constructs_conflict_instead_of_repeating() {
+    for (source, code) in [
+        (
+            "#pragma omp parallel if(first) if(second)",
+            DiagnosticCode::DuplicateClause,
+        ),
+        (
+            "#pragma omp parallel if(parallel: first) if(parallel: second)",
+            DiagnosticCode::DuplicateClause,
+        ),
+        (
+            "#pragma omp parallel if(parallel: first) if(second)",
+            DiagnosticCode::ConflictingClauses,
+        ),
+        (
+            "#pragma omp target parallel if(target parallel: first) if(target: second)",
+            DiagnosticCode::ConflictingClauses,
+        ),
+    ] {
+        let error = omp().parse(source).unwrap_err();
+        assert_eq!(error.code(), code, "{source}");
+    }
+}
+
+#[test]
 fn openmp_default_categories_are_independently_repeatable_but_cannot_overlap() {
     omp()
         .parse("#pragma omp target default(private: scalar) default(firstprivate: aggregate)")

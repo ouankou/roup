@@ -1154,10 +1154,14 @@ pub fn validate_openmp(
                 .iter()
                 .filter(|previous| matches!(previous.payload(), OmpClausePayload::If { .. }))
                 .map(|previous| previous.directive_name_modifier())
-                .any(|previous| omp_if_targets_overlap(directive.kind(), previous, modifier));
-            if overlapping_modifier {
+                .find(|previous| omp_if_targets_overlap(directive.kind(), *previous, modifier));
+            if let Some(previous) = overlapping_modifier {
                 return Err(Diagnostic::new(
-                    DiagnosticCode::DuplicateClause,
+                    if previous == modifier {
+                        DiagnosticCode::DuplicateClause
+                    } else {
+                        DiagnosticCode::ConflictingClauses
+                    },
                     span,
                     match modifier {
                         Some(modifier) => format!(
