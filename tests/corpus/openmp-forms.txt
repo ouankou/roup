@@ -91,6 +91,10 @@
 #pragma omp cancel if(stop) parallel
 #pragma omp cancel sections(true), if(stop)
 #pragma omp cancellation point taskgroup(false)
+#pragma omp metadirective when(user={condition(1)} : metadirective otherwise(parallel))
+  ? InvalidClause
+#pragma omp metadirective when(construct={simd(simdlen(4))} : parallel)
+  ? InvalidClause
 [C18]
 #pragma omp parallel if(sizeof(int (*)()))
 [C++]

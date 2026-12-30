@@ -55,7 +55,7 @@ fn nested_directive_variants_receive_full_legality_validation() {
 #[test]
 fn construct_selector_properties_receive_clause_validation() {
     let invalid =
-        "#pragma omp metadirective when(construct={simd(simdlen(4) simdlen(8))}: parallel)";
+        "#pragma omp declare variant(fast) match(construct={simd(simdlen(4) simdlen(8))})";
     assert_eq!(
         parser()
             .parse(invalid)
@@ -65,18 +65,19 @@ fn construct_selector_properties_receive_clause_validation() {
     );
 
     parser()
-        .parse("#pragma omp metadirective when(construct={simd(simdlen(4))}: parallel)")
+        .parse("#pragma omp declare variant(fast) match(construct={simd(simdlen(4))})")
         .expect("one valid simd property must remain accepted");
 }
 
 #[test]
 fn metadirective_nesting_limit_is_a_hard_error() {
     let limit = usize::from(MAX_STRUCTURAL_NESTING_DEPTH);
+    // Variants that are metadirectives break a rule, but they are parsed.
     parser()
-        .parse(&nested_metadirective(limit))
+        .parse_leniently(&nested_metadirective(limit))
         .expect("the documented nesting limit must parse");
     let error = parser()
-        .parse(&nested_metadirective(limit + 1))
+        .parse_leniently(&nested_metadirective(limit + 1))
         .expect_err("one level beyond the nesting limit must fail");
     assert!(error.message().contains("nesting limit exceeded"));
 }
