@@ -140,8 +140,8 @@ fn metadirective_nested_spans_keep_the_outer_physical_source() {
 #[test]
 fn construct_selector_parses_properties_without_reconstructed_source() {
     let source = concat!(
-        "#pragma omp metadirective when(construct={si\\\n",
-        "md(simdlen(4))}: parallel)"
+        "#pragma omp declare variant(fast) match(construct={si\\\n",
+        "md(simdlen(4))})"
     );
     let parsed = OpenMpConfig::new(c23(), SourceForm::Pragma)
         .unwrap()

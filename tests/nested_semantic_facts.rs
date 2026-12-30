@@ -45,9 +45,10 @@ fn nested_metadirective_and_construct_facts_are_required() {
         )
         .unwrap();
 
-    let construct = "#pragma omp metadirective when(construct={simd(simdlen(n))}: parallel)";
+    let construct = "#pragma omp declare variant(fast) match(construct={simd(simdlen(n))})";
+    let positioned = SemanticFacts::new().with_declaration_position(true);
     let error = parser()
-        .parse_with_facts(construct, &SemanticFacts::new())
+        .parse_with_facts(construct, &positioned)
         .unwrap_err();
     assert_eq!(error.code(), DiagnosticCode::MissingSemanticFact);
 
@@ -59,8 +60,7 @@ fn nested_metadirective_and_construct_facts_are_required() {
     parser()
         .parse_with_facts(
             construct,
-            &SemanticFacts::new()
-                .with_integer_evaluation(simdlen, IntegerEvaluation::NonNegative(4)),
+            &positioned.with_integer_evaluation(simdlen, IntegerEvaluation::NonNegative(4)),
         )
         .unwrap();
 }

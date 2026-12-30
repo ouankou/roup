@@ -193,6 +193,38 @@ fn the_simd_trait_has_the_clauses_of_declare_simd() {
 }
 
 #[test]
+fn a_variant_is_no_metadirective() {
+    for (clause, code, part) in [
+        (
+            "when(user={condition(n > 1)}: metadirective otherwise(parallel))",
+            DiagnosticCode::InvalidClause,
+            "metadirective",
+        ),
+        (
+            "otherwise(begin declare variant match(user={condition(1)}))",
+            DiagnosticCode::InvalidClause,
+            "begin declare variant",
+        ),
+        (
+            "when(construct={simd(simdlen(4))}: parallel)",
+            DiagnosticCode::InvalidClause,
+            "simd",
+        ),
+    ] {
+        broken(
+            C,
+            &format!("#pragma omp metadirective {clause}"),
+            code,
+            part,
+        );
+    }
+    valid(
+        C,
+        "#pragma omp metadirective when(construct={simd}: nothing) otherwise(parallel)",
+    );
+}
+
+#[test]
 fn cancel_has_one_construct() {
     let versions = |source: &str| valid(C, source).compatible_versions();
     let since = VersionSet::since;

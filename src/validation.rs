@@ -1181,6 +1181,23 @@ pub fn validate_openmp(
 
         if let OmpClausePayload::MetadirectiveSelector { selector, .. } = clause.payload() {
             if let Some(nested) = selector.nested_directive() {
+                if matches!(
+                    nested.kind(),
+                    OmpDirectiveKind::BeginDeclareVariant
+                        | OmpDirectiveKind::BeginMetadirective
+                        | OmpDirectiveKind::EndDeclareVariant
+                        | OmpDirectiveKind::EndMetadirective
+                        | OmpDirectiveKind::Metadirective
+                ) {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::InvalidClause,
+                        nested.span(),
+                        format!(
+                            "{} is not allowed as a variant of a metadirective",
+                            nested.kind().as_str()
+                        ),
+                    ));
+                }
                 validate_openmp(nested, _policy, nested.span())?;
             }
             for entry in selector.entries() {
@@ -1189,6 +1206,13 @@ pub fn validate_openmp(
                 };
                 for construct in constructs {
                     if let Some(properties) = construct.simd_properties() {
+                        if clause.kind() == OmpClauseKind::When {
+                            return Err(Diagnostic::new(
+                                DiagnosticCode::InvalidClause,
+                                properties.span(),
+                                "the simd trait of a when clause has no properties",
+                            ));
+                        }
                         validate_openmp(&properties, _policy, properties.span())?;
                     }
                 }
