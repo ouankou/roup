@@ -363,9 +363,29 @@ fn openacc_clause_usage_additions_are_versioned() {
             "#pragma acc parallel self(x)",
         ),
         (
+            OpenAccVersion::V2_5,
             OpenAccVersion::V2_6,
-            OpenAccVersion::V2_7,
-            "#pragma acc host_data if(x)",
+            "#pragma acc host_data use_device(p) if(x)",
+        ),
+        (
+            OpenAccVersion::V2_5,
+            OpenAccVersion::V2_6,
+            "#pragma acc host_data use_device(p) if_present",
+        ),
+        (
+            OpenAccVersion::V2_5,
+            OpenAccVersion::V2_6,
+            "#pragma acc kernels no_create(a)",
+        ),
+        (
+            OpenAccVersion::V2_5,
+            OpenAccVersion::V2_6,
+            "#pragma acc enter data attach(a)",
+        ),
+        (
+            OpenAccVersion::V2_5,
+            OpenAccVersion::V2_6,
+            "#pragma acc exit data detach(a)",
         ),
         (
             OpenAccVersion::V2_7,

@@ -451,22 +451,22 @@ fn exact_versions_are_ceilings() {
     acc_two_six
         .parse("#pragma acc serial")
         .expect("OpenACC 2.6 introduced serial");
-    let error = acc_two_six
+    let error = acc_two_five
         .parse("#pragma acc data no_create(a)")
-        .expect_err("OpenACC 2.6 has no no_create");
+        .expect_err("OpenACC 2.5 has no no_create");
     assert_eq!(error.code(), DiagnosticCode::NotAvailableInVersion);
     let versioned = acc()
         .parse("#pragma acc data no_create(a)")
-        .expect("the union policy accepts standardized OpenACC 2.7 syntax");
+        .expect("the union policy accepts standardized OpenACC 2.6 syntax");
     assert!(
         !versioned
             .compatible_versions()
-            .contains(OpenAccVersion::V2_6)
+            .contains(OpenAccVersion::V2_5)
     );
     assert!(
         versioned
             .compatible_versions()
-            .contains(OpenAccVersion::V2_7)
+            .contains(OpenAccVersion::V2_6)
     );
 }
 

@@ -983,10 +983,10 @@ pub const fn openacc_clause_availability(
         // OpenACC 2.5 added set/default-async selection and finalize.
         C::DefaultAsync | C::DeviceNum | C::Finalize => acc(V::V2_5),
 
-        // OpenACC 2.5 added if_present to update. OpenACC 2.7 then added
+        // OpenACC 2.5 added if_present to update. OpenACC 2.6 then added
         // no_create and attach/detach (and extended if_present to host_data).
         C::IfPresent => acc(V::V2_5),
-        C::Attach | C::Detach | C::NoCreate => acc(V::V2_7),
+        C::Attach | C::Detach | C::NoCreate => acc(V::V2_6),
     }
 }
 
@@ -1114,7 +1114,7 @@ fn openacc_clause_usage_availability(
 
     let introduced = match (directive, clause) {
         (D::Kernels | D::KernelsLoop, C::NumGangs | C::NumWorkers | C::VectorLength) => V::V2_5,
-        (D::HostData, C::If | C::IfPresent) => V::V2_7,
+        (D::HostData, C::If | C::IfPresent) => V::V2_6,
         (D::Data, C::Default) => V::V2_7,
         (directive, C::SelfClause) if is_acc_compute(directive) => V::V2_7,
         (D::Init | D::Shutdown | D::Set | D::Wait, C::If) => V::V3_0,
@@ -1181,8 +1181,8 @@ mod tests {
         let acc_versions = openacc_clause_availability(AccClauseKind::NoCreate)
             .compatible_versions()
             .unwrap();
-        assert!(!acc_versions.contains(OpenAccVersion::V2_6));
-        assert!(acc_versions.contains(OpenAccVersion::V2_7));
+        assert!(!acc_versions.contains(OpenAccVersion::V2_5));
+        assert!(acc_versions.contains(OpenAccVersion::V2_6));
         assert!(acc_versions.contains(OpenAccVersion::V3_4));
     }
 }
