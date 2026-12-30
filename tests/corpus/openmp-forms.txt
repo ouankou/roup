@@ -103,6 +103,7 @@
 #pragma omp parallel reduction(operator| : a) reduction(operator^ : b) reduction(operator&& : c) reduction(N::operator|| : d)
 #pragma omp declare induction(next : int, (float, double)) inductor(omp_var = omp_var + omp_step) collector(omp_step * omp_idx)
 #pragma omp declare simd uniform(this) aligned(this : 64)
+#pragma omp parallel if((a <=> b) >= 0)
 #pragma omp declare variant(f) match(construct={simd(uniform(this), linear(ref(x)), inbranch, simdlen(8))})
 [Fortran, free form]
 !$omp parallel if(a**2 > 1_8 .and. s // 'x' == t .eqv. .not. b .neqv. c .or. 1.5d0 < 2.5_dp .and. 3_k > 1.5e3)

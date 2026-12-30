@@ -233,7 +233,7 @@ fn openacc_contracts() {
 /// These have every form of the trees that the other files lack.
 #[test]
 fn openmp_forms() {
-    check(Dialect::OpenMp, "openmp-forms.txt", 124);
+    check(Dialect::OpenMp, "openmp-forms.txt", 125);
 }
 
 #[test]

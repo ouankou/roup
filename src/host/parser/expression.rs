@@ -700,6 +700,7 @@ impl Parser<'_> {
             TokenKind::LessEqual => (BinaryOp::LessEqual, 16),
             TokenKind::Greater => (BinaryOp::Greater, 16),
             TokenKind::GreaterEqual => (BinaryOp::GreaterEqual, 16),
+            TokenKind::ThreeWay => (BinaryOp::ThreeWay, 17),
             TokenKind::ShiftLeft => (BinaryOp::ShiftLeft, 18),
             TokenKind::ShiftRight => (BinaryOp::ShiftRight, 18),
             TokenKind::Plus => (BinaryOp::Add, 20),
