@@ -146,7 +146,7 @@ fn routine_name_presence_has_one_ast_state() {
     let Some(AccDirectiveParameter::Routine(routine)) = named.directive().parameter() else {
         panic!("expected typed routine parameter");
     };
-    assert_eq!(routine.name().as_str(), "worker_fn");
+    assert_eq!(routine.name().to_string(), "worker_fn");
 
     for source in [
         "#pragma acc routine()",

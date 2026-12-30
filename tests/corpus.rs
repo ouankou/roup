@@ -238,5 +238,5 @@ fn openmp_forms() {
 
 #[test]
 fn openacc_forms() {
-    check(Dialect::OpenAcc, "openacc-forms.txt", 14);
+    check(Dialect::OpenAcc, "openacc-forms.txt", 16);
 }

@@ -3181,7 +3181,7 @@ struct RoupAccDirectiveParameter {
     union {
         RoupAccCacheDirective cache;
         const RoupAccWaitDirective *wait;
-        RoupString routine;
+        RoupQualifiedName routine;
         RoupAccEndKind end;
     };
 };
