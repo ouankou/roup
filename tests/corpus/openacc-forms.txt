@@ -8,6 +8,9 @@
 #pragma acc parallel reduction(| : a) reduction(^ : b) reduction(&& : c) reduction(|| : d)
 #pragma acc routine bind("name") seq
 #pragma acc routine(f) bind(g) device_type(host, multicore, default, nvidia) gang(dim : 1)
+[C++]
+#pragma acc routine(library::half) vector
+#pragma acc routine(::library::Table<int>::find) seq
 [Fortran, free form]
 !$acc parallel reduction(.and. : a) reduction(.or. : b) reduction(.eqv. : c) reduction(.neqv. : d)
 !$acc parallel reduction(iand : a) reduction(ior : b) reduction(ieor : c)

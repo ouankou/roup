@@ -61,9 +61,9 @@ impl Parser<'_> {
                 let (devnum, queues, has_keyword) = self.parenthesized(Self::queues)?;
                 Argument::Wait(Box::new(AccWaitDirective::new(devnum, queues, has_keyword)))
             }
-            Kind::Routine if has_parentheses => Argument::Routine(AccRoutineDirective::new(
-                self.parenthesized(|parser| parser.identifier("name of a routine"))?,
-            )),
+            Kind::Routine if has_parentheses => {
+                Argument::Routine(AccRoutineDirective::new(self.parenthesized(Self::name)?))
+            }
             Kind::End => Argument::End(
                 self.acc_name("name of a directive with an end", AccEndKind::from_words)?,
             ),
@@ -89,12 +89,17 @@ impl Parser<'_> {
 mod tests {
     use super::*;
     use crate::ast::{AccClausePayload, AccDeviceType};
+    use crate::host::NameRoot;
     use crate::parser::parse_openacc;
     use crate::version::{HostLanguage, HostLanguageProfile, SourceForm};
 
     fn pragma(directive: &str) -> AccDirective {
+        pragma_in(HostLanguage::C, directive)
+    }
+
+    fn pragma_in(language: HostLanguage, directive: &str) -> AccDirective {
         let source = format!("#pragma acc {directive}");
-        let host = HostLanguageProfile::latest(HostLanguage::C);
+        let host = HostLanguageProfile::latest(language);
         match parse_openacc(&source, SourceForm::Pragma, host) {
             Ok(directive) => directive,
             Err(error) => panic!("{directive}: {error:?}"),
@@ -135,6 +140,25 @@ mod tests {
         assert_eq!(wait.devnum().unwrap().to_string(), "a ? b : c");
         assert!(wait.has_queues_keyword());
         assert_eq!(wait.queues().len(), 2);
+    }
+
+    #[test]
+    fn a_routine_can_be_in_a_namespace_or_class() {
+        let routine = pragma_in(
+            HostLanguage::Cpp,
+            "routine(::library::Table<int>::find) seq",
+        );
+        let Some(AccDirectiveParameter::Routine(function)) = routine.parameter() else {
+            panic!("{routine:?}")
+        };
+        assert_eq!(function.name().root, NameRoot::Global);
+        let segments: Vec<_> = function
+            .name()
+            .segments
+            .iter()
+            .map(|segment| segment.identifier.as_str())
+            .collect();
+        assert_eq!(segments, ["library", "Table", "find"]);
     }
 
     #[test]

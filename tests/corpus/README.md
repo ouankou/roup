@@ -15,7 +15,7 @@ form of the tree occurs in none of them.
 | `openacc-builtin.txt` | 1,587 | tests of [accparser](https://github.com/ouankou/accparser), `881143aadda4` |
 | `openacc-vv.txt` | 1,195 | [OpenACCV-V](https://github.com/OpenACCUserGroup/OpenACCV-V), `b7c28b9cddbe` |
 | `openacc-contracts.txt` | 41 | tests of ROUP's former compatibility layer for accparser |
-| `openacc-forms.txt` | 14 | forms of the tree that the other files lack |
+| `openacc-forms.txt` | 16 | forms of the tree that the other files lack |
 
 The suites of ompparser and accparser held 15,584 directives. Each file has
 every distinct one of its suite once per language. `LICENSES.md` has the

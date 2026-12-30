@@ -1611,18 +1611,20 @@ impl AccWaitDirective {
 }
 
 /// Present `routine(name)` directive payload.
+///
+/// In C++, the function can be a member of a class or a namespace.
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct AccRoutineDirective {
-    name: Identifier,
+    name: QualifiedName,
 }
 
 impl AccRoutineDirective {
-    pub(crate) const fn new(name: Identifier) -> Self {
+    pub(crate) const fn new(name: QualifiedName) -> Self {
         Self { name }
     }
 
     #[must_use]
-    pub const fn name(&self) -> &Identifier {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 }
