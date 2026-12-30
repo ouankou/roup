@@ -1,6 +1,6 @@
 //! Directives that break a rule of the specification keep their trees.
 
-use roup::api::{OpenMpConfig, ParsedOpenMpDirective};
+use roup::api::{OpenAccConfig, OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{OmpClauseKind, OmpDirectiveParameter};
 use roup::diagnostic::DiagnosticCode;
 use roup::ir::OmpClausePayload;
@@ -186,5 +186,63 @@ fn the_simd_trait_has_the_clauses_of_declare_simd() {
         ),
     ] {
         broken(CPP, &source(properties), code, part);
+    }
+}
+
+#[test]
+fn a_superfluous_openacc_clause_is_reported_at_its_position() {
+    let parser = OpenAccConfig::new(C, SourceForm::Pragma)
+        .expect("valid configuration")
+        .parser();
+    for (code, before, clause, after) in [
+        (
+            DiagnosticCode::DuplicateClause,
+            "parallel default(none) ",
+            "default",
+            "(present)",
+        ),
+        (
+            DiagnosticCode::DuplicateClause,
+            "data copy(a) if(first) ",
+            "if",
+            "(second)",
+        ),
+        (
+            DiagnosticCode::ConflictingClauses,
+            "atomic read ",
+            "write",
+            "",
+        ),
+        (
+            DiagnosticCode::ConflictingClauses,
+            "routine gang ",
+            "seq",
+            " device_type(host) vector",
+        ),
+        (
+            DiagnosticCode::ConflictingClauses,
+            "routine gang device_type(host) ",
+            "vector",
+            "",
+        ),
+        (
+            DiagnosticCode::ConflictingClauses,
+            "routine device_type(host) gang device_type(nvidia) seq ",
+            "vector",
+            "",
+        ),
+    ] {
+        let start = format!("#pragma acc {before}");
+        let source = format!("{start}{clause}{after}");
+        let parsed = parser
+            .parse_leniently(&source)
+            .unwrap_or_else(|error| panic!("{source}: {error}"));
+        let violation = parsed
+            .violation()
+            .unwrap_or_else(|| panic!("{source} breaks no rule"));
+        assert_eq!(violation.code(), code, "{source}: {violation}");
+        let span = violation.primary_span();
+        assert_eq!(span.slice(&source), Ok(clause), "{source}");
+        assert_eq!(span.start().byte_offset(), start.len(), "{source}");
     }
 }
