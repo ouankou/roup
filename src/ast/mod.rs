@@ -655,11 +655,51 @@ impl OmpSelectorExtensionTrait {
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub enum OmpSelectorExtensionProperty {
     Name(OmpSelectorTraitValue),
-    Call {
+    Call(OmpSelectorExtensionCall),
+    ConstantInteger(Expression),
+}
+
+/// A property with further properties. The position covers all of them.
+#[derive(CLayout, Clone, Debug)]
+pub struct OmpSelectorExtensionCall {
+    name: Identifier,
+    properties: Vec<OmpSelectorExtensionProperty>,
+    span: Span,
+}
+
+impl OmpSelectorExtensionCall {
+    pub(crate) fn new(
         name: Identifier,
         properties: Vec<OmpSelectorExtensionProperty>,
-    },
-    ConstantInteger(Expression),
+        span: Span,
+    ) -> Self {
+        Self {
+            name,
+            properties,
+            span,
+        }
+    }
+
+    #[must_use]
+    pub const fn name(&self) -> &Identifier {
+        &self.name
+    }
+
+    #[must_use]
+    pub fn properties(&self) -> &[OmpSelectorExtensionProperty] {
+        &self.properties
+    }
+
+    #[must_use]
+    pub const fn span(&self) -> Span {
+        self.span
+    }
+}
+
+impl PartialEq for OmpSelectorExtensionCall {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.properties == other.properties
+    }
 }
 
 /// A property of a selector trait

@@ -4,10 +4,10 @@ use super::super::shared::{Commas, broken_rule};
 use super::{ParseError, Parser};
 use crate::ast::{
     OmpClauseKind, OmpDirective, OmpDirectiveKind, OmpSelector, OmpSelectorConstruct,
-    OmpSelectorDeviceTrait, OmpSelectorEntry, OmpSelectorExtensionProperty,
-    OmpSelectorExtensionTrait, OmpSelectorImplementationTrait, OmpSelectorImplementationTraitKind,
-    OmpSelectorNameListKind, OmpSelectorNameListTrait, OmpSelectorRequirement,
-    OmpSelectorTraitSpelling, OmpSelectorTraitValue,
+    OmpSelectorDeviceTrait, OmpSelectorEntry, OmpSelectorExtensionCall,
+    OmpSelectorExtensionProperty, OmpSelectorExtensionTrait, OmpSelectorImplementationTrait,
+    OmpSelectorImplementationTraitKind, OmpSelectorNameListKind, OmpSelectorNameListTrait,
+    OmpSelectorRequirement, OmpSelectorTraitSpelling, OmpSelectorTraitValue,
 };
 use crate::host::{TokenKind, Word};
 use crate::ir::{
@@ -415,10 +415,12 @@ impl Parser<'_> {
             )),
             kind if kind.name().is_some() && *self.next_kind() == TokenKind::LeftParen => self
                 .nested_structure(|parser| {
-                    Ok(OmpSelectorExtensionProperty::Call {
-                        name: parser.identifier("name of a property")?,
-                        properties: parser.extension_properties()?,
-                    })
+                    let start = parser.span();
+                    let name = parser.identifier("name of a property")?;
+                    let properties = parser.extension_properties()?;
+                    let call =
+                        OmpSelectorExtensionCall::new(name, properties, parser.through(start));
+                    Ok(OmpSelectorExtensionProperty::Call(call))
                 }),
             _ => Ok(OmpSelectorExtensionProperty::ConstantInteger(self.value()?)),
         }

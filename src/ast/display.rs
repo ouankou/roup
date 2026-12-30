@@ -1088,7 +1088,7 @@ impl Display for OmpSelectorExtensionProperty {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Name(name) => name.fmt(f),
-            Self::Call { name, properties } => write!(f, "{name}({})", list(properties)),
+            Self::Call(call) => write!(f, "{}({})", call.name(), list(call.properties())),
             Self::ConstantInteger(value) => value.fmt(f),
         }
     }

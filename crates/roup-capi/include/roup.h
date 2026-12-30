@@ -2179,6 +2179,7 @@ typedef struct RoupOmpSelectorImplementationTraitKind RoupOmpSelectorImplementat
 typedef struct RoupOmpSelectorImplementationTrait RoupOmpSelectorImplementationTrait;
 typedef struct RoupOmpSelectorTraitSpelling RoupOmpSelectorTraitSpelling;
 typedef struct RoupOmpSelectorTraitValue RoupOmpSelectorTraitValue;
+typedef struct RoupOmpSelectorExtensionCall RoupOmpSelectorExtensionCall;
 typedef struct RoupOmpSelectorExtensionProperty RoupOmpSelectorExtensionProperty;
 typedef struct RoupOmpSelectorRequirement RoupOmpSelectorRequirement;
 typedef struct RoupOmpSelectorDeviceTrait RoupOmpSelectorDeviceTrait;
@@ -3818,17 +3819,18 @@ struct RoupOmpSelectorTraitValue {
     };
 };
 
-typedef struct RoupOmpSelectorExtensionPropertyCall RoupOmpSelectorExtensionPropertyCall;
-struct RoupOmpSelectorExtensionPropertyCall {
+/* A property with further properties. The position covers all of them. */
+struct RoupOmpSelectorExtensionCall {
     RoupString name;
     RoupOmpSelectorExtensionPropertyList properties;
+    RoupSpan span;
 };
 
 struct RoupOmpSelectorExtensionProperty {
     RoupOmpSelectorExtensionPropertyTag tag;
     union {
         RoupOmpSelectorTraitValue name;
-        RoupOmpSelectorExtensionPropertyCall call;
+        RoupOmpSelectorExtensionCall call;
         RoupExpr constant_integer;
     };
 };
