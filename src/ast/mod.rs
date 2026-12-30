@@ -824,6 +824,14 @@ impl OmpSelectorConstruct {
     pub const fn directive(&self) -> &OmpDirective {
         &self.directive
     }
+
+    /// The properties of the trait `simd`, which are clauses of `declare simd`
+    pub(crate) fn simd_properties(&self) -> Option<OmpDirective> {
+        (!self.directive.clauses.is_empty()).then(|| OmpDirective {
+            kind: OmpDirectiveKind::DeclareSimd,
+            ..self.directive.clone()
+        })
+    }
 }
 
 /// One item in the historical `declare target(extended-list)` form.

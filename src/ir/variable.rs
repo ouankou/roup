@@ -21,7 +21,8 @@ pub use crate::host::{Identifier, IdentifierError};
 /// and C/C++ call expressions cannot be smuggled into a locator list through
 /// this type.  Fortran application syntax remains a designator because the
 /// language deliberately leaves `a(i)` ambiguous between an array reference
-/// and a function reference until name resolution.
+/// and a function reference until name resolution.  The clauses of
+/// `declare simd` can have `this` among the arguments of a function.
 #[derive(CLayout, Clone, Debug, PartialEq)]
 pub struct Variable {
     expression: Expression,
@@ -262,6 +263,16 @@ impl ClauseItem {
     /// The variable that the expression is
     pub(crate) fn from_expression(expression: Expression) -> Option<Self> {
         is_designator(expression.ast()).then_some(Self::Variable(Variable { expression }))
+    }
+
+    /// The argument of a procedure that the expression is. The pointer `this`
+    /// counts as one.
+    pub(crate) fn from_argument(expression: Expression) -> Option<Self> {
+        if matches!(expression.ast().kind, ExprKind::This) {
+            Some(Self::Variable(Variable { expression }))
+        } else {
+            Self::from_expression(expression)
+        }
     }
 }
 
