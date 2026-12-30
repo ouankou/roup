@@ -322,11 +322,9 @@ fn atomic_default_order_and_requires_properties_are_typed_and_versioned() {
 
 #[test]
 fn extension_properties_are_recursive_and_user_maps_to_the_dynamic_context_without_a_dynamic_set() {
-    let parsed = parse(
-        OpenMpVersion::V6_0,
-        "#pragma omp metadirective when(device={vendor_device(prop, nested(\"x\", 4), extent + 1)}, implementation={vendor_impl(score(2): mode(fast), 8)}, user={condition(runtime_flag)}: parallel)",
-    )
-    .expect("typed extension traits and user condition");
+    let source = "#pragma omp metadirective when(device={vendor_device(prop, nested(\"x\", 4), extent + 1)}, implementation={vendor_impl(score(2): mode(fast), 8)}, user={condition(runtime_flag)}: parallel)";
+    let parsed =
+        parse(OpenMpVersion::V6_0, source).expect("typed extension traits and user condition");
     let OmpSelectorEntry::Device { traits } = &selector(&parsed).entries()[0] else {
         panic!("expected device extension");
     };
@@ -336,8 +334,10 @@ fn extension_properties_are_recursive_and_user_maps_to_the_dynamic_context_witho
     assert_eq!(extension.name().as_str(), "vendor_device");
     assert!(matches!(
         &extension.properties()[1],
-        OmpSelectorExtensionProperty::Call { name, properties }
-            if name.as_str() == "nested" && properties.len() == 2
+        OmpSelectorExtensionProperty::Call(call)
+            if call.name().as_str() == "nested"
+                && call.properties().len() == 2
+                && call.span().slice(source) == Ok("nested(\"x\", 4)")
     ));
     assert!(matches!(
         selector(&parsed).entries()[2],

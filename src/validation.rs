@@ -2355,8 +2355,8 @@ fn require_selector_extension_property_facts(
 ) -> Result<(), Diagnostic> {
     match property {
         OmpSelectorExtensionProperty::Name(_) => Ok(()),
-        OmpSelectorExtensionProperty::Call { properties, .. } => {
-            for property in properties {
+        OmpSelectorExtensionProperty::Call(call) => {
+            for property in call.properties() {
                 require_selector_extension_property_facts(
                     property,
                     clause_site,
@@ -3065,8 +3065,8 @@ fn validate_selector_extension_property_obvious(
 ) -> Result<(), Diagnostic> {
     match property {
         OmpSelectorExtensionProperty::Name(_) => Ok(()),
-        OmpSelectorExtensionProperty::Call { properties, .. } => {
-            for property in properties {
+        OmpSelectorExtensionProperty::Call(call) => {
+            for property in call.properties() {
                 validate_selector_extension_property_obvious(property, span)?;
             }
             Ok(())

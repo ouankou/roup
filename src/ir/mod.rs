@@ -4,9 +4,9 @@
 // Re-export main types
 pub use crate::ast::{
     OmpSelector, OmpSelectorConstruct, OmpSelectorDeviceTrait, OmpSelectorEntry,
-    OmpSelectorExtensionProperty, OmpSelectorExtensionTrait, OmpSelectorImplementationTrait,
-    OmpSelectorImplementationTraitKind, OmpSelectorNameListKind, OmpSelectorNameListTrait,
-    OmpSelectorRequirement, OmpSelectorTraitValue,
+    OmpSelectorExtensionCall, OmpSelectorExtensionProperty, OmpSelectorExtensionTrait,
+    OmpSelectorImplementationTrait, OmpSelectorImplementationTraitKind, OmpSelectorNameListKind,
+    OmpSelectorNameListTrait, OmpSelectorRequirement, OmpSelectorTraitValue,
 };
 pub use clause::{
     AdjustArgsModifier, AllocateSourceSyntax, AtKind, AtomicOp, BindModifier, ClauseItem,
