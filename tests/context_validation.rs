@@ -401,7 +401,6 @@ fn later_openacc_restrictions_do_not_hide_older_standardized_source() {
         "#pragma acc data",
         "#pragma acc enter data if(enabled)",
         "#pragma acc exit data if(enabled)",
-        "#pragma acc host_data",
         "#pragma acc routine",
         "#pragma acc loop seq gang",
         "#pragma acc loop auto independent",

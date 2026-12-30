@@ -254,7 +254,7 @@ fn equivalent_openmp_payload_keywords_are_case_insensitive_in_fortran() {
 #[test]
 fn openacc_payload_keywords_are_case_sensitive_in_c_and_cpp() {
     for source in [
-        "#pragma acc parallel loop gang(NUM: 4)",
+        "#pragma acc kernels loop gang(NUM: 4)",
         "#pragma acc parallel loop gang(STATIC: *)",
         "#pragma acc parallel copyin(READONLY: value)",
         "#pragma acc parallel copyout(ZERO: value)",
@@ -274,7 +274,7 @@ fn openacc_payload_keywords_are_case_sensitive_in_c_and_cpp() {
 #[test]
 fn equivalent_openacc_payload_keywords_are_case_insensitive_in_fortran() {
     for source in [
-        "!$acc parallel loop gang(NUM: 4)",
+        "!$acc kernels loop gang(NUM: 4)",
         "!$acc parallel loop gang(STATIC: *)",
         "!$acc parallel copyin(READONLY: VALUE)",
         "!$acc parallel copyout(ZERO: VALUE)",

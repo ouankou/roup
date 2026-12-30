@@ -3,6 +3,7 @@
 #pragma acc parallel default(none)
 #pragma acc enter data create(zero: temp) attach(ptr)
 #pragma acc parallel loop collapse(force: 2) gang(4, dim: 2, static: *) worker(num: 8) vector(length: 32) tile(4, *)
+  ? InvalidClause
 #pragma acc parallel loop reduction(+: total) device_type(host, gpu)
 #pragma acc loop gang(static: *)
 #pragma acc wait(devnum: device: queues: first, second)

@@ -1,10 +1,10 @@
 //! Directives that break a rule of the specification keep their trees.
 
-use roup::api::{OpenAccConfig, OpenMpConfig, ParsedOpenMpDirective};
+use roup::api::{OpenAccConfig, OpenAccParser, OpenMpConfig, ParsedOpenMpDirective};
 use roup::ast::{OmpClauseKind, OmpDirectiveParameter};
 use roup::diagnostic::DiagnosticCode;
 use roup::ir::OmpClausePayload;
-use roup::version::{CStandard, CppStandard, HostLanguageProfile, SourceForm};
+use roup::version::{CStandard, CppStandard, HostLanguageProfile, OpenAccVersion, SourceForm};
 
 const C: HostLanguageProfile = HostLanguageProfile::C(CStandard::C23);
 const CPP: HostLanguageProfile = HostLanguageProfile::Cpp(CppStandard::Cpp23);
@@ -232,17 +232,110 @@ fn a_superfluous_openacc_clause_is_reported_at_its_position() {
             "",
         ),
     ] {
-        let start = format!("#pragma acc {before}");
-        let source = format!("{start}{clause}{after}");
-        let parsed = parser
-            .parse_leniently(&source)
-            .unwrap_or_else(|error| panic!("{source}: {error}"));
-        let violation = parsed
-            .violation()
-            .unwrap_or_else(|| panic!("{source} breaks no rule"));
-        assert_eq!(violation.code(), code, "{source}: {violation}");
-        let span = violation.primary_span();
-        assert_eq!(span.slice(&source), Ok(clause), "{source}");
-        assert_eq!(span.start().byte_offset(), start.len(), "{source}");
+        broken_openacc(&parser, before, clause, after, code);
+    }
+}
+
+/// Reads the directive, whose clause between the two parts breaks a rule.
+fn broken_openacc(
+    parser: &OpenAccParser,
+    before: &str,
+    clause: &str,
+    after: &str,
+    code: DiagnosticCode,
+) {
+    let start = format!("#pragma acc {before}");
+    let source = format!("{start}{clause}{after}");
+    let parsed = parser
+        .parse_leniently(&source)
+        .unwrap_or_else(|error| panic!("{source}: {error}"));
+    let violation = parsed
+        .violation()
+        .unwrap_or_else(|| panic!("{source} breaks no rule"));
+    assert_eq!(violation.code(), code, "{source}: {violation}");
+    let span = violation.primary_span();
+    assert_eq!(span.slice(&source), Ok(clause), "{source}");
+    assert_eq!(span.start().byte_offset(), start.len(), "{source}");
+}
+
+fn openacc(version: OpenAccVersion) -> OpenAccParser {
+    OpenAccConfig::exact(version, C, SourceForm::Pragma)
+        .expect("valid configuration")
+        .parser()
+}
+
+#[test]
+fn openacc_clauses_can_exclude_each_other() {
+    use DiagnosticCode::{ConflictingClauses, DuplicateClause, InvalidClause, InvalidModifier};
+    use OpenAccVersion::V3_4;
+
+    for (code, before, clause, after) in [
+        (
+            ConflictingClauses,
+            "loop reduction(+: a) ",
+            "gang",
+            "(dim: 2)",
+        ),
+        (InvalidClause, "parallel loop ", "gang", "(4)"),
+        (
+            InvalidClause,
+            "parallel loop gang device_type(host) ",
+            "gang",
+            "(4)",
+        ),
+        (InvalidClause, "parallel loop ", "worker", "(num: 4)"),
+        (InvalidClause, "serial loop ", "vector", "(length: 4)"),
+        (InvalidClause, "kernels loop ", "gang", "(dim: 1)"),
+        (
+            ConflictingClauses,
+            "kernels loop num_gangs(2) ",
+            "gang",
+            "(4)",
+        ),
+        (
+            ConflictingClauses,
+            "kernels loop ",
+            "vector",
+            "(4) vector_length(8)",
+        ),
+        (
+            ConflictingClauses,
+            "parallel ",
+            "num_gangs",
+            "(2, 3) reduction(+: a)",
+        ),
+        (
+            ConflictingClauses,
+            "parallel loop gang reduction(+: a) ",
+            "num_gangs",
+            "(2, 3)",
+        ),
+        (DuplicateClause, "set device_num(1) ", "device_num", "(2)"),
+        (InvalidModifier, "enter data ", "copyin", "(capture: a)"),
+        (InvalidModifier, "declare ", "create", "(capture: a)"),
+        (InvalidModifier, "exit data ", "copyout", "(zero: a)"),
+    ] {
+        broken_openacc(&openacc(V3_4), before, clause, after, code);
+    }
+
+    for source in [
+        "loop gang device_type(host) gang(static: 4)",
+        "loop device_type(host) seq device_type(nvidia) gang",
+        "loop gang(dim: 1) reduction(+: a)",
+        "loop gang(4) worker(num: 4) vector(length: 4)",
+        "parallel loop gang(dim: 2, static: *) worker vector",
+        "kernels loop num_workers(2) gang(4)",
+        "kernels loop num_gangs(2) device_type(host) gang(static: *)",
+        "parallel num_gangs(2) reduction(+: a)",
+        "parallel loop num_gangs(2, 3) reduction(+: a)",
+        "set device_num(1) default_async(2)",
+        "enter data create(zero: a)",
+        "data copyin(capture: a) copyout(zero: b)",
+        "parallel loop copy(capture: a)",
+    ] {
+        let source = format!("#pragma acc {source}");
+        if let Err(error) = openacc(V3_4).parse(&source) {
+            panic!("{source}: {error}");
+        }
     }
 }
